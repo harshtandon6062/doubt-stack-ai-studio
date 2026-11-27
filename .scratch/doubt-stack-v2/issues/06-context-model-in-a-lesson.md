@@ -70,6 +70,9 @@ Out of this ticket: platform-specific mechanics (sessions, caching). Decide what
 - **/btw side question:** sent nothing from the Lesson, only the tutor's standing rules (and preferences, if v2 has them). No modes, no index.
 - **"Check my understanding"** needs no kind of its own: it is a doubt or Follow-up with Full context.
 
+**Amended 27 Nov (during placement prototype review):**
+- **/btw redefined as off-tree with optional context:** The defining property of `/btw` is that it is **never added to the Lesson tree or Index** (no highlight pinned to prose, never carried into future Turns or future `Path + index` / `Full context` calls). By default when opened directly it sends **No context** (only standing rules/preferences), keeping unrelated side questions fast and isolated; optionally it can attach any of the 3 Lesson context modes (**Path**, **Path + index**, or **Full context**) — e.g. from selected text (`Path` by default with the quote) — so throwaway lookups and quick sanity checks about the Lesson don't clutter the Lesson tree.
+
 ## Answer
 
 Resolved 10 Nov in a grilling with Harsh, checked against his v1 data (6 Lessons, 208 doubts). The notes under Comments hold the reasoning and evidence; this is the decision. The analysis scripts (no data) are on the unmerged `research/context-model-v1-data` branch, under `.scratch/doubt-stack-v2/research/context-model-v1-data/`.
@@ -96,7 +99,7 @@ Resolved 10 Nov in a grilling with Harsh, checked against his v1 data (6 Lessons
 | Follow-up | Continues the same conversation. In Path + index, it adds index entries only for doubts asked since the previous Turn. |
 | Held doubt | Its context is built when it is sent, not when it was written. |
 | Deep dive | A new thread starting from the Path up to its branch point (mode inherited), then its own main line with lesson-style answers. A summarised Path is an option if summarisation proves good and cheap enough. |
-| /btw side question | Nothing from the Lesson: only the standing rules (and preferences, if v2 has them). |
+| /btw side question | **Off-tree** (never added to the Lesson tree, Index, or future Turns). Defaults to **No context** (standing rules/preferences only); optionally takes **Path**, **Path + index**, or **Full context** (e.g. `Path` when triggered on selected text) for ephemeral Lesson lookups. |
 | "Check my understanding" | Not a kind of its own: a doubt or Follow-up with Full context. |
 
 **Fixed rules**
