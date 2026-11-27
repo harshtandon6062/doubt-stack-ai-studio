@@ -1,0 +1,7 @@
+tests/vendor/
+tests/site/
+.claude/worktrees/
+node_modules/
+package-lock.json
+bun.lock
+public/assets/aistudio/

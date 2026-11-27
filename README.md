@@ -1,11 +1,16 @@
-<div align="center">
+# Doubt Stack
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A study reader for learning with Claude: tap any confusing sentence to open a doubt right underneath it, nest doubts inside doubts, fold finished doubts as you scroll, and export revision notes.
 
-  <h1>Built with AI Studio</h2>
+- **v1 reference:** `src/doubt-stack.html` (standalone claude.ai artifact) with Playwright tests in `tests/`. See `CLAUDE.md` for architecture and constraints.
+- **v2 planning:** tracked as a Wayfinder map and decision tickets under `.scratch/doubt-stack-v2/`.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## AI Studio setup files
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+This repository includes three minimal, zero-dependency files solely so it boots cleanly in Google AI Studio during v2 planning:
 
-</div>
+- **`package.json`** — defines `dev`, `start`, `build`, and `lint` scripts with no npm dependencies.
+- **`metadata.json`** — applet name and description expected by AI Studio.
+- **`scripts/dev-server.js`** — a small Node built-in `http` server (port `3000`) that wraps `src/doubt-stack.html` and serves `tests/fake_claude.js` for the browser preview.
+
+These files do not affect `src/doubt-stack.html`, `tests/run.sh`, or artifact publishing, and can be deleted or replaced once v2 implementation begins.

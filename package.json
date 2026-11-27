@@ -1,0 +1,12 @@
+{
+  "name": "doubt-stack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A study reader where you tap any confusing sentence to open a nested doubt right under it, fold finished doubts as you scroll, and export revision notes.",
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "start": "node scripts/dev-server.js",
+    "build": "node --check scripts/dev-server.js",
+    "lint": "node --check scripts/dev-server.js"
+  }
+}
