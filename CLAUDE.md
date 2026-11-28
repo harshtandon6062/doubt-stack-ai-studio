@@ -93,7 +93,7 @@ The root node's `turns` are the main lesson's Q&A rounds. A doubt's `turns[0]` i
 ## Working agreements
 
 - **One branch.** Harsh keeps the whole project on `main`. Prototypes and test versions go in their own folders on `main`, not on `prototype/<name>` branches, even where a skill says otherwise.
-
+- Keep it one self-contained HTML file unless there is a strong reason not to.
 - Add or extend a check in `tests/test_flows.py` for every behaviour change, and extend `fake_claude.js` when you use a new capability method.
 - Copy style: plain, active voice. Errors say what happened and what to do next.
 
