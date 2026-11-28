@@ -9,7 +9,7 @@ Map: [Doubt Stack v2](../map.md)
 
 Can the platform chosen in [Which platform?](09-platform.md) run end to end on Harsh's laptop, so he has something to study with before the spec? Build the smallest version that answers that, and record what worked.
 
-This is the one exception to "no v2 code" on the map. The code lives on a `prototype/first-test-version` branch, unmerged, until the spec decides what to keep.
+This is the one exception to "no v2 code" on the map. The code lives in `first-test-version/` on `main` (Harsh keeps the whole project on one branch), until the spec decides what to keep.
 
 **Build**
 - A Chrome extension (Manifest V3) with a side panel, plus a local helper that Chrome starts through native messaging. No localhost server.
@@ -30,11 +30,11 @@ Facts and flags: see Comments on [Which platform?](09-platform.md).
 
 ## Answer
 
-**Yes, the platform works end to end on Harsh's laptop.** The extension and native helper run his pinned `claude` 2.1.332 on the Pro login. The code is on `prototype/first-test-version` (pushed, latest `2c2462e`), folder `first-test-version/`; load the extension from `~/.local/share/doubtstack/extension`.
+**Yes, the platform works end to end on Harsh's laptop.** The extension and native helper run his pinned `claude` 2.1.332 on the Pro login. The code is in `first-test-version/` on `main` (latest `92a64e4`); load the extension from `~/.local/share/doubtstack/extension`.
 
 1. **Chrome starts the helper, and it finds node and claude:** yes, through absolute paths in the launcher and config.
 2. **First text (Haiku):** new doubt about 2 s, Follow-up 1.0–1.6 s, nested doubt 1.2–1.6 s. When the tutor searches the web first, it's 10–13 s.
-3. **Sites:** Harsh tried chatgpt.com, claude.ai, a Google AI Overview and T3 Code in his own Chrome. Alt+click, the mark and the panel worked on all four. Marks survived reloading the AI Overview. Three bugs he found are fixed in `2c2462e`, each with a regression check:
+3. **Sites:** Harsh tried chatgpt.com, claude.ai, a Google AI Overview and T3 Code in his own Chrome. Alt+click, the mark and the panel worked on all four. Marks survived reloading the AI Overview. Three bugs he found are fixed in `92a64e4`, each with a regression check:
    - ChatGPT dropped marks after switching chats and back (the content script wiped marks the panel had just sent for the new URL).
    - On Wikipedia, a mid-sentence `<style>` tag leaked CSS into the quote, so it showed "not on page".
    - A mark could land on a hidden copy of the same text; the visible copy now wins. This is the likely cause of one unmarked line on claude.ai, but it isn't confirmed there.
@@ -50,7 +50,7 @@ Facts and flags: see Comments on [Which platform?](09-platform.md).
 
 ### Progress, 28 Nov 2026: built and tested on the laptop; Harsh's site checks still to do
 
-Code: `prototype/first-test-version` (commit `941d46c`), folder `first-test-version/`. Tested in Harsh's Chrome 158 with a throwaway profile: 31/31 browser checks and a separate sandbox check pass (`bash first-test-version/test/run.sh`). The helper is installed for his real Chrome (`~/.local/share/doubtstack/`, host `com.doubtstack.helper`, extension ID `hjldkmglnhlbpblgfmcfpeaebjpcdooi` fixed by a `key` in the manifest).
+Code: folder `first-test-version/` (then on the `prototype/first-test-version` branch, commit `941d46c`; now on `main` as `b3dd662`). Tested in Harsh's Chrome 158 with a throwaway profile: 31/31 browser checks and a separate sandbox check pass (`bash first-test-version/test/run.sh`). The helper is installed for his real Chrome (`~/.local/share/doubtstack/`, host `com.doubtstack.helper`, extension ID `hjldkmglnhlbpblgfmcfpeaebjpcdooi` fixed by a `key` in the manifest).
 
 1. **Chrome starts the helper and it finds node and claude: yes.** The launcher execs the absolute nvm `node`, and the config holds the pinned `claude` path. The helper rebuilds `PATH` and logs only to `~/.local/share/doubtstack/helper.log`. The Pro login works from the Chrome-started process.
 2. **Time to first token (Haiku, sent to first text):** new doubt 1.8–2.2 s (the process is up in 0.18 s), Follow-up on the warm process 1.0–1.6 s, nested doubt in a new process 1.2–1.6 s. About 4.9k input tokens per new doubt with the tutor prompt.
