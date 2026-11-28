@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Doubt Stack (test version)",
+  "version": "0.1.0",
+  "description": "Alt+click any sentence to ask a doubt about it. Answers come from your own claude.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArIr0Hs1jxWsLGRORhBmrIpauF3h6ghW8OjCZvbSf7ybLI8MfBqrC5w1ta8wQsBO1yBH9ipS2DMdhCKdum4HFeWrpoTiNhOTImbfx/SVfgxeygctH/eYxS1P/6de1YKW818B+YXj2Jke/JfmMrjml07QYyceLma8sSN9+P+PU0cPsRGFR3/mIdSh5eKl3tYANX36ZOCT8vB9YjoHHu/07kmnfJYmFIGDrR3iXTH81wSBm6IlXLO134BhlfpaYbRIVfJ9qATKHmyvvQqo9wj/xnh8MKmBrhETbnpBiUOKp+keQlNoH52kSeoHTUIGyJ6vLhxYAp/ZUUpsI+hNkWVkCqwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "nativeMessaging", "storage", "contextMenus", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Open Doubt Stack" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["sentence.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "ask-selection": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Ask a doubt about the selected text"
+    }
+  }
+}

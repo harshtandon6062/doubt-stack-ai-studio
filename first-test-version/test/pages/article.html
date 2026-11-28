@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Hash maps, briefly</title>
+<style>body{font:17px/1.6 Georgia,serif;max-width:680px;margin:40px auto;padding:0 16px;color:#222}pre{background:#f4f4f4;padding:10px}</style></head>
+<body>
+<article>
+<h1>Hash maps, briefly</h1>
+<p id="p1">A hash map stores key-value pairs in an array of buckets. A hash function turns each key into a bucket index, e.g. by taking the hash modulo the array length. When two keys land in the same bucket, that is a collision, and the map must resolve it somehow.</p>
+<p id="p2">The two common fixes are <b>separate chaining</b> and <i>open addressing</i>. Chaining keeps a small list in each bucket. Open addressing probes other buckets until it finds a free one; see Fig. 3 for linear probing. Both keep lookups at O(1) on average, as long as the load factor stays low.</p>
+<ul>
+  <li id="li1">Load factor is the number of entries divided by the number of buckets.
+    <ul><li>Java's HashMap resizes at 0.75.</li></ul>
+  </li>
+  <li id="li2">Resizing doubles the array and re-inserts every entry, which costs O(n) once but keeps the average cost of an insert constant.</li>
+</ul>
+<pre id="code">int idx = hash(key) % buckets.length;
+while (buckets[idx] != null) idx = (idx + 1) % buckets.length;
+buckets[idx] = entry;</pre>
+<p id="p3">Short block.</p>
+<p id="p4">A good hash function spreads keys evenly. A bad one, such as using only the first letter of a string, sends many keys to the same few buckets. Then lookups degrade toward O(n), because each bucket's list grows long. <a href="https://example.com/hashing">Read more about hashing</a> if you want the theory.</p>
+</article>
+</body></html>

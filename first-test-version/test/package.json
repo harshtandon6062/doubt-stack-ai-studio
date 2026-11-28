@@ -1,0 +1,7 @@
+{
+  "name": "doubtstack-first-test-version-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "bash run.sh" },
+  "devDependencies": { "playwright-core": "1.65.0" }
+}

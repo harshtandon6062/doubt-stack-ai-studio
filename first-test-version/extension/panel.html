@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doubt Stack</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <strong class="brand">Doubt Stack</strong>
+    <span class="page" id="pageTitle" title=""></span>
+  </div>
+  <div class="row small">
+    <span id="helperStatus" class="status">Connecting to the helper…</span>
+    <span id="limits" class="limits" hidden></span>
+  </div>
+  <details class="settings">
+    <summary>Settings</summary>
+    <label>Model
+      <select id="model">
+        <option value="haiku">Haiku (fast, light on your plan)</option>
+        <option value="sonnet">Sonnet</option>
+        <option value="opus">Opus (slow, heavy on your plan)</option>
+      </select>
+    </label>
+    <label>Effort
+      <select id="effort">
+        <option value="">Model default</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </label>
+    <div id="helperDetails" class="details"></div>
+  </details>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main id="main">
+  <section id="draftSlot"></section>
+  <section id="doubts" aria-label="Doubts on this page"></section>
+  <section id="empty" class="empty" hidden>
+    <p><b>Alt+click</b> any sentence on the page to ask about it, or select some text and press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (or right-click it and choose <i>Ask a doubt</i>).</p>
+    <p>Inside an answer here, Alt+click a sentence or select text to ask a doubt about the answer.</p>
+    <div id="recent"></div>
+  </section>
+</main>
+
+<div id="selAsk" class="selask" hidden><button type="button">Ask about this</button></div>
+
+<template id="tplDraft">
+  <form class="draft">
+    <div class="drafthead"><span class="label"></span><span class="hint"></span><button type="button" class="link cancel">Cancel</button></div>
+    <blockquote class="quote"></blockquote>
+    <details class="para"><summary>Show paragraph</summary><p class="paratext"></p></details>
+    <textarea rows="2" placeholder="What's confusing here? (Enter to ask, Shift+Enter for a new line)"></textarea>
+    <div class="actions">
+      <button type="button" class="chip" data-q="Explain this in simpler words.">Simpler</button>
+      <button type="button" class="chip" data-q="Give me a small concrete example of this.">Example</button>
+      <button type="button" class="chip" data-q="Why is this true?">Why?</button>
+      <span class="grow"></span>
+      <button type="submit" class="primary">Ask</button>
+    </div>
+  </form>
+</template>
+
+<template id="tplDoubt">
+  <article class="doubt">
+    <header class="dhead">
+      <span class="label"></span>
+      <blockquote class="quote"></blockquote>
+      <span class="missing" hidden title="This passage isn't on the page right now. The saved copy keeps the doubt.">not on page</span>
+    </header>
+    <div class="turns"></div>
+    <div class="perms"></div>
+    <form class="followup">
+      <textarea rows="1" placeholder="Follow-up…"></textarea>
+      <button type="submit" class="primary small">Ask</button>
+      <button type="button" class="stop small" hidden>Stop</button>
+    </form>
+    <div class="kids"></div>
+  </article>
+</template>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="sentence.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

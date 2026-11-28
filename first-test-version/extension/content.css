@@ -1,0 +1,4 @@
+/* Injected by the extension into every page. ::highlight() must live in a page-level stylesheet. */
+::highlight(doubtstack) { background-color: rgba(250, 204, 21, 0.28); text-decoration: underline 2px rgba(202, 138, 4, 0.85); text-underline-offset: 3px; }
+::highlight(doubtstack-active) { background-color: rgba(250, 204, 21, 0.55); text-decoration: underline 2px rgba(161, 98, 7, 1); text-underline-offset: 3px; }
+::highlight(doubtstack-pending) { background-color: rgba(96, 165, 250, 0.32); text-decoration: underline 2px rgba(37, 99, 235, 0.9); text-underline-offset: 3px; }
