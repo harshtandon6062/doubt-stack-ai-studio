@@ -1,7 +1,7 @@
 # First test version: does the platform work end to end?
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 09
 Map: [Doubt Stack v2](../map.md)
 
@@ -28,6 +28,24 @@ This is the one exception to "no v2 code" on the map. The code lives on a `proto
 
 Facts and flags: see Comments on [Which platform?](09-platform.md).
 
+## Answer
+
+**Yes, the platform works end to end on Harsh's laptop.** The extension and native helper run his pinned `claude` 2.1.332 on the Pro login. The code is on `prototype/first-test-version` (pushed, latest `2c2462e`), folder `first-test-version/`; load the extension from `~/.local/share/doubtstack/extension`.
+
+1. **Chrome starts the helper, and it finds node and claude:** yes, through absolute paths in the launcher and config.
+2. **First text (Haiku):** new doubt about 2 s, Follow-up 1.0–1.6 s, nested doubt 1.2–1.6 s. When the tutor searches the web first, it's 10–13 s.
+3. **Sites:** Harsh tried chatgpt.com, claude.ai, a Google AI Overview and T3 Code in his own Chrome. Alt+click, the mark and the panel worked on all four. Marks survived reloading the AI Overview. Three bugs he found are fixed in `2c2462e`, each with a regression check:
+   - ChatGPT dropped marks after switching chats and back (the content script wiped marks the panel had just sent for the new URL).
+   - On Wikipedia, a mid-sentence `<style>` tag leaked CSS into the quote, so it showed "not on page".
+   - A mark could land on a hidden copy of the same text; the visible copy now wins. This is the likely cause of one unmarked line on claude.ai, but it isn't confirmed there.
+4. **Injection:** blocked by the flags themselves; `sandbox.mjs` made 13 obeying attempts and all were refused.
+5. **Pin:** a copied binary run with `DISABLE_AUTOUPDATER=1`; `install.sh` moves it.
+
+**Notes for the spec:**
+- Chrome didn't assign the suggested Alt+Shift+D on the unpacked load. Harsh set it by hand at `chrome://extensions/shortcuts`, and the panel now says when no shortcut is set.
+- The panel looks plain, and nesting (3 → 3.1 → 3.1.1) is hard to follow by eye. It needs colour or indentation per level.
+- A text selection left on the page stays blue after clicking into the panel. It's the browser's selection, not a mark, but it looks like one.
+
 ## Comments
 
 ### Progress, 28 Nov 2026: built and tested on the laptop; Harsh's site checks still to do
@@ -45,3 +63,7 @@ Found along the way:
 - `control_request {subtype: interrupt}` stops a turn and leaves the process usable for the next one.
 - Haiku 5.5 emits thinking deltas before text, so first text comes 0–0.3 s after the first delta.
 - In the stream, `rate_limit_event` carries plan use (`seven_day` was 81–83% during this work); the panel shows it.
+
+### Harsh's site checks, 28 Nov 2026
+
+All four sites work (chatgpt.com, claude.ai, Google AI Overview, T3 Code), plus Wikipedia after the fix. Full results are in the Answer above. Test suite after the fixes: 23/23 non-claude checks pass (`run.sh --no-claude`); the claude checks weren't re-run because the helper didn't change.
