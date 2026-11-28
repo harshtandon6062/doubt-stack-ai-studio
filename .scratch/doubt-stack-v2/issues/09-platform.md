@@ -1,7 +1,7 @@
 # Which platform?
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01, 02, 05, 08, 11
 Map: [Doubt Stack v2](../map.md)
 
