@@ -14,3 +14,5 @@ This repository includes three minimal, zero-dependency files solely so it boots
 - **`scripts/dev-server.js`** — a small Node built-in `http` server (port `3000`) that wraps `src/doubt-stack.html` and serves `tests/fake_claude.js` for the browser preview.
 
 These files do not affect `src/doubt-stack.html`, `tests/run.sh`, or artifact publishing, and can be deleted or replaced once v2 implementation begins.
+
+
