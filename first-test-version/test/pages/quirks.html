@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Quirks</title></head>
+<body>
+<!-- Wikipedia-style: a <style> tag in the middle of a sentence. -->
+<p id="styled">Please use the search box at the top of this page or <style>body:not(.skin-minerva) .ifmobile>.mobile{display:none}</style>the links to the right to find what you need.</p>
+
+<!-- A hidden copy of a message placed before the visible one (no prefix to tell them apart). -->
+<div id="hiddenCopy" style="display:none"><p>Short answer: Codex on Mac is the smoothest of these.</p></div>
+<p id="shown">Short answer: Codex on Mac is the smoothest of these.</p>
+
+<!-- Chat-like page that switches conversations with pushState, rendering after a delay. -->
+<div id="chat"></div>
+<script>
+  const chats = { a: 'Chat A says recursion needs a base case to stop.', b: 'Chat B talks about something else entirely.' };
+  function show() {
+    const c = new URLSearchParams(location.search).get('chat') || 'a';
+    document.getElementById('chat').textContent = '';
+    setTimeout(() => { const p = document.createElement('p'); p.id = 'msg'; p.textContent = chats[c]; document.getElementById('chat').appendChild(p); }, 400);
+  }
+  window.go = (c) => { history.pushState({}, '', '?chat=' + c); show(); };
+  show();
+</script>
+</body></html>

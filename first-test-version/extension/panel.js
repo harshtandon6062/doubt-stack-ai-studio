@@ -155,7 +155,12 @@
     if (msg.type === 'page.unsupported') { if (msg.tabId === state.tab?.id) showBanner('Doubt Stack can\'t read this page. Chrome blocks extensions on its own pages, the Web Store and its PDF viewer.', 'info'); return; }
     if (!tabId || tabId !== state.tab?.id) return;
     if (msg.type === 'cs.ready') pushMarks();
-    else if (msg.type === 'cs.navigated') setTab({ ...state.tab, id: tabId, url: msg.url, title: msg.title });
+    else if (msg.type === 'cs.navigated') {
+      // Usually the tab's onUpdated got here first; send the marks again in case the page
+      // dropped them while switching.
+      if (state.tab.url === msg.url) pushMarks();
+      else setTab({ ...state.tab, id: tabId, url: msg.url, title: msg.title });
+    }
     else if (msg.type === 'cs.markClicked') focusDoubt(msg.doubtId);
     else if (msg.type === 'cs.marksStatus') { state.missing = new Set(msg.missing || []); renderMissing(); }
   });
@@ -586,11 +591,24 @@
     $('#effort').addEventListener('change', saveSettings);
   }
 
+  // Chrome sometimes leaves a suggested shortcut unassigned (a clash, or an unpacked load).
+  async function checkShortcut() {
+    try {
+      const cmd = (await chrome.commands.getAll()).find((c) => c.name === 'ask-selection');
+      const key = cmd?.shortcut || '';
+      $('#shortcutHint').hidden = !!key;
+      $('#shortcutText').innerHTML = key ? `press <kbd>${esc(key)}</kbd>` : 'use the shortcut';
+    } catch {}
+  }
+  $('#shortcutLink').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: 'chrome://extensions/shortcuts', windowId: state.windowId }); });
+  window.addEventListener('focus', checkShortcut);
+
   // ---------- start ----------
   (async () => {
     const w = await chrome.windows.getCurrent();
     state.windowId = w.id;
     await loadSettings();
+    checkShortcut();
     connect();
     await syncActiveTab();
     const { pendingCapture } = await chrome.storage.session.get('pendingCapture');

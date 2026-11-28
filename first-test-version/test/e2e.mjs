@@ -103,6 +103,36 @@ try {
   const selQuote = await P.until(`(q => q && q.startsWith('Resizing') ? q : null)(document.querySelector('#draftSlot .quote')?.textContent)`, 5000).catch(() => null);
   check('selected text becomes the passage (shortcut / context-menu path)', selQuote === 'Resizing doubles the array', selQuote);
 
+  // ---------- page quirks seen on real sites ----------
+  {
+    await page.goto(`${BASE}/quirks.html?chat=a`);
+    await sleep(900);
+    const qi = await isolated(ctx, page);
+    const st = await qi(`(() => { const p = document.querySelector('#styled'); const r = p.getBoundingClientRect(); const a = DSText.anchorAtPoint(r.left + 5, r.top + 5).anchor; const f = DSText.findQuote(DSText.pageIndex(document.body), a.quote, a.prefix); return { quote: a.quote, found: !!f }; })()`);
+    check('a <style> tag inside a sentence stays out of the quote, so it is found again (Wikipedia)', st.quote === 'Please use the search box at the top of this page or the links to the right to find what you need.' && st.found, st.quote);
+    const vis = await qi(`(() => { const r = DSText.findQuote(DSText.pageIndex(document.body), 'Short answer: Codex on Mac is the smoothest of these.', ''); return r && r.startContainer.parentElement.id; })()`);
+    check('a hidden copy of the same text loses to the visible one', vis === 'shown', vis);
+
+    // pushState chat switching: marks come back when you return to a chat (ChatGPT).
+    const url = `${BASE}/quirks.html?chat=a`;
+    const lid = store.newId({ url, title: 'Quirks' });
+    await store.save({ v: 1, id: lid, title: 'Quirks', created: new Date().toISOString(), source: { url, title: 'Quirks' }, counter: 1,
+      doubts: [{ id: 'd1', parent: null, seq: 1, anchor: { quote: 'Chat A says recursion needs a base case to stop.', prefix: '', paragraph: '', after: '' }, turns: [{ q: 'Why?', a: 'Saved.', st: 'done' }] }] });
+    await P.send('Page.reload'); // the panel looks the Lesson up again
+    await sleep(1500);
+    P.close();
+    P = await attachPanel();
+    await P.until(`document.querySelectorAll('.doubt').length === 1`, 8000);
+    await sleep(800);
+    check('chat page: mark drawn on load', (await hlSize(page, 'doubtstack')) === 1);
+    await page.evaluate(() => go('b'));
+    await sleep(1500);
+    check('chat page: switching to another chat removes the mark', (await hlSize(page, 'doubtstack')) === 0);
+    await page.evaluate(() => go('a'));
+    await sleep(2000);
+    check('chat page: switching back draws the mark again', (await hlSize(page, 'doubtstack')) === 1);
+  }
+
   // ---------- virtualized, re-rendering page (like a chat app) ----------
   {
     const chat = page;

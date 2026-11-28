@@ -127,12 +127,29 @@
     return norm(text.slice(Math.max(0, off - n * 2), off)).slice(-n);
   }
 
+  // The text a reader sees in a range. range.toString() also returns the text of <style> and
+  // <script> tags inside it (Wikipedia puts <style> mid-sentence), which pageIndex() skips, so
+  // the quote would never be found again.
+  function rangeText(range) {
+    const root = range.commonAncestorContainer;
+    if (root.nodeType === 3) return visibleTextNode(root) ? root.data.slice(range.startOffset, range.endOffset) : '';
+    let out = '';
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (t) => visibleTextNode(t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!range.intersectsNode(t)) continue;
+      const s = t === range.startContainer ? range.startOffset : 0;
+      const e = t === range.endContainer ? range.endOffset : t.data.length;
+      out += t.data.slice(s, e);
+    }
+    return out;
+  }
+
   function makeAnchor(range, block, how) {
     const nodes = textNodesOf(block);
     const { starts } = joined(nodes);
     const paragraph = norm(joined(nodes).text);
     return {
-      quote: norm(range.toString()),
+      quote: norm(rangeText(range)),
       prefix: nodes.length ? textBefore(nodes, starts, range.startContainer, range.startOffset) : '',
       after: textAfter(range),
       paragraph: paragraph.slice(0, 6000),
@@ -188,7 +205,7 @@
     const sel = document.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0).cloneRange();
-    if (!norm(range.toString())) return null;
+    if (!norm(rangeText(range))) return null;
     const block = blockOf(range.startContainer);
     return { range, anchor: makeAnchor(range, block, 'selection') };
   }
@@ -222,22 +239,31 @@
     const hits = [];
     for (let i = idx.text.indexOf(q); i >= 0 && hits.length < 50; i = idx.text.indexOf(q, i + 1)) hits.push(i);
     if (!hits.length) return null;
-    let best = hits[0];
-    if (hits.length > 1 && prefix) {
+    // A page can hold hidden copies of the same text (a collapsed or measuring copy of a chat
+    // message). Prefer a copy the reader can see, then the best prefix match among those.
+    const toRange = (h) => {
+      const e = h + q.length - 1;
+      const r = document.createRange();
+      r.setStart(idx.nodes[idx.mapNode[h]], idx.mapOff[h]);
+      r.setEnd(idx.nodes[idx.mapNode[e]], idx.mapOff[e] + 1);
+      return r;
+    };
+    if (hits.length === 1) return toRange(hits[0]);
+    const seen = (r) => { const b = r.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+    const visible = hits.filter((h) => seen(toRange(h)));
+    const pool = visible.length ? visible : hits;
+    let best = pool[0];
+    if (pool.length > 1 && prefix) {
       const p = norm(prefix);
       let bestScore = -1;
-      for (const h of hits) {
+      for (const h of pool) {
         const before = idx.text.slice(Math.max(0, h - p.length - 1), h).trim();
         let k = 0;
         while (k < before.length && k < p.length && before[before.length - 1 - k] === p[p.length - 1 - k]) k++;
         if (k > bestScore) { bestScore = k; best = h; }
       }
     }
-    const s = best, e = best + q.length - 1;
-    const range = document.createRange();
-    range.setStart(idx.nodes[idx.mapNode[s]], idx.mapOff[s]);
-    range.setEnd(idx.nodes[idx.mapNode[e]], idx.mapOff[e] + 1);
-    return range;
+    return toRange(best);
   }
 
   function rangeAlive(r) {
@@ -250,5 +276,5 @@
     try { return r.isPointInRange(c.node, c.offset); } catch { return false; }
   }
 
-  globalThis.DSText = { norm, anchorAtPoint, anchorFromSelection, pageIndex, findQuote, rangeAlive, pointInRange, sentenceSpans, blockOf };
+  globalThis.DSText = { norm, rangeText, anchorAtPoint, anchorFromSelection, pageIndex, findQuote, rangeAlive, pointInRange, sentenceSpans, blockOf };
 })();
