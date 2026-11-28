@@ -100,7 +100,7 @@ The root node's `turns` are the main lesson's Q&A rounds. A doubt's `turns[0]` i
 
 ### Issue tracker
 
-Issues and specs live as local markdown files under `.scratch/<feature>/`. Wayfinder claims and resolutions are pushed straight to `master` with Harsh's standing permission. See `docs/agents/issue-tracker.md`.
+Issues and specs live as local markdown files under `.scratch/<feature>/`. Wayfinder claims and resolutions are pushed straight to `main` with Harsh's standing permission. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

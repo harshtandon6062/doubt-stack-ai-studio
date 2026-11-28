@@ -4,13 +4,15 @@ Label: wayfinder:map
 
 ## Destination
 
+v2 lets Harsh ask a doubt about anything he is reading: Claude's answers, AI answers on other sites, articles, PDFs, Google Docs. The aim is to get as close to that as possible; at minimum, a study tool he actually uses.
+
 Nothing is left to decide for v2: audience (personal tool or product), platform, context model, and which features are in. The next step after this map is `/to-spec`, which collapses these decisions into a buildable plan.
 
 ## Notes
 
-- **Domain:** a study reader on top of Claude. Vocabulary lives in [GLOSSARY.md](../../GLOSSARY.md) (Lesson, Topic, Main line, Turn, Doubt, Follow-up, Anchor, Context model). How v1 works is in [CLAUDE.md](../../CLAUDE.md) and `src/doubt-stack.html`.
+- **Domain:** a study reader on top of Claude. Vocabulary lives in [GLOSSARY.md](../../GLOSSARY.md) (Lesson, Topic, Main line, Turn, Doubt, Follow-up, Anchor, Source, Context model). How v1 works is in [CLAUDE.md](../../CLAUDE.md) and `src/doubt-stack.html`.
 - **Skills:** grilling tickets call `grilling` and `domain-modeling`; update `GLOSSARY.md` as terms settle. Prototype tickets call `prototype`; research tickets call `research`.
-- **Planning only.** No v2 code on this map. Prototypes are throwaway and live on `prototype/<name>` branches.
+- **Planning only.** No v2 code on this map. Prototypes are throwaway and live on `prototype/<name>` branches. One exception: [First test version: does the platform work end to end?](issues/12-first-test-version.md) builds a small working version on `prototype/first-test-version`, so Harsh can study with it before the spec.
 - **v1 stays live as is.** No v1 bug fixes; v2 is coming soon. Behaviours worth keeping (like reopening where you left off) go on the v2 feature list instead.
 - **Standing preferences:**
   - No deadline. A few sessions a week.
@@ -34,15 +36,15 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
 - [Personal tool, product, or personal first?](issues/08-audience.md): personal first. Harsh's experience wins, and sharing with friends on their own Claude only breaks ties; v2 prefers his Pro plan with BYOK kept open as a fallback if Pro-plan options don't work out, careful with tokens but not at much cost to quality.
 - [Context model inside a Lesson: what the tutor is sent for each kind of question](issues/06-context-model-in-a-lesson.md): four modes, chosen per question and shown on every answer: No context (standing rules only), Path (the conversation leading to this question), Path + index (plus the questions, not answers, of earlier doubts), Full context (the whole Lesson). Path + index is the default and is inherited; deep dives carry the Path; separate `/btw` is retired in favor of No context + Delete (with Undo and stable numbering) on any doubt.
 - [Where questions appear: asking from anywhere, side questions, several doubts on one line](issues/07-where-questions-appear.md): 3 UI variations on prototype/where-questions-appear; Variant A (inline stacked tabs + held tray) best preserves reading flow without split-screen fragmentation.
+- [Which platform?](issues/09-platform.md): a Chrome extension plus a local helper running Harsh's own `claude` on Pro, with BYOK as the fallback behind one dividing line around asking Claude, and the v1 artifact kept for the phone. The goal is now doubts on anything he reads (web pages, PDFs, screenshots of canvas apps like Google Docs). Lessons live in `~/DoubtStack/`, one folder each. A Lesson can start from a Source. Prompts come from saved Turns, and anchors are quotes against the saved copy.
 
 ## Not yet specified
 
 - **Topics and what carries across Lessons.** How a Topic groups Lessons (can a Lesson stand alone, can it move between Topics), and what one Lesson's tutor knows about the others (summaries, earlier doubts). Depends on whether Topics make the v2 feature cut. Evidence from v1: the two cases where the tutor said it couldn't see something both referred to an earlier FastAPI Lesson; no in-Lesson context mode fixes that.
-- **Preferences.** Something like a CLAUDE.md for the tutor: how you like to be taught, what you already know. Where it lives and how it reaches the prompt depends on the platform.
-- **Long Lessons.** v1 clips the context (14k characters for the current Turn, 2.5k for older ones). v2 does not clip (the context model sends whole Turns), so the question is what happens when Full context or a long Path grows too big: summarise, split, or rely on platform sessions. A summarised Path is also an option for a deep dive's starting context. Depends on the platform.
+- **Preferences.** Something like a CLAUDE.md for the tutor: how you like to be taught, what you already know. With the platform settled, the natural home is a file in `~/DoubtStack/` sent with the tutor prompt; still to confirm.
+- **Long Lessons.** v1 clips the context (14k characters for the current Turn, 2.5k for older ones). v2 does not clip (the context model sends whole Turns), so the question is what happens when Full context or a long Path grows too big: summarise, split, or rely on platform sessions. A summarised Path is also an option for a deep dive's starting context. The platform is now a local `claude`, and large PDF Sources make this more pressing.
 - **Forking a Lesson / deep dives.** Start a new thread from a point in this one to go deeper. Its context is settled (it carries the Path to the branch point); whether it is a new Lesson or a thread inside this one depends on Topics and the platform.
 - **Revision summaries, jumping to checkpoints or the end, short question titles.** Feature ideas that are small once the platform is known; they may graduate straight into the feature-list ticket.
-- **Anchors that survive a new renderer.** v1 stores an anchor as "block N, characters a–b" of the *rendered page*, and builds prompts by reading the page. If the platform changes, anchors probably need to be stored against the markdown instead. The context model needs prompts built from saved Turns (whole Turns, Anchor quotes), not from the page.
 
 ## Out of scope
 

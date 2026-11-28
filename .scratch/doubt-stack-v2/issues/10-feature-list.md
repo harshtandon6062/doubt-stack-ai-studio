@@ -26,5 +26,8 @@ Ideas so far:
 - held doubts: anchor and write a doubt without sending it, then send, edit or drop it later (from [Context model inside a Lesson](06-context-model-in-a-lesson.md))
 - the context-mode selector (Path, Path + index, Full context) and the mode tag on answers (same source)
 - deep dives: a new thread from a point in a Lesson, carrying the Path (same source; overlaps with forking a Lesson)
+- asking about content beyond Claude's answers (from [Which platform?](09-platform.md)): screenshot-box and paste capture for canvas apps like Google Docs, the extension's own PDF viewer for web and local PDFs, and a shortcut that works outside Chrome
+- the tutor searching earlier Lessons in `~/DoubtStack/` (same source; the v1 FastAPI gap)
+- "New Lesson on this Source": start a fresh Lesson on a Source that already has one (same source)
 
 Graduate any fog on the map that this decision makes specifiable.
