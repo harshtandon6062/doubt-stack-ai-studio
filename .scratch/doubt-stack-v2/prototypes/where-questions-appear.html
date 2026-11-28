@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Doubt Stack v2 — Where questions appear (Prototype)</title>
-<meta name="description" content="Interactive three-variant UI prototype exploring sentence/selection anchoring, multiple doubts on one line, between-line checkpoints, full-featured Deep dive threads, in-context held doubts, and /btw side questions.">
+<meta name="description" content="Interactive three-variant UI prototype exploring sentence/selection anchoring, multiple doubts on one line, between-line checkpoints, full-featured Deep dive threads, in-context held doubts, 4 context modes including No context, subtree delete with Undo, and Lesson Outline.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap">
 <style>
 :root {
@@ -29,8 +29,12 @@
   --btw-bg: #F5F3FF;
   --btw-rule: #C4B5FD;
   --deep: #115E59;
+  --deep-ink: #FFFFFF;
   --deep-bg: #F0FDFA;
   --deep-rule: #99F6E4;
+  --danger: #B91C1C;
+  --danger-bg: #FEF2F2;
+  --danger-rule: #FECACA;
   --m1: rgba(255, 212, 0, 0.36); --e1: #B38600; --t1: #FFFDF0;
   --m2: rgba(52, 199, 105, 0.24); --e2: #1E7E45; --t2: #F2FAF4;
   --m3: rgba(244, 114, 182, 0.24); --e3: #B63372; --t3: #FFF3F8;
@@ -61,8 +65,12 @@
   --btw-bg: #1E1630;
   --btw-rule: #6D28D9;
   --deep: #99F6E4;
+  --deep-ink: #072621;
   --deep-bg: #0F2422;
   --deep-rule: #115E59;
+  --danger: #FCA5A5;
+  --danger-bg: #2A1215;
+  --danger-rule: #7F1D1D;
   --m1: rgba(255, 212, 0, 0.22); --e1: #E4BD45; --t1: #1D1B12;
   --m2: rgba(52, 199, 105, 0.20); --e2: #5FCB89; --t2: #131D16;
   --m3: rgba(244, 114, 182, 0.20); --e3: #EE84B5; --t3: #21151B;
@@ -116,8 +124,9 @@ button { cursor: pointer; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
 .btn.ghost:hover { background: var(--pen-soft); color: var(--ink); }
 .btn.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-rule); }
+.btn.danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-rule); }
+.btn.danger:hover { filter: brightness(0.96); }
 .btn.hold-btn { background: var(--hold-bg); color: var(--hold); border-color: var(--hold-rule); }
-.btn.btw-btn { background: var(--btw-bg); color: var(--btw); border-color: var(--btw-rule); }
 .btn.deep-btn { background: var(--deep-bg); color: var(--deep); border-color: var(--deep-rule); }
 .btn.sm { min-height: 30px; padding: 0 10px; font-size: 0.8rem; border-radius: 6px; }
 .btn.xs { min-height: 26px; padding: 0 8px; font-size: 0.76rem; border-radius: 6px; }
@@ -133,12 +142,12 @@ button { cursor: pointer; }
 .meta-line {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
   font: 400 0.78rem/1.3 var(--f-mono); color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; max-width: 100%;
 }
 .meta-sep { opacity: 0.45; }
 .mode-flag-full { color: var(--warn); font-weight: 600; }
 .mode-flag-hold { color: var(--hold); font-weight: 600; }
-.mode-flag-btw { color: var(--btw); font-weight: 600; }
+.mode-flag-none { color: var(--btw); font-weight: 600; }
 .mode-flag-deep { color: var(--deep); font-weight: 600; }
 
 /* ---------- Shared Lesson-Level Thread Bar & Deep Dive Origin Banner ---------- */
@@ -146,23 +155,25 @@ button { cursor: pointer; }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 8px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--rule);
 }
-.thread-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.thread-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; max-width: 100%; }
 .thread-tab {
   border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2);
   padding: 6px 11px; border-radius: 8px; font: 700 0.82rem/1.2 var(--f-ui);
-  white-space: nowrap; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .thread-tab:hover { border-color: var(--pen); color: var(--ink); }
 .thread-tab[aria-selected="true"] {
   background: var(--pen); color: var(--pen-ink); border-color: transparent;
 }
 .thread-tab.is-deep[aria-selected="true"] {
-  background: var(--deep); color: #FFFFFF;
+  background: var(--deep); color: var(--deep-ink); border-color: transparent;
 }
 .thread-origin-banner {
   padding: 12px 14px; border-radius: 10px; margin-bottom: 16px;
   background: var(--deep-bg); border: 1px solid var(--deep-rule);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  min-width: 0; max-width: 100%;
 }
 
 /* ---------- Shared Reading Typography & Sentence / Selection Anchoring ---------- */
@@ -318,19 +329,30 @@ button { cursor: pointer; }
 
 /* ---------- Deep Dive Exact-Spot Branch Marker ---------- */
 .deep-link-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 12px; border-radius: 8px; width: 100%; text-align: left;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+  padding: 8px 12px; border-radius: 8px; width: 100%; max-width: 100%; min-width: 0; text-align: left;
   background: var(--deep-bg); border: 1px solid var(--deep-rule); color: var(--deep);
+  overflow-wrap: anywhere;
 }
+.deep-link-row > span { min-width: 0; overflow-wrap: anywhere; }
 .deep-link-row:hover { filter: brightness(0.97); }
+
+/* ---------- Inline Delete Confirmation Bar ---------- */
+.delete-confirm-bar {
+  padding: 9px 11px; border-radius: 8px;
+  background: var(--danger-bg); border: 1px solid var(--danger-rule);
+  color: var(--danger); font-size: 0.82rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
 
 /* ---------- VARIANT A: Margin & Seam (Single-Column Paper) ---------- */
 .va-shell {
-  max-width: 46rem; margin: 0 auto; padding: 20px 20px 140px;
+  max-width: 46rem; margin: 0 auto; padding: 20px 20px 140px; min-width: 0;
 }
-.va-block-wrap { position: relative; }
+.va-block-wrap { position: relative; min-width: 0; max-width: 100%; }
 .va-para {
   margin: 0; padding: 7px 10px; margin-inline: -10px; border-radius: 8px;
+  overflow-wrap: anywhere;
 }
 
 /* Quiet reading seam between paragraphs */
@@ -343,9 +365,10 @@ button { cursor: pointer; }
   display: flex; align-items: center; gap: 10px; padding: 0;
   color: var(--ink-2); font: 600 0.74rem/1 var(--f-mono);
   opacity: 0.34; transition: opacity 150ms ease, color 150ms ease;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .va-seam-btn::before, .va-seam-btn::after {
-  content: ""; flex: 1; height: 1px; background: var(--rule);
+  content: ""; flex: 1; min-width: 12px; height: 1px; background: var(--rule);
 }
 .va-seam-btn:hover, .va-seam-btn:focus-visible, .va-seam.has-items .va-seam-btn {
   opacity: 1; color: var(--pen);
@@ -356,67 +379,110 @@ button { cursor: pointer; }
 .va-passage-bar {
   margin: 6px 0 10px; padding: 10px 12px;
   background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
-  display: grid; gap: 8px;
+  display: grid; gap: 8px; min-width: 0; max-width: 100%;
 }
 .va-passage-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 6px 8px; border-radius: 6px; border: 0; background: var(--paper);
-  text-align: left; width: 100%;
+  text-align: left; width: 100%; min-width: 0;
 }
+.va-passage-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .va-passage-row:hover { background: var(--paper-2); }
 .va-passage-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; border-top: 1px solid var(--rule); }
 
 /* Inline doubt slot & cards */
-.va-slot { display: grid; gap: 10px; margin: 8px 0 14px; }
+.va-slot { display: grid; gap: 10px; margin: 8px 0 14px; min-width: 0; max-width: 100%; }
 .doubt-card {
   background: var(--t1); border: 1px solid var(--rule);
   border-top: 2px solid var(--e1); border-radius: 8px;
   padding: 12px 14px; display: grid; gap: 10px;
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere;
 }
 .doubt-card.d2 { background: var(--t2); border-top-color: var(--e2); }
 .doubt-card.d3 { background: var(--t3); border-top-color: var(--e3); }
 .doubt-card.is-between { background: var(--surface); border-top-color: var(--pen); }
-.doubt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.doubt-q { margin: 2px 0 0; font: 700 0.96rem/1.35 var(--f-ui); color: var(--ink); }
-.doubt-quote { font: italic 400 0.82rem/1.35 var(--f-read); color: var(--ink-2); }
+.doubt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.doubt-head > div { min-width: 0; flex: 1; }
+.doubt-q { margin: 2px 0 0; font: 700 0.96rem/1.35 var(--f-ui); color: var(--ink); overflow-wrap: anywhere; }
+.doubt-quote { font: italic 400 0.82rem/1.35 var(--f-read); color: var(--ink-2); overflow-wrap: anywhere; }
+.note-prose { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .doubt-foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px; padding-top: 8px; border-top: 1px dashed var(--rule);
+  gap: 8px; padding-top: 8px; border-top: 1px dashed var(--rule); min-width: 0;
 }
 .doubt-chip {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; padding: 8px 12px; text-align: left;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+  width: 100%; max-width: 100%; min-width: 0; padding: 8px 12px; text-align: left;
   background: var(--surface); border: 1px solid var(--rule); border-radius: 8px;
 }
 .doubt-chip:hover { border-color: var(--pen); }
-.doubt-chip-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.doubt-chip-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 200px; }
 .doubt-chip-q { font: 700 0.88rem/1.3 var(--f-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Held summary jump shelf */
 .held-shelf {
   margin-top: 22px; padding: 12px 14px; border-radius: 10px;
   background: var(--hold-bg); border: 1px dashed var(--hold-rule);
-  display: grid; gap: 10px;
+  display: grid; gap: 10px; min-width: 0; max-width: 100%;
 }
+.held-shelf-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--rule);
+  min-width: 0;
+}
+.held-shelf-q { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .held-item {
   background: var(--surface); border: 1px solid var(--rule); border-radius: 8px;
-  padding: 10px 12px; display: grid; gap: 8px;
+  padding: 10px 12px; display: grid; gap: 8px; min-width: 0;
 }
 
-/* Floating /btw slip (shared by Variant A and Variant C) */
-.btw-slip {
-  position: fixed; right: 20px; bottom: 76px; z-index: 44;
-  width: min(410px, calc(100vw - 24px)); max-height: 60vh;
-  background: var(--surface); border: 1px solid var(--btw-rule);
-  border-radius: 12px; box-shadow: var(--shadow);
-  display: flex; flex-direction: column; overflow: hidden;
+/* Collapsible Lesson Tree / Outline Drawer (shared by Variants A, B, C) */
+.outline-drawer {
+  position: fixed; top: 52px; left: 0; bottom: 0; z-index: 47;
+  width: min(390px, 94vw); background: var(--surface);
+  border-right: 1px solid var(--rule); box-shadow: var(--shadow);
+  padding: 16px 16px 84px; overflow-y: auto; display: grid; align-content: start; gap: 14px;
 }
-.btw-slip.above-dock { bottom: 136px; max-height: 54vh; }
-.btw-slip-head {
-  padding: 10px 14px; background: var(--btw-bg); border-bottom: 1px solid var(--btw-rule);
+.tree-thread-sec { display: grid; gap: 6px; }
+.tree-thread-btn {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule);
+  background: var(--paper); text-align: left; font: 700 0.84rem/1.3 var(--f-ui); color: var(--ink);
 }
-.btw-slip-body { padding: 12px 14px; overflow-y: auto; display: grid; gap: 10px; }
+.tree-thread-btn.is-deep { background: var(--deep-bg); border-color: var(--deep-rule); color: var(--deep); }
+.tree-thread-btn:hover { border-color: var(--pen); }
+.tree-list { display: grid; gap: 5px; }
+.tree-row {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left;
+  padding: 7px 10px; border-radius: 7px; border: 1px solid var(--rule);
+  background: var(--surface); color: var(--ink); transition: border-color 140ms ease, background-color 140ms ease;
+}
+.tree-row:hover { border-color: var(--pen); background: var(--pen-soft); }
+.tree-row.is-held { background: var(--hold-bg); border-style: dashed; border-color: var(--hold-rule); }
+.tree-row-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.tree-row-q { font: 700 0.83rem/1.3 var(--f-ui); color: var(--ink); overflow-wrap: anywhere; }
+
+/* Floating Undo Toast */
+.undo-toast {
+  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 64;
+  max-width: calc(100vw - 24px);
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 9px 14px; border-radius: 10px;
+  background: #141821; color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  font: 700 0.82rem/1.3 var(--f-ui);
+}
+.undo-toast.above-dock { bottom: 138px; }
+.undo-toast-btn {
+  border: 0; background: #3B62DF; color: #FFFFFF;
+  padding: 5px 10px; border-radius: 6px; font: 700 0.78rem/1 var(--f-ui);
+}
+.undo-toast-btn:hover { filter: brightness(1.1); }
+.undo-toast-dismiss {
+  border: 0; background: transparent; color: #CBD5E1;
+  padding: 4px 6px; border-radius: 6px; font: 700 0.78rem/1 var(--f-ui);
+}
 
 /* ---------- VARIANT B: Sliding Two-Column Atelier (Parent Left · Child Right) ---------- */
 .vb-wrap {
@@ -533,10 +599,14 @@ button { cursor: pointer; }
   background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
   box-shadow: var(--shadow); padding: 10px 12px; display: grid; gap: 8px;
 }
-.vc-dock-top {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+.vc-dock-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
 }
-.vc-dock-row { display: flex; gap: 8px; align-items: center; }
+.vc-dock-target {
+  font: 400 0.76rem/1.35 var(--f-mono); color: var(--ink-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.vc-dock-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .vc-dock-input {
   flex: 1; min-width: 0; min-height: 38px; padding: 8px 12px;
   border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink);
@@ -578,8 +648,8 @@ button { cursor: pointer; }
 @media (max-width: 900px) {
   .vb-wrap { padding: 14px 14px 120px; }
   .vb-grid { grid-template-columns: 1fr; gap: 16px; }
-  .vb-manuscript { padding: 18px 16px; }
-  .vb-desk { position: static; max-height: none; }
+  .vb-manuscript { padding: 18px 16px; min-width: 0; }
+  .vb-desk { position: static; max-height: none; min-width: 0; }
 }
 @media (max-width: 600px) {
   .topbar-in { padding: 0 12px; gap: 8px; height: 48px; }
@@ -589,11 +659,20 @@ button { cursor: pointer; }
   .proto-intro { padding: 8px 12px; gap: 4px; }
   .proto-intro-desc { font-size: 0.8rem; line-height: 1.38; }
   .proto-intro .meta-line { display: none; }
-  .va-shell, .vc-shell { padding-inline: 14px; }
-  .va-para, .vc-para-card, .vb-block-row { margin-inline: 0; }
-  .vc-dock { bottom: 56px; padding: 7px 9px; gap: 6px; width: calc(100vw - 20px); }
+  .va-shell, .vc-shell { padding: 14px 12px 140px; }
+  .va-para, .vc-para-card, .vb-block-row { margin-inline: 0; padding-inline: 4px; }
+  .doubt-card { padding: 10px 10px; gap: 8px; }
+  .va-slot { gap: 8px; margin: 6px 0 10px; }
+  .composer { padding: 11px; }
+  .held-shelf { padding: 10px 11px; }
+  .held-shelf-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .held-shelf-q { flex: 0 0 auto; width: 100%; }
+  .vc-dock { bottom: 54px; padding: 8px 10px; gap: 6px; width: calc(100vw - 16px); }
   .vc-dock-input { min-height: 34px; padding: 6px 10px; font-size: 0.88rem; }
-  .btw-slip { right: 12px; left: 12px; width: auto; bottom: 62px; }
+  .mode-opt { padding: 5px 8px; font-size: 0.75rem; }
+  .outline-drawer { top: 48px; width: min(360px, 94vw); }
+  .undo-toast { bottom: 54px; width: calc(100vw - 24px); justify-content: space-between; }
+  .undo-toast.above-dock { bottom: 132px; }
   .proto-switcher { bottom: 10px; padding: 4px 5px; font-size: 0.76rem; }
   .proto-sw-btn { width: 26px; height: 26px; }
   .proto-sw-label { padding: 0 7px; }
@@ -643,17 +722,17 @@ button { cursor: pointer; }
     {
       key: 'A',
       name: 'Margin & Seam',
-      desc: 'Single-column paper: click any sentence or drag-select any phrase to ask a doubt or start a Deep dive, pause at reading seams, review held doubts in-place beside the prose, and switch full-featured Deep dive threads at the top.',
+      desc: 'Single-column paper: click any sentence or drag-select any phrase to ask a doubt (4 context modes, including No context) or start a Deep dive, delete throwaway doubts with Undo, and navigate via the Lesson Outline.',
     },
     {
       key: 'B',
       name: 'Sliding Two-Column Atelier',
-      desc: 'Parent-left / child-right columns (Main is never special-cased): step into any nested doubt to slide it left with breadcrumbs, drag-select or click any sentence, keep held doubts right beside surrounding text, and inspect live context.',
+      desc: 'Parent-left / child-right columns (Main is never special-cased): step into any nested doubt to slide it left with breadcrumbs, browse the full Tree tab, delete doubts with Undo, and inspect live context.',
     },
     {
       key: 'C',
       name: 'Zoomable Stack & Command Dock',
-      desc: 'Full-width focus deck: click any sentence or drag-select to target the Command Dock, zoom into doubts via breadcrumbs, review held doubts inline beside the prose, read /btw answers in a dedicated slip, and switch full Deep dive threads.',
+      desc: 'Full-width focus deck: click any sentence or drag-select to target the Command Dock (4 context modes), zoom into doubts via breadcrumbs or the Lesson Outline, and delete doubts with Undo.',
     },
   ];
 
@@ -665,21 +744,21 @@ button { cursor: pointer; }
     variant: readVariantFromUrl(),
     activeThreadId: 'main',
     inspectorOpen: false,
+    outlineOpen: false,         // Shared collapsible Lesson Tree / Outline drawer
     dark: false,
-    btwOpen: false,             // Shared readable /btw slip for Variant A and Variant C
-    btwMode: 'none',            // 'none' | 'path' | 'path_index' | 'full'
-    btwAnchor: null,            // Optional { threadId, parentId, turnIndex, blockId, quote } from text selection
-    btwDraft: '',
+    confirmDeleteId: null,      // Inline confirmation when deleting a doubt with nested children
+    undoSnapshot: null,         // Last deleted doubt subtree snapshot for Undo toast
+    undoTimer: null,
     expandedHeldIds: new Set(['d3']),
     flashBlockId: null,
     selState: null,             // { threadId, parentId, turnIndex, blockId, quote, x, y }
     /* Variant A state */
     vaPassageMenu: null,        // { threadId, parentId, turnIndex, blockId, quote }
-    vaComposer: null,           // { threadId, parentId, anchor, mode, inheritedMode, question, kind: 'doubt'|'deep_dive'|'btw', followUpId }
+    vaComposer: null,           // { threadId, parentId, anchor, mode, inheritedMode, question, kind: 'doubt'|'deep_dive', followUpId }
     vaEditingHeldId: null,
     /* Variant B state */
-    vbTab: 'passage',           // 'passage' | 'all' | 'held' | 'btw'
-    vbIntent: 'doubt',          // 'doubt' | 'deep_dive' | 'btw'
+    vbTab: 'passage',           // 'passage' | 'tree' | 'held'
+    vbIntent: 'doubt',          // 'doubt' | 'deep_dive'
     vbFocusNodeId: 'root',      // 'root' (current thread turns) | doubtId (slid into left column!)
     vbTarget: { threadId: 'main', parentId: 'root', kind: 'passage', turnIndex: 0, blockId: 'b1', quote: 'A hash function turns any key, like the string "alice", into a deterministic integer such as 2,093,481.' },
     vbMode: 'path_index',
@@ -690,7 +769,7 @@ button { cursor: pointer; }
     vcZoomId: null,             // null (thread view) | doubtId
     vcHeldStripOpen: false,
     vcTarget: { threadId: 'main', parentId: 'root', kind: 'passage', turnIndex: 0, blockId: 'b1', quote: 'A hash function turns any key, like the string "alice", into a deterministic integer such as 2,093,481.' },
-    vcDockIntent: 'doubt',      // 'doubt' | 'deep_dive' | 'btw'
+    vcDockIntent: 'doubt',      // 'doubt' | 'deep_dive'
     vcDockExpanded: false,
     vcMode: 'path_index',
     vcDraftText: '',
@@ -883,18 +962,6 @@ button { cursor: pointer; }
         quote: info.quote,
       };
 
-      if (action === 'btw') {
-        ui.btwAnchor = Object.assign({ threadId: info.threadId, parentId: info.parentId }, anchor);
-        ui.btwMode = 'path';    // Default to Path when triggered on a selected phrase so the tutor sees the selection
-        if (ui.variant === 'B') {
-          ui.vbTab = 'btw';
-        } else {
-          ui.btwOpen = true;
-        }
-        render();
-        return;
-      }
-
       if (ui.variant === 'A') {
         openVAComposer({
           threadId: info.threadId,
@@ -924,8 +991,7 @@ button { cursor: pointer; }
     bar.append(
       h('button', { type: 'button', class: 'sel-bar-btn primary', onclick: () => runAction('doubt') }, 'Ask doubt'),
       h('button', { type: 'button', class: 'sel-bar-btn', onclick: () => runAction('hold') }, 'Hold'),
-      h('button', { type: 'button', class: 'sel-bar-btn', onclick: () => runAction('deep_dive') }, '↗ Deep dive'),
-      h('button', { type: 'button', class: 'sel-bar-btn', onclick: () => runAction('btw') }, '/btw')
+      h('button', { type: 'button', class: 'sel-bar-btn', onclick: () => runAction('deep_dive') }, '↗ Deep dive')
     );
 
     const x = Math.max(150, Math.min(window.innerWidth - 150, selInfo.x));
@@ -979,12 +1045,121 @@ button { cursor: pointer; }
   });
 
   /* =========================================================================
-     SHARED LESSON-LEVEL THREAD BAR, ORIGIN BANNER, CONTEXT PICKER, TURN COMPOSER
+     DELETE WITH UNDO, LESSON OUTLINE TREE JUMP, THREAD BAR, MODE PICKER
      ========================================================================= */
-  function renderThreadBar({ showBtwBtn, showHeldBtn, showQuickDeepDive }) {
+  function requestDeleteDoubt(doubtId) {
+    const ids = M.getSubtreeIds(state, doubtId);
+    if (!ids.length) return;
+    if (ids.length > 1) {
+      ui.confirmDeleteId = doubtId;
+      render();
+      return;
+    }
+    performDeleteDoubt(doubtId);
+  }
+
+  function performDeleteDoubt(doubtId) {
+    const snap = M.deleteDoubt(state, doubtId);
+    if (!snap) return;
+    const removedIds = new Set(snap.removedDoubts.map((d) => d.id));
+    if (ui.vbFocusNodeId !== 'root' && removedIds.has(ui.vbFocusNodeId)) {
+      ui.vbFocusNodeId = snap.parentId && state.doubts[snap.parentId] ? snap.parentId : 'root';
+    }
+    if (ui.vcZoomId && removedIds.has(ui.vcZoomId)) {
+      ui.vcZoomId = snap.parentId && snap.parentId !== 'root' && state.doubts[snap.parentId] ? snap.parentId : null;
+    }
+    if (ui.vaComposer && (removedIds.has(ui.vaComposer.parentId) || removedIds.has(ui.vaComposer.followUpId))) {
+      ui.vaComposer = null;
+    }
+    if (ui.vaPassageMenu && removedIds.has(ui.vaPassageMenu.parentId)) {
+      ui.vaPassageMenu = null;
+    }
+    if (ui.vbFollowUpId && removedIds.has(ui.vbFollowUpId)) {
+      ui.vbFollowUpId = null;
+    }
+    ui.confirmDeleteId = null;
+    ui.undoSnapshot = snap;
+    if (ui.undoTimer) clearTimeout(ui.undoTimer);
+    ui.undoTimer = setTimeout(() => {
+      ui.undoSnapshot = null;
+      ui.undoTimer = null;
+      render();
+    }, 10000);
+    render();
+  }
+
+  function undoLastDelete() {
+    if (!ui.undoSnapshot) return;
+    M.restoreDeletedDoubt(state, ui.undoSnapshot);
+    ui.undoSnapshot = null;
+    if (ui.undoTimer) {
+      clearTimeout(ui.undoTimer);
+      ui.undoTimer = null;
+    }
+    render();
+  }
+
+  function renderDeleteConfirm(d) {
+    if (ui.confirmDeleteId !== d.id) return null;
+    const label = M.getLabel(state, d.id);
+    const nestedCount = M.getSubtreeIds(state, d.id).length - 1;
+    const dds = M.getSubtreeIds(state, d.id).reduce((acc, id) => acc + M.getDeepDivesAt(state, d.threadId || 'main', id).length, 0);
+    return h('div', { class: 'delete-confirm-bar', role: 'alert' },
+      h('span', {
+        text: `Delete Doubt ${label} and ${nestedCount} nested doubt${nestedCount === 1 ? '' : 's'}?` +
+          (dds ? ` (${dds} Deep dive thread${dds === 1 ? '' : 's'} will stay alive.)` : ' Sibling numbers stay stable.'),
+      }),
+      h('div', { class: 'composer-btns' },
+        h('button', { type: 'button', class: 'btn xs danger', onclick: () => performDeleteDoubt(d.id) }, 'Delete subtree'),
+        h('button', { type: 'button', class: 'btn xs ghost', onclick: () => { ui.confirmDeleteId = null; render(); } }, 'Cancel')
+      )
+    );
+  }
+
+  function jumpToDoubtFromTree(doubtId) {
+    const d = state.doubts[doubtId];
+    if (!d) return;
+    const tid = d.threadId || 'main';
+    ui.activeThreadId = tid;
+    ui.vaPassageMenu = null;
+    ui.vaComposer = null;
+
+    /* Open ancestor chain & doubt so Variant A shows it cleanly */
+    const chain = M.getAncestorChain(state, d.id);
+    chain.forEach((anc) => { anc.open = true; });
+    if (d.status === 'held') ui.expandedHeldIds.add(d.id);
+    else d.open = true;
+
+    /* Sync Variant B to show the parent on left & this spot on right */
+    ui.vbFocusNodeId = d.parentId || 'root';
+    ui.vbTarget = Object.assign({ threadId: tid, parentId: d.parentId || 'root' }, d.anchor);
+    ui.vbMode = M.getInheritedMode(state, d.parentId || 'root', d.anchor.turnIndex || 0, false, tid);
+    ui.vbTab = 'passage';
+
+    /* Sync Variant C: zoom into answered doubt, or show held doubt in place */
+    if (d.status === 'answered') {
+      ui.vcZoomId = d.id;
+    } else {
+      ui.vcZoomId = d.parentId && d.parentId !== 'root' ? d.parentId : null;
+    }
+    ui.vcTarget = Object.assign({ threadId: tid, parentId: ui.vcZoomId || 'root' }, d.anchor);
+
+    ui.outlineOpen = false;
+    render();
+    scrollToBlock(d.anchor.blockId);
+  }
+
+  function renderModeTag(mode) {
+    if (mode === 'full') return h('span', { class: 'mode-flag-full', text: 'Full context' });
+    if (mode === 'none') return h('span', { class: 'mode-flag-none', text: 'No context' });
+    return M.MODE_LABEL[mode] || mode;
+  }
+
+  function renderThreadBar({ showHeldBtn }) {
     const threads = M.getThreads(state);
     const curThr = M.getThread(state, ui.activeThreadId);
     const heldInThread = M.getHeldDoubts(state, curThr.id);
+    const totalDoubts = Object.keys(state.doubts).length;
 
     const tabs = h('div', { class: 'thread-tabs', role: 'tablist', 'aria-label': 'Lesson threads' },
       threads.map((thr) => {
@@ -1012,33 +1187,14 @@ button { cursor: pointer; }
         }, `Held (${heldInThread.length})`)
       );
     }
-    if (showBtwBtn) {
-      right.append(
-        h('button', {
-          type: 'button',
-          class: 'btn xs' + (ui.btwOpen ? ' btw-btn' : ''),
-          'aria-pressed': String(ui.btwOpen),
-          onclick: () => { ui.btwOpen = !ui.btwOpen; render(); },
-        }, `/btw (${state.btwItems.length})`)
-      );
-    }
-    if (showQuickDeepDive) {
-      right.append(
-        h('button', {
-          type: 'button',
-          class: 'btn xs deep-btn',
-          onclick: () => {
-            const firstBlk = curThr.turns[0].blocks[0];
-            openVAComposer({
-              threadId: curThr.id,
-              parentId: 'root',
-              anchor: { kind: 'passage', turnIndex: 0, blockId: firstBlk.id, quote: curThr.title },
-              kind: 'deep_dive',
-            });
-          },
-        }, '↗ New Deep dive')
-      );
-    }
+    right.append(
+      h('button', {
+        type: 'button',
+        class: 'btn xs' + (ui.outlineOpen ? ' primary' : ''),
+        'aria-pressed': String(ui.outlineOpen),
+        onclick: () => { ui.outlineOpen = !ui.outlineOpen; render(); },
+      }, `Outline (${totalDoubts})`)
+    );
 
     return h('div', { class: 'thread-bar' }, tabs, right);
   }
@@ -1047,7 +1203,7 @@ button { cursor: pointer; }
     if (!thr.branchOrigin) return null;
     const o = thr.branchOrigin;
     return h('div', { class: 'thread-origin-banner', role: 'region', 'aria-label': 'Deep dive origin' },
-      h('div', {},
+      h('div', { style: 'min-width:0;flex:1' },
         h('div', { class: 'meta-line' },
           h('span', { class: 'mode-flag-deep', text: 'Full-featured Deep dive thread' }),
           h('span', { class: 'meta-sep', text: '·' }),
@@ -1059,25 +1215,31 @@ button { cursor: pointer; }
         ),
         h('div', { class: 'doubt-quote', style: 'margin-top:3px', text: `Carried Path: ${o.carriedPathSummary.join(' → ')}` })
       ),
-      h('button', {
-        type: 'button',
-        class: 'btn sm deep-btn',
-        onclick: () => switchThread(o.threadId || 'main', {
-          nodeId: o.nodeId && o.nodeId !== 'root' ? o.nodeId : 'root',
-          zoomId: o.nodeId && o.nodeId !== 'root' ? o.nodeId : null,
-          blockId: o.blockId,
-          quote: o.quote,
-        }),
-      }, `← Return to ${o.label}`)
+      o.originDeleted
+        ? h('button', {
+            type: 'button',
+            class: 'btn sm deep-btn',
+            onclick: () => switchThread(o.threadId || 'main'),
+          }, '← Back to Main Lesson')
+        : h('button', {
+            type: 'button',
+            class: 'btn sm deep-btn',
+            onclick: () => switchThread(o.threadId || 'main', {
+              nodeId: o.nodeId && o.nodeId !== 'root' ? o.nodeId : 'root',
+              zoomId: o.nodeId && o.nodeId !== 'root' ? o.nodeId : null,
+              blockId: o.blockId,
+              quote: o.quote,
+            }),
+          }, `← Return to ${o.label}`)
     );
   }
 
-  function renderModePicker({ currentMode, inheritedMode, onChange, showPreviewFor, allowNone }) {
+  function renderModePicker({ currentMode, inheritedMode, onChange, showPreviewFor, allowNone = true }) {
     const wrap = h('div', { class: 'mode-picker' });
     const seg = h('div', { class: 'mode-seg', role: 'group', 'aria-label': 'Context mode' });
-    const modeList = allowNone ? M.BTW_MODES : M.MODES;
+    const modeList = allowNone ? M.MODES : M.LESSON_MODES;
     for (const m of modeList) {
-      const label = M.MODE_LABEL[m] + (!allowNone && m === inheritedMode ? ' (inherited)' : '');
+      const label = M.MODE_LABEL[m] + (m !== 'none' && m === inheritedMode ? ' (inherited)' : '');
       seg.append(
         h('button', {
           type: 'button',
@@ -1090,7 +1252,7 @@ button { cursor: pointer; }
     wrap.append(seg);
 
     if (currentMode === 'full') {
-      const wasInherited = !allowNone && inheritedMode === 'full';
+      const wasInherited = inheritedMode === 'full';
       wrap.append(
         h('div', { class: 'mode-inherit-warn', role: 'status' },
           h('span', {
@@ -1112,11 +1274,10 @@ button { cursor: pointer; }
     if (showPreviewFor) {
       const payload = M.buildContextPayload(state, Object.assign({}, showPreviewFor, { mode: currentMode }));
       const previewText = payload.mode === 'none'
-        ? `Will send: Standing tutor rules only (zero Lesson context · off-tree) · ~${payload.estimatedTokens} tokens`
+        ? `Will send: Standing tutor rules only (zero Lesson context) · ~${payload.estimatedTokens} tokens`
         : `Will send: ${payload.pathItems.join(' → ')}` +
           (payload.indexItems.length ? ` + Index (${payload.indexItems.length} earlier doubts, questions only)` : '') +
           (payload.includesAllAnswers ? ' + ALL Lesson doubt answers' : '') +
-          (showPreviewFor.kind === 'btw' ? ' (off-tree — stays out of Lesson tree)' : '') +
           ` · ~${payload.estimatedTokens} tokens`;
       wrap.append(h('div', { class: 'vb-preview-box' }, previewText));
     }
@@ -1252,7 +1413,7 @@ button { cursor: pointer; }
           h('button', {
             type: 'button',
             class: 'btn xs ghost',
-            onclick: () => { M.dropHeldDoubt(state, d.id); render(); },
+            onclick: () => performDeleteDoubt(d.id),
           }, 'Drop')
         )
       );
@@ -1268,7 +1429,7 @@ button { cursor: pointer; }
     const heldList = M.getHeldDoubts(state, thr.id);
     const shell = h('div', { class: 'va-shell' });
 
-    shell.append(renderThreadBar({ showBtwBtn: true, showHeldBtn: false, showQuickDeepDive: true }));
+    shell.append(renderThreadBar({ showHeldBtn: false }));
     const originBanner = renderBranchOriginBanner(thr);
     if (originBanner) shell.append(originBanner);
 
@@ -1446,20 +1607,6 @@ button { cursor: pointer; }
               }, '↗ Start Deep dive from here'),
               h('button', {
                 type: 'button',
-                class: 'btn sm btw-btn',
-                onclick: () => {
-                  const q = ui.vaPassageMenu.quote;
-                  ui.vaPassageMenu = null;
-                  openVAComposer({
-                    threadId: thr.id,
-                    parentId: 'root',
-                    anchor: { kind: 'passage', turnIndex: tIdx, blockId: blk.id, quote: q },
-                    kind: 'btw',
-                  });
-                },
-              }, '/btw'),
-              h('button', {
-                type: 'button',
                 class: 'btn sm ghost',
                 onclick: () => { ui.vaPassageMenu = null; render(); },
               }, 'Close')
@@ -1549,8 +1696,8 @@ button { cursor: pointer; }
             }, 'Send all')
           ),
           heldList.map((d) =>
-            h('div', { class: 'va-passage-row', style: 'background:var(--surface);border:1px solid var(--rule)' },
-              h('div', {},
+            h('div', { class: 'held-shelf-row' },
+              h('div', { class: 'held-shelf-q' },
                 h('strong', { text: `${M.getLabel(state, d.id)}. ` }),
                 d.turns[0].q
               ),
@@ -1574,8 +1721,6 @@ button { cursor: pointer; }
 
     shell.append(renderContinueThreadBox(thr));
     root.append(shell);
-
-    if (ui.btwOpen) root.append(renderBtwFloatingSlip());
   }
 
   function openVAComposer({ threadId, parentId, anchor, kind, followUpId, prefillHold }) {
@@ -1600,23 +1745,20 @@ button { cursor: pointer; }
     const c = ui.vaComposer;
     const isBetween = c.anchor && c.anchor.kind === 'between';
     const isDeep = c.kind === 'deep_dive';
-    const isBtw = c.kind === 'btw';
     const title = c.followUpId
       ? `Follow-up inside doubt ${M.getLabel(state, c.followUpId)}`
-      : isBtw
-        ? `Off-tree /btw on ${M.getLabel(state, c.parentId, c.threadId)}`
-        : isDeep
-          ? `Start Deep dive from ${M.getLabel(state, c.parentId, c.threadId)}`
-          : isBetween
-            ? `Checkpoint anchor — ${c.anchor.quote}`
-            : `New doubt on ${M.getLabel(state, c.parentId, c.threadId)}`;
+      : isDeep
+        ? `Start Deep dive from ${M.getLabel(state, c.parentId, c.threadId)}`
+        : isBetween
+          ? `Checkpoint anchor — ${c.anchor.quote}`
+          : `New doubt on ${M.getLabel(state, c.parentId, c.threadId)}`;
 
     const ta = h('textarea', {
-      placeholder: isBtw
-        ? 'Ask a quick off-tree /btw question — never added to the Lesson tree or Index…'
-        : isDeep
-          ? 'What topic from this sentence do you want to turn into its own full thread?'
-          : 'Type your question… (or switch to /btw above for an off-tree side question)',
+      placeholder: isDeep
+        ? 'What topic from this sentence do you want to turn into its own full thread?'
+        : c.mode === 'none'
+          ? 'Ask a standalone question (No context) — you can follow up, nest, or Delete it afterward…'
+          : 'Type your question… (pick No context above for a quick isolated check you can Delete later)',
       'aria-label': title,
     });
     ta.value = c.question;
@@ -1625,19 +1767,6 @@ button { cursor: pointer; }
     const submit = (hold) => {
       const raw = c.question.trim();
       if (!raw) { ta.focus(); return; }
-      if (isBtw || raw.toLowerCase().startsWith('/btw ')) {
-        M.addBtw(state, {
-          question: raw.toLowerCase().startsWith('/btw ') ? raw.slice(5) : raw,
-          mode: c.mode,
-          threadId: c.threadId,
-          parentId: c.parentId,
-          anchor: c.mode === 'none' ? null : c.anchor,
-        });
-        ui.vaComposer = null;
-        ui.btwOpen = true;
-        render();
-        return;
-      }
       if (c.followUpId) {
         M.addFollowUp(state, c.followUpId, raw, c.mode);
       } else if (isDeep) {
@@ -1647,7 +1776,7 @@ button { cursor: pointer; }
           fromBlockId: c.anchor ? c.anchor.blockId : null,
           fromQuote: c.anchor ? c.anchor.quote : '',
           question: raw,
-          mode: c.mode,
+          mode: c.mode === 'none' ? c.inheritedMode : c.mode,
         });
         ui.vaComposer = null;
         if (dd) switchThread(dd.id);
@@ -1669,23 +1798,19 @@ button { cursor: pointer; }
 
     const box = h('div', { class: 'composer', role: 'region', 'aria-label': title },
       h('div', { class: 'composer-head' },
-        h('div', {},
+        h('div', { style: 'min-width:0;flex:1' },
           h('strong', { text: title }),
-          isBtw && c.mode === 'none'
-            ? h('p', { class: 'composer-quote', text: 'No Lesson context attached — standalone off-tree question' })
-            : (c.anchor && c.anchor.quote && !c.followUpId
-                ? h('p', { class: 'composer-quote', text: `“${clip(c.anchor.quote, 130)}”` })
-                : null)
+          c.anchor && c.anchor.quote && !c.followUpId
+            ? h('p', { class: 'composer-quote', text: `“${clip(c.anchor.quote, 130)}”` })
+            : null
         ),
         h('button', { type: 'button', class: 'btn xs ghost', onclick: () => { ui.vaComposer = null; render(); } }, 'Cancel')
       ),
-      /* Intent switcher right inside composer so ANY sentence can ask a Doubt, start a Deep dive, OR ask an off-tree /btw! */
       !c.followUpId
         ? h('div', { class: 'mode-seg', role: 'group', 'aria-label': 'Composer intent' },
             [
               ['doubt', isBetween ? 'Checkpoint doubt' : 'Doubt'],
               ['deep_dive', '↗ Deep dive'],
-              ['btw', '/btw'],
             ].map(([k, lbl]) =>
               h('button', {
                 type: 'button',
@@ -1693,7 +1818,7 @@ button { cursor: pointer; }
                 'aria-pressed': String(c.kind === k),
                 onclick: () => {
                   c.kind = k;
-                  if (k !== 'btw' && c.mode === 'none') c.mode = c.inheritedMode;
+                  if (k === 'deep_dive' && c.mode === 'none') c.mode = c.inheritedMode;
                   render();
                 },
               }, lbl)
@@ -1701,12 +1826,12 @@ button { cursor: pointer; }
           )
         : null,
       renderModePicker({
-        currentMode: c.mode,
+        currentMode: isDeep && c.mode === 'none' ? c.inheritedMode : c.mode,
         inheritedMode: c.inheritedMode,
-        allowNone: isBtw,
+        allowNone: !isDeep,
         onChange: (m) => { c.mode = m; render(); },
       }),
-      !c.followUpId && !isDeep && !isBtw
+      !c.followUpId && !isDeep
         ? h('div', { class: 'quick-prompts' },
             ['Explain simpler', 'Give a concrete example', 'Check my understanding'].map((p) =>
               h('button', {
@@ -1721,17 +1846,17 @@ button { cursor: pointer; }
       h('div', { class: 'composer-actions' },
         h('span', {
           class: 'meta-line',
-          text: isBtw
-            ? 'Off-tree — never added to Lesson tree or Index'
-            : isDeep
-              ? 'Leaves a branch marker here + adds a thread tab at top'
+          text: isDeep
+            ? 'Leaves a branch marker here + adds a thread tab at top'
+            : c.mode === 'none'
+              ? 'Zero Lesson context sent · Can follow up, nest, or Delete afterward'
               : 'Pinned to your exact sentence or selection',
         }),
         h('div', { class: 'composer-btns' },
-          !c.followUpId && !isDeep && !isBtw
+          !c.followUpId && !isDeep
             ? h('button', { type: 'button', class: 'btn sm' + (c.prefillHold ? ' hold-btn' : ''), onclick: () => submit(true) }, 'Hold for later')
             : null,
-          h('button', { type: 'button', class: 'btn sm primary', onclick: () => submit(false) }, isBtw ? 'Ask /btw' : isDeep ? 'Start Deep dive' : 'Send')
+          h('button', { type: 'button', class: 'btn sm primary', onclick: () => submit(false) }, isDeep ? 'Start Deep dive' : 'Send')
         )
       )
     );
@@ -1758,7 +1883,7 @@ button { cursor: pointer; }
           h('span', { class: 'doubt-chip-q', text: d.turns[0].q })
         ),
         h('span', { class: 'meta-line' },
-          hasFull ? h('span', { class: 'mode-flag-full', text: 'Full context' }) : M.MODE_LABEL[d.turns[0].mode],
+          hasFull ? h('span', { class: 'mode-flag-full', text: 'Full context' }) : renderModeTag(d.turns[0].mode),
           answeredKids.length ? h('span', { text: `· ${answeredKids.length} nested` }) : null,
           dds.length ? h('span', { class: 'mode-flag-deep', text: `· ${dds.length} Deep dive` }) : null,
           'Open ▾'
@@ -1777,9 +1902,7 @@ button { cursor: pointer; }
             h('span', { class: 'meta-sep', text: '·' }),
             d.anchor.kind === 'between' ? 'Checkpoint (up to here)' : 'Passage',
             h('span', { class: 'meta-sep', text: '·' }),
-            d.turns[0].mode === 'full'
-              ? h('span', { class: 'mode-flag-full', text: 'Full context' })
-              : M.MODE_LABEL[d.turns[0].mode]
+            renderModeTag(d.turns[0].mode)
           ),
           h('div', { class: 'doubt-quote', text: `on “${clip(d.anchor.quote, 120)}”` }),
           h('div', { class: 'doubt-q', text: d.turns[0].q })
@@ -1883,6 +2006,9 @@ button { cursor: pointer; }
       card.append(renderVAComposer());
     }
 
+    const delConfirm = renderDeleteConfirm(d);
+    if (delConfirm) card.append(delConfirm);
+
     card.append(
       h('footer', { class: 'doubt-foot' },
         h('div', { class: 'composer-btns' },
@@ -1901,7 +2027,13 @@ button { cursor: pointer; }
               anchor: { kind: 'passage', turnIndex: 0, blockId: d.turns[0].blocks[0]?.id || 'b0', quote: d.turns[0].q },
               kind: 'deep_dive',
             }),
-          }, '↗ Deep dive')
+          }, '↗ Deep dive'),
+          h('button', {
+            type: 'button',
+            class: 'btn xs ghost',
+            'aria-label': `Delete Doubt ${label}`,
+            onclick: () => requestDeleteDoubt(d.id),
+          }, 'Delete')
         ),
         h('span', { class: 'meta-line', text: 'Click any sentence or drag-select above' })
       )
@@ -1958,7 +2090,7 @@ button { cursor: pointer; }
     }
 
     const wrap = h('div', { class: 'vb-wrap' });
-    wrap.append(renderThreadBar({ showBtwBtn: false, showHeldBtn: false, showQuickDeepDive: false }));
+    wrap.append(renderThreadBar({ showHeldBtn: false }));
     const originBanner = renderBranchOriginBanner(thr);
     if (originBanner) wrap.append(originBanner);
 
@@ -2190,13 +2322,12 @@ button { cursor: pointer; }
 
     /* RIGHT COLUMN: Synchronized Child / Active Spot Desk */
     const desk = h('aside', { class: 'vb-desk', 'aria-label': 'Margin Desk' });
-    const answeredInThread = M.getAnsweredDoubts(state, thr.id);
+    const totalInLesson = Object.keys(state.doubts).length;
     const tabs = h('div', { class: 'vb-tabs', role: 'tablist' },
       [
         ['passage', 'Active spot'],
-        ['all', `All (${answeredInThread.length})`],
+        ['tree', `Tree (${totalInLesson})`],
         ['held', `Held (${heldList.length})`],
-        ['btw', `/btw (${state.btwItems.length})`],
       ].map(([id, label]) =>
         h('button', {
           type: 'button',
@@ -2249,19 +2380,17 @@ button { cursor: pointer; }
         )
       );
 
-      /* Held doubts at this spot stay right beside the left column's surrounding prose! */
       heldAtSpot.forEach((d) => body.append(renderInlineHeldNode(d, 'vbEditingHeldId')));
       answeredAtSpot.forEach((d) => body.append(renderDeskDoubtCard(d)));
 
       const inheritedMode = M.getInheritedMode(state, activeParentId, tgt.turnIndex || 0, false, thr.id);
       const isVbDeep = ui.vbIntent === 'deep_dive';
-      const isVbBtw = ui.vbIntent === 'btw';
-      const effectiveVbMode = (!isVbBtw && ui.vbMode === 'none') ? inheritedMode : ui.vbMode;
+      const effectiveVbMode = (isVbDeep && ui.vbMode === 'none') ? inheritedMode : ui.vbMode;
       const ta = h('textarea', {
-        placeholder: isVbBtw
-          ? 'Ask a quick off-tree /btw question — never added to the Lesson tree or Index…'
-          : isVbDeep
-            ? 'What topic from this spot do you want to turn into its own full thread?'
+        placeholder: isVbDeep
+          ? 'What topic from this spot do you want to turn into its own full thread?'
+          : effectiveVbMode === 'none'
+            ? 'Ask an isolated question (No context) — you can follow up, nest, or Delete it afterward…'
             : answeredAtSpot.length
               ? 'Ask another separate doubt on this exact sentence/selection…'
               : 'Ask a doubt at this exact spot…',
@@ -2273,19 +2402,6 @@ button { cursor: pointer; }
       const sendDesk = (modeKind, hold) => {
         const q = ui.vbDraftText.trim();
         if (!q) { ta.focus(); return; }
-        if (modeKind === 'btw' || q.toLowerCase().startsWith('/btw ')) {
-          M.addBtw(state, {
-            question: q.toLowerCase().startsWith('/btw ') ? q.slice(5) : q,
-            mode: effectiveVbMode,
-            threadId: thr.id,
-            parentId: activeParentId,
-            anchor: effectiveVbMode === 'none' ? null : tgt,
-          });
-          ui.vbDraftText = '';
-          ui.vbTab = 'btw';
-          render();
-          return;
-        }
         if (modeKind === 'deep_dive') {
           const dd = M.addDeepDive(state, {
             fromThreadId: thr.id,
@@ -2315,17 +2431,14 @@ button { cursor: pointer; }
       body.append(
         h('div', { class: 'composer' },
           h('strong', {
-            text: isVbBtw
-              ? 'Off-tree /btw at this spot'
-              : isVbDeep
-                ? 'Start Deep dive from this spot'
-                : (answeredAtSpot.length ? '+ Another doubt on this spot' : 'Ask at this spot'),
+            text: isVbDeep
+              ? 'Start Deep dive from this spot'
+              : (answeredAtSpot.length ? '+ Another doubt on this spot' : 'Ask at this spot'),
           }),
           h('div', { class: 'mode-seg', role: 'group', 'aria-label': 'Composer intent' },
             [
               ['doubt', 'Doubt'],
               ['deep_dive', '↗ Deep dive'],
-              ['btw', '/btw'],
             ].map(([k, lbl]) =>
               h('button', {
                 type: 'button',
@@ -2333,7 +2446,7 @@ button { cursor: pointer; }
                 'aria-pressed': String(ui.vbIntent === k),
                 onclick: () => {
                   ui.vbIntent = k;
-                  if (k !== 'btw' && ui.vbMode === 'none') ui.vbMode = inheritedMode;
+                  if (k === 'deep_dive' && ui.vbMode === 'none') ui.vbMode = inheritedMode;
                   render();
                 },
               }, lbl)
@@ -2342,44 +2455,40 @@ button { cursor: pointer; }
           renderModePicker({
             currentMode: effectiveVbMode,
             inheritedMode,
-            allowNone: isVbBtw,
+            allowNone: !isVbDeep,
             onChange: (m) => { ui.vbMode = m; render(); },
             showPreviewFor: {
               kind: ui.vbIntent,
               threadId: thr.id,
               parentId: activeParentId,
-              anchor: effectiveVbMode === 'none' ? null : tgt,
+              anchor: tgt,
             },
           }),
           ta,
           h('div', { class: 'composer-actions' },
             h('span', {
               class: 'meta-line',
-              text: isVbBtw
-                ? 'Off-tree — never added to Lesson tree or Index'
-                : isVbDeep
-                  ? 'Leaves a branch marker + adds a thread tab'
+              text: isVbDeep
+                ? 'Leaves a branch marker + adds a thread tab'
+                : effectiveVbMode === 'none'
+                  ? 'Zero Lesson context · Can Delete afterward'
                   : 'Pinned to active spot',
             }),
             h('div', { class: 'composer-btns' },
-              !isVbDeep && !isVbBtw
+              !isVbDeep
                 ? h('button', { type: 'button', class: 'btn sm', onclick: () => sendDesk('doubt', true) }, 'Hold')
                 : null,
               h('button', {
                 type: 'button',
                 class: 'btn sm primary',
                 onclick: () => sendDesk(ui.vbIntent, false),
-              }, isVbBtw ? 'Ask /btw' : isVbDeep ? 'Start Deep dive' : 'Send doubt')
+              }, isVbDeep ? 'Start Deep dive' : 'Send doubt')
             )
           )
         )
       );
-    } else if (ui.vbTab === 'all') {
-      if (!answeredInThread.length) {
-        body.append(h('p', { class: 'mode-hint-text', text: 'No answered doubts in this thread yet. Click any sentence on the left to ask one.' }));
-      } else {
-        answeredInThread.forEach((d) => body.append(renderDeskDoubtCard(d)));
-      }
+    } else if (ui.vbTab === 'tree') {
+      body.append(renderLessonTreeContent());
     } else if (ui.vbTab === 'held') {
       if (!heldList.length) {
         body.append(h('p', { class: 'mode-hint-text', text: 'No held doubts in this thread. Click any sentence on the left and click Hold.' }));
@@ -2442,18 +2551,13 @@ button { cursor: pointer; }
               h('button', {
                 type: 'button',
                 class: 'btn xs ghost',
-                onclick: () => { M.dropHeldDoubt(state, d.id); render(); },
+                onclick: () => performDeleteDoubt(d.id),
               }, 'Drop')
             )
           );
           body.append(card);
         });
       }
-    } else if (ui.vbTab === 'btw') {
-      body.append(
-        h('div', { class: 'meta-line' }, h('span', { class: 'mode-flag-btw', text: 'Off-tree /btw · Never added to Lesson tree or Index' })),
-        renderBtwBody()
-      );
     }
 
     desk.append(body);
@@ -2474,9 +2578,7 @@ button { cursor: pointer; }
       h('div', { class: 'meta-line' },
         `Doubt ${label}`,
         h('span', { class: 'meta-sep', text: '·' }),
-        d.turns[d.turns.length - 1].mode === 'full'
-          ? h('span', { class: 'mode-flag-full', text: 'Full context' })
-          : M.MODE_LABEL[d.turns[d.turns.length - 1].mode]
+        renderModeTag(d.turns[d.turns.length - 1].mode)
       ),
       h('div', { class: 'doubt-q', text: d.turns[0].q }),
       h('div', { class: 'note-prose' },
@@ -2487,7 +2589,7 @@ button { cursor: pointer; }
           )
         )
       ),
-      /* Clicking any nested doubt slides the pair one level deeper in Active spot (never dumping to All!) */
+      /* Clicking any nested doubt slides the pair one level deeper in Active spot */
       kids.length
         ? h('div', { class: 'composer-btns', style: 'align-items:center' },
             h('span', { class: 'meta-line', text: 'Step deeper:' }),
@@ -2521,12 +2623,15 @@ button { cursor: pointer; }
         : null
     );
 
+    const delConfirm = renderDeleteConfirm(d);
+    if (delConfirm) card.append(delConfirm);
+
     if (ui.vbFollowUpId === d.id) {
       const inherited = M.getInheritedMode(state, d.id, 0, true, d.threadId);
       let fMode = inherited;
       const ta = h('textarea', { placeholder: 'Ask a Follow-up inside this doubt…', style: 'min-height:48px' });
       const fBox = h('div', { class: 'composer' },
-        renderModePicker({ currentMode: fMode, inheritedMode: inherited, onChange: (m) => { fMode = m; } }),
+        renderModePicker({ currentMode: fMode, inheritedMode: inherited, allowNone: true, onChange: (m) => { fMode = m; } }),
         ta,
         h('div', { class: 'composer-btns' },
           h('button', {
@@ -2566,7 +2671,13 @@ button { cursor: pointer; }
               });
               if (dd) switchThread(dd.id);
             },
-          }, '↗ Deep dive')
+          }, '↗ Deep dive'),
+          h('button', {
+            type: 'button',
+            class: 'btn xs ghost',
+            'aria-label': `Delete Doubt ${label}`,
+            onclick: () => requestDeleteDoubt(d.id),
+          }, 'Delete')
         )
       );
     }
@@ -2574,14 +2685,14 @@ button { cursor: pointer; }
   }
 
   /* =========================================================================
-     VARIANT C — Zoomable Stack & Command Dock (Unified Threads, Inline Held, /btw Slip)
+     VARIANT C — Zoomable Stack & Command Dock (Unified Threads, Inline Held)
      ========================================================================= */
   function renderVariantC(root) {
     const thr = M.getThread(state, ui.activeThreadId);
     const heldList = M.getHeldDoubts(state, thr.id);
     const shell = h('div', { class: 'vc-shell' });
 
-    shell.append(renderThreadBar({ showBtwBtn: true, showHeldBtn: true, showQuickDeepDive: false }));
+    shell.append(renderThreadBar({ showHeldBtn: true }));
     const originBanner = renderBranchOriginBanner(thr);
     if (originBanner) shell.append(originBanner);
 
@@ -2745,6 +2856,9 @@ button { cursor: pointer; }
         });
       });
 
+      const delConfirm = renderDeleteConfirm(d);
+      if (delConfirm) zCard.append(delConfirm);
+
       zCard.append(
         h('div', { class: 'doubt-foot' },
           h('div', { class: 'composer-btns' },
@@ -2774,7 +2888,13 @@ button { cursor: pointer; }
                 ui.vcDockExpanded = true;
                 render();
               },
-            }, '↗ Deep dive from here')
+            }, '↗ Deep dive from here'),
+            h('button', {
+              type: 'button',
+              class: 'btn sm ghost',
+              'aria-label': `Delete Doubt ${M.getLabel(state, d.id)}`,
+              onclick: () => requestDeleteDoubt(d.id),
+            }, 'Delete')
           )
         )
       );
@@ -2933,70 +3053,62 @@ button { cursor: pointer; }
 
     root.append(shell);
     root.append(renderVCCommandDock(thr));
-    if (ui.btwOpen) root.append(renderBtwFloatingSlip());
   }
 
   function renderVCCommandDock(thr) {
     const isFollow = ui.vcTarget.kind === 'followup';
+    const isDeep = ui.vcDockIntent === 'deep_dive';
     const inheritedMode = M.getInheritedMode(state, ui.vcTarget.parentId || 'root', ui.vcTarget.turnIndex || 0, isFollow, thr.id);
+    const effectiveMode = (isDeep && ui.vcMode === 'none') ? inheritedMode : ui.vcMode;
 
     const dock = h('section', { class: 'vc-dock', 'aria-label': 'Ask from anywhere Command Dock' });
 
     if (ui.vcDockExpanded) {
-      const top = h('div', { class: 'vc-dock-top' },
-        h('div', { class: 'mode-seg', role: 'group', 'aria-label': 'Question kind' },
-          [
-            ['doubt', isFollow ? 'Follow-up' : 'Doubt'],
-            ['deep_dive', '↗ Deep dive'],
-            ['btw', '/btw'],
-          ].map(([k, lbl]) =>
-            h('button', {
-              type: 'button',
-              class: 'mode-opt',
-              'aria-pressed': String(ui.vcDockIntent === k),
-              onclick: () => {
-                ui.vcDockIntent = k;
-                ui.vcDockExpanded = true;
-                render();
-              },
-            }, lbl)
-          )
-        ),
-        h('div', { class: 'composer-btns' },
-          h('span', { class: 'meta-line' },
-            ui.vcDockIntent === 'btw'
-              ? h('span', { class: 'mode-flag-btw', text: `Off-tree (${M.MODE_LABEL[ui.btwMode]})` })
-              : ui.vcDockIntent === 'deep_dive'
-                ? h('span', { class: 'mode-flag-deep', text: `Branches from ${M.getLabel(state, ui.vcTarget.parentId, thr.id)}` })
-                : `Target: ${clip(ui.vcTarget.quote, 32)}`
+      /* Fixed mobile alignment: intent tabs on left, Minimize right-aligned on the SAME top row, Target cleanly below */
+      dock.append(
+        h('div', { class: 'vc-dock-head' },
+          h('div', { class: 'mode-seg', role: 'group', 'aria-label': 'Question kind' },
+            [
+              ['doubt', isFollow ? 'Follow-up' : 'Doubt'],
+              ['deep_dive', '↗ Deep dive'],
+            ].map(([k, lbl]) =>
+              h('button', {
+                type: 'button',
+                class: 'mode-opt',
+                'aria-pressed': String(ui.vcDockIntent === k),
+                onclick: () => {
+                  ui.vcDockIntent = k;
+                  if (k === 'deep_dive' && ui.vcMode === 'none') ui.vcMode = inheritedMode;
+                  ui.vcDockExpanded = true;
+                  render();
+                },
+              }, lbl)
+            )
           ),
           h('button', { type: 'button', class: 'btn xs ghost', onclick: () => { ui.vcDockExpanded = false; render(); } }, 'Minimize')
-        )
+        ),
+        h('div', {
+          class: 'vc-dock-target',
+          text: isDeep
+            ? `Branches from ${M.getLabel(state, ui.vcTarget.parentId, thr.id)} · “${clip(ui.vcTarget.quote, 46)}”`
+            : `Target: ${clip(ui.vcTarget.quote, 56)}`,
+        }),
+        renderModePicker({
+          currentMode: effectiveMode,
+          inheritedMode,
+          allowNone: !isDeep,
+          onChange: (m) => { ui.vcMode = m; render(); },
+        })
       );
-      dock.append(top);
-    }
-
-    if (ui.vcDockExpanded) {
-      if (ui.vcDockIntent === 'btw') {
-        dock.append(renderBtwModePicker());
-      } else {
-        dock.append(
-          renderModePicker({
-            currentMode: ui.vcMode,
-            inheritedMode,
-            onChange: (m) => { ui.vcMode = m; render(); },
-          })
-        );
-      }
     }
 
     const input = h('input', {
       type: 'text',
       class: 'vc-dock-input',
-      placeholder: ui.vcDockIntent === 'btw'
-        ? `Ask an off-tree /btw (${M.MODE_LABEL[ui.btwMode]} · stays out of Lesson tree)…`
-        : ui.vcDockIntent === 'deep_dive'
-          ? 'Start a new full-featured Deep dive thread from here…'
+      placeholder: isDeep
+        ? 'Start a new full-featured Deep dive thread from here…'
+        : effectiveMode === 'none'
+          ? 'Ask an isolated question (No context — can Delete afterward)…'
           : 'Ask a doubt about the selected sentence/phrase…',
       'aria-label': 'Ask from anywhere input',
     });
@@ -3007,30 +3119,14 @@ button { cursor: pointer; }
     const submitDock = (hold) => {
       const q = ui.vcDraftText.trim();
       if (!q) { input.focus(); return; }
-      if (ui.vcDockIntent === 'btw' || q.toLowerCase().startsWith('/btw ')) {
-        const cleanBtw = q.toLowerCase().startsWith('/btw ') ? q.slice(5) : q;
-        const btwAnchor = ui.btwMode === 'none' ? null : ui.vcTarget;
-        M.addBtw(state, {
-          question: cleanBtw,
-          mode: ui.btwMode,
-          threadId: thr.id,
-          parentId: ui.vcTarget.parentId || 'root',
-          anchor: btwAnchor,
-        });
-        ui.vcDraftText = '';
-        ui.vcDockExpanded = false;
-        ui.btwOpen = true;
-        render();
-        return;
-      }
-      if (ui.vcDockIntent === 'deep_dive') {
+      if (isDeep) {
         const dd = M.addDeepDive(state, {
           fromThreadId: thr.id,
           fromNodeId: ui.vcTarget.parentId || 'root',
           fromBlockId: ui.vcTarget.blockId,
           fromQuote: ui.vcTarget.quote,
           question: q,
-          mode: ui.vcMode,
+          mode: effectiveMode,
         });
         ui.vcDraftText = '';
         ui.vcDockExpanded = false;
@@ -3038,14 +3134,14 @@ button { cursor: pointer; }
         return;
       }
       if (isFollow) {
-        M.addFollowUp(state, ui.vcTarget.parentId, q, ui.vcMode);
+        M.addFollowUp(state, ui.vcTarget.parentId, q, effectiveMode);
       } else {
         const created = M.addDoubt(state, {
           threadId: thr.id,
           parentId: ui.vcTarget.parentId || 'root',
           anchor: ui.vcTarget,
           question: q,
-          mode: ui.vcMode,
+          mode: effectiveMode,
           hold,
         });
         if (hold && created) {
@@ -3067,11 +3163,11 @@ button { cursor: pointer; }
     dock.append(
       h('div', { class: 'vc-dock-row' },
         input,
-        ui.vcDockIntent === 'doubt' && !isFollow
+        !isDeep && !isFollow
           ? h('button', { type: 'button', class: 'btn sm', onclick: () => submitDock(true) }, 'Hold')
           : null,
         h('button', { type: 'button', class: 'btn sm primary', onclick: () => submitDock(false) },
-          ui.vcDockIntent === 'deep_dive' ? 'Branch' : 'Send'
+          isDeep ? 'Branch' : 'Send'
         )
       )
     );
@@ -3080,126 +3176,97 @@ button { cursor: pointer; }
   }
 
   /* =========================================================================
-     SHARED READABLE /btw SLIP & LIVE CONTEXT INSPECTOR
+     SHARED LESSON TREE / OUTLINE DRAWER, UNDO TOAST & LIVE CONTEXT INSPECTOR
      ========================================================================= */
-  function renderBtwModePicker() {
-    const wrap = h('div', { class: 'mode-picker' });
-    const seg = h('div', { class: 'mode-seg', role: 'group', 'aria-label': '/btw context mode' });
-    for (const m of M.BTW_MODES) {
-      seg.append(
-        h('button', {
-          type: 'button',
-          class: 'mode-opt' + (m === 'full' ? ' is-full' : ''),
-          'aria-pressed': String(ui.btwMode === m),
-          onclick: () => {
-            ui.btwMode = m;
-            if (m === 'none') ui.btwAnchor = null;
-            render();
+  function renderLessonTreeContent() {
+    const tree = M.getLessonTree(state);
+    const wrap = h('div', { style: 'display:grid;gap:14px' });
+
+    const renderNodes = (nodes) => {
+      const list = h('div', { class: 'tree-list' });
+      for (const n of nodes) {
+        const indentPx = Math.min((n.depth - 1) * 16, 48);
+        list.append(
+          h('button', {
+            type: 'button',
+            class: 'tree-row' + (n.status === 'held' ? ' is-held' : ''),
+            style: indentPx ? `margin-left:${indentPx}px;width:calc(100% - ${indentPx}px)` : '',
+            onclick: () => jumpToDoubtFromTree(n.doubt.id),
           },
-        }, M.MODE_LABEL[m])
+            h('div', { class: 'tree-row-top' },
+              h('span', { class: 'meta-line' },
+                h('strong', { text: n.status === 'held' ? `Held ${n.label}` : `Doubt ${n.label}` }),
+                h('span', { class: 'meta-sep', text: '·' }),
+                n.status === 'held'
+                  ? h('span', { class: 'mode-flag-hold', text: 'Held' })
+                  : (n.hasFull ? h('span', { class: 'mode-flag-full', text: 'Full context' }) : renderModeTag(n.mode))
+              ),
+              n.deepDivesHere.length
+                ? h('span', { class: 'meta-line mode-flag-deep', text: `↗ ${n.deepDivesHere.length} Deep dive` })
+                : null
+            ),
+            h('div', { class: 'tree-row-q', text: n.doubt.turns[0].q })
+          )
+        );
+        if (n.children.length) list.append(renderNodes(n.children));
+      }
+      return list;
+    };
+
+    for (const sec of tree) {
+      const thr = sec.thread;
+      const isMain = thr.kind === 'main';
+      wrap.append(
+        h('div', { class: 'tree-thread-sec' },
+          h('button', {
+            type: 'button',
+            class: 'tree-thread-btn' + (isMain ? '' : ' is-deep'),
+            onclick: () => { ui.outlineOpen = false; switchThread(thr.id); },
+          },
+            h('span', { text: isMain ? `Main Lesson: ${clip(thr.title, 34)}` : `↗ ${clip(thr.title, 34)}` }),
+            h('span', { class: 'meta-line', text: `${sec.totalDoubts} doubt${sec.totalDoubts === 1 ? '' : 's'}` })
+          ),
+          sec.nodes.length
+            ? renderNodes(sec.nodes)
+            : h('p', { class: 'mode-hint-text', style: 'padding-left:6px', text: 'No doubts in this thread yet.' })
+        )
       );
     }
-    wrap.append(seg);
-    wrap.append(
-      h('p', {
-        class: 'mode-hint-text',
-        text: ui.btwMode === 'none'
-          ? 'Sends only standing tutor rules. Never added to Lesson tree or Index.'
-          : `Uses ${M.MODE_LABEL[ui.btwMode]} for this one-off answer only — never added to Lesson tree or Index.`,
-      })
-    );
     return wrap;
   }
 
-  function renderBtwFloatingSlip() {
-    return h('aside', { class: 'btw-slip' + (ui.variant === 'C' ? ' above-dock' : ''), 'aria-label': '/btw side questions' },
-      h('div', { class: 'btw-slip-head' },
+  function renderOutlineDrawer() {
+    if (!ui.outlineOpen) return null;
+    return h('aside', { class: 'outline-drawer', 'aria-label': 'Lesson Tree Outline' },
+      h('div', { class: 'composer-head' },
         h('div', {},
-          h('strong', { text: `/btw Scratchpad (${state.btwItems.length})` }),
-          h('div', { class: 'meta-line' }, h('span', { class: 'mode-flag-btw', text: 'Off-tree · Never added to Lesson or Index' }))
+          h('strong', { text: 'Lesson Outline (Tree Index)' }),
+          h('p', { class: 'mode-hint-text', text: 'Jump to any doubt, held item, or Deep dive thread. Numbers stay stable after deletion.' })
         ),
-        h('button', { type: 'button', class: 'btn xs ghost', onclick: () => { ui.btwOpen = false; render(); } }, 'Close')
+        h('button', { type: 'button', class: 'btn xs ghost', onclick: () => { ui.outlineOpen = false; render(); } }, 'Close')
       ),
-      renderBtwBody()
+      renderLessonTreeContent()
     );
   }
 
-  function renderBtwBody() {
-    const body = h('div', { class: 'btw-slip-body' });
-
-    if (ui.btwAnchor && ui.btwAnchor.quote) {
-      body.append(
-        h('div', { class: 'vb-preview-box', style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--f-ui)' },
-          h('span', { text: `About: “${clip(ui.btwAnchor.quote, 76)}”` }),
-          h('button', {
-            type: 'button',
-            class: 'btn xs ghost',
-            onclick: () => { ui.btwAnchor = null; ui.btwMode = 'none'; render(); },
-          }, 'Clear')
-        )
-      );
-    }
-
-    body.append(renderBtwModePicker());
-
-    const ta = h('textarea', {
-      class: 'field-input',
-      placeholder: ui.btwMode === 'none'
-        ? 'Ask an unrelated side question…'
-        : `Ask an off-tree question using ${M.MODE_LABEL[ui.btwMode]}…`,
-      style: 'min-height:52px',
-      'aria-label': 'Ask /btw side question',
-    });
-    ta.value = ui.btwDraft;
-    ta.addEventListener('input', () => { ui.btwDraft = ta.value; });
-
-    body.append(
-      h('div', { style: 'display:grid;gap:8px' },
-        ta,
+  function renderUndoToast() {
+    if (!ui.undoSnapshot) return null;
+    const s = ui.undoSnapshot;
+    const msg = s.nestedCount
+      ? `Deleted Doubt ${s.rootLabel} (+${s.nestedCount} nested)`
+      : `Deleted Doubt ${s.rootLabel}`;
+    return h('div', { class: 'undo-toast' + (ui.variant === 'C' ? ' above-dock' : ''), role: 'status' },
+      h('span', { text: msg }),
+      h('div', { class: 'composer-btns' },
+        h('button', { type: 'button', class: 'undo-toast-btn', onclick: undoLastDelete }, 'Undo'),
         h('button', {
           type: 'button',
-          class: 'btn sm primary',
-          onclick: () => {
-            const q = ui.btwDraft.trim();
-            if (!q) { ta.focus(); return; }
-            const curParent = ui.variant === 'B'
-              ? ui.vbFocusNodeId
-              : ui.variant === 'C'
-                ? (ui.vcZoomId || 'root')
-                : 'root';
-            const anchor = ui.btwMode === 'none' ? null : (ui.btwAnchor || null);
-            M.addBtw(state, {
-              question: q,
-              mode: ui.btwMode,
-              threadId: (anchor && anchor.threadId) || ui.activeThreadId,
-              parentId: (anchor && anchor.parentId) || curParent,
-              anchor,
-            });
-            ui.btwDraft = '';
-            ui.btwAnchor = null;
-            render();
-          },
-        }, `Ask /btw (${M.MODE_LABEL[ui.btwMode]})`)
+          class: 'undo-toast-dismiss',
+          'aria-label': 'Dismiss undo',
+          onclick: () => { ui.undoSnapshot = null; if (ui.undoTimer) clearTimeout(ui.undoTimer); render(); },
+        }, '×')
       )
     );
-
-    state.btwItems.forEach((item) => {
-      body.append(
-        h('div', { class: 'held-item' },
-          h('div', { class: 'meta-line' },
-            h('span', { class: 'mode-flag-btw', text: 'Off-tree /btw' }),
-            h('span', { class: 'meta-sep', text: '·' }),
-            item.mode === 'full'
-              ? h('span', { class: 'mode-flag-full', text: 'Full context' })
-              : M.MODE_LABEL[item.mode || 'none']
-          ),
-          item.quote ? h('div', { class: 'doubt-quote', text: `on “${clip(item.quote, 90)}”` }) : null,
-          h('div', { class: 'doubt-q', text: item.q }),
-          h('p', { class: 'note-prose', style: 'margin:0', text: item.a })
-        )
-      );
-    });
-    return body;
   }
 
   function renderInspector() {
@@ -3238,11 +3305,10 @@ button { cursor: pointer; }
         h('div', { class: 'insp-label', text: 'CURRENT LESSON COUNTS' }),
         h('ul', { class: 'insp-list' },
           h('li', { text: `Active thread: ${M.getThread(state, ui.activeThreadId).title}` }),
-          h('li', { text: `Answered doubts: ${answered.length} (${answered.filter((d) => d.turns.some((t) => t.mode === 'full')).length} using Full context)` }),
+          h('li', { text: `Answered doubts: ${answered.length} (${answered.filter((d) => d.turns.some((t) => t.mode === 'full')).length} Full context, ${answered.filter((d) => d.turns.some((t) => t.mode === 'none')).length} No context)` }),
           h('li', { text: `Held doubts: ${held.length}` }),
           h('li', { text: `Between-line checkpoints: ${Object.values(state.doubts).filter((d) => d.anchor.kind === 'between').length}` }),
-          h('li', { text: `Deep dive threads: ${M.getDeepDives(state).length}` }),
-          h('li', { text: `/btw side questions: ${state.btwItems.length}` })
+          h('li', { text: `Deep dive threads: ${M.getDeepDives(state).length}` })
         )
       )
     );
@@ -3274,6 +3340,11 @@ button { cursor: pointer; }
     else if (ui.variant === 'B') renderVariantB(root);
     else renderVariantC(root);
 
+    const drawer = renderOutlineDrawer();
+    if (drawer) root.append(drawer);
+    const toast = renderUndoToast();
+    if (toast) root.append(toast);
+
     renderInspector();
   }
 
@@ -3290,10 +3361,10 @@ button { cursor: pointer; }
   document.getElementById('btn-reset').addEventListener('click', () => {
     state = M.createInitialState();
     ui.activeThreadId = 'main';
-    ui.btwOpen = false;
-    ui.btwMode = 'none';
-    ui.btwAnchor = null;
-    ui.btwDraft = '';
+    ui.outlineOpen = false;
+    ui.confirmDeleteId = null;
+    ui.undoSnapshot = null;
+    if (ui.undoTimer) { clearTimeout(ui.undoTimer); ui.undoTimer = null; }
     ui.expandedHeldIds = new Set(['d3']);
     ui.vaPassageMenu = null;
     ui.vaComposer = null;
@@ -3314,8 +3385,9 @@ button { cursor: pointer; }
     else if (e.key === 'ArrowRight') { e.preventDefault(); cycleVariant(1); }
     else if (e.key === 'Escape') {
       if (ui.selState) { hideSelBar(); }
+      else if (ui.confirmDeleteId) { ui.confirmDeleteId = null; render(); }
+      else if (ui.outlineOpen) { ui.outlineOpen = false; render(); }
       else if (ui.inspectorOpen) { ui.inspectorOpen = false; render(); }
-      else if (ui.btwOpen) { ui.btwOpen = false; render(); }
       else if (ui.vaComposer) { ui.vaComposer = null; render(); }
       else if (ui.vaPassageMenu) { ui.vaPassageMenu = null; render(); }
     }

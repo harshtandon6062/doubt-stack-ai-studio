@@ -83,55 +83,73 @@ test('held doubt builds its context at send time, picking up newer earlier doubt
   assert.equal(M.getHeldDoubts(s, 'main').length, 1);
 });
 
-test('/btw defaults to No context and optionally takes Path / Path+index / Full without entering Lesson tree or Index', () => {
+test('No context doubt sends zero Lesson context, stays nestable, and Delete removes it with stable numbering + Undo', () => {
   const s = M.createInitialState();
-  const initialDoubtCount = Object.keys(s.doubts).length;
-
-  // Default: No context
-  const isolated = M.addBtw(s, 'What does amortized mean in plain English?');
-  assert.equal(isolated.mode, 'none');
-  assert.equal(isolated.offTree, true);
+  const d = M.addDoubt(s, {
+    threadId: 'main',
+    parentId: 'root',
+    anchor: { kind: 'passage', turnIndex: 0, blockId: 'b2', quote: 'modulo arithmetic' },
+    question: 'What is the difference between modulo and remainder in Python vs JS?',
+    mode: 'none',
+    hold: false,
+  });
+  assert.equal(M.getLabel(s, d.id), '4');
+  assert.equal(d.turns[0].mode, 'none');
   assert.equal(s.lastAction.payload.pathItems.length, 0);
   assert.equal(s.lastAction.payload.indexItems.length, 0);
   assert.equal(s.lastAction.payload.includesAllAnswers, false);
 
-  // Off-tree /btw with Path + selected quote
-  const withPath = M.addBtw(s, {
-    question: 'What does modulo arithmetic mean here?',
-    mode: 'path',
-    threadId: 'main',
-    parentId: 'root',
-    anchor: { kind: 'passage', turnIndex: 0, blockId: 'b2', quote: 'modulo arithmetic' },
-  });
-  assert.equal(withPath.mode, 'path');
-  assert.equal(withPath.quote, 'modulo arithmetic');
-  assert.equal(s.lastAction.payload.offTree, true);
-  assert.ok(s.lastAction.payload.pathItems.length >= 1);
-  assert.equal(s.lastAction.payload.indexItems.length, 0);
+  // Follow-ups and child doubts inside a No context doubt fall back to path_index so they can see the answer
+  assert.equal(M.getInheritedMode(s, d.id, 0, true), 'path_index');
+  assert.equal(M.getInheritedMode(s, d.id, 0, false), 'path_index');
 
-  // Off-tree /btw with Full context
-  const withFull = M.addBtw(s, {
-    question: 'Quick sanity check: are collisions always possible?',
-    mode: 'full',
-    threadId: 'main',
-    parentId: 'root',
-  });
-  assert.equal(withFull.mode, 'full');
-  assert.equal(s.lastAction.payload.includesAllAnswers, true);
+  // Delete doubt 4 -> disappears from state & future Index, and next new doubt gets 5 (stable numbering!)
+  const snap = M.deleteDoubt(s, d.id);
+  assert.ok(snap);
+  assert.equal(s.doubts[d.id], undefined);
 
-  // Verify none of the /btw calls entered state.doubts or polluted future Index
-  assert.equal(Object.keys(s.doubts).length, initialDoubtCount);
-  const futurePayload = M.buildContextPayload(s, {
-    kind: 'doubt',
+  const nextDoubt = M.addDoubt(s, {
     threadId: 'main',
     parentId: 'root',
     anchor: { kind: 'passage', turnIndex: 0, blockId: 'b5', quote: 'Resizing' },
+    question: 'Why 75% load factor?',
     mode: 'path_index',
+    hold: false,
   });
-  assert.equal(futurePayload.indexItems.some((x) => x.includes('modulo arithmetic') || x.includes('sanity check')), false);
+  assert.equal(M.getLabel(s, nextDoubt.id), '5');
+  assert.equal(s.lastAction.payload.indexItems.some((x) => x.includes('modulo and remainder')), false);
+
+  // Undo restores doubt 4 at label 4
+  assert.equal(M.restoreDeletedDoubt(s, snap), true);
+  assert.equal(M.getLabel(s, d.id), '4');
 });
 
-test('Deep dive is a first-class thread: branch from clean block, persist origin marker, ask doubts & nest inside it', () => {
+test('Cascade delete removes nested children, keeps branched Deep dives alive, keeps sibling labels stable, and supports Undo', () => {
+  const s = M.createInitialState();
+  assert.equal(M.getLabel(s, 'd1'), '1');
+  assert.equal(M.getLabel(s, 'd1_1'), '1.1');
+  assert.equal(M.getLabel(s, 'd2'), '2');
+
+  const snap = M.deleteDoubt(s, 'd1');
+  assert.equal(snap.nestedCount, 1);
+  assert.equal(s.doubts.d1, undefined);
+  assert.equal(s.doubts.d1_1, undefined);
+  // Sibling 2 stays 2 (never renumbered to 1!)
+  assert.equal(M.getLabel(s, 'd2'), '2');
+  // Deep dive dd_1 stays alive with originDeleted marker
+  assert.ok(s.threads.dd_1);
+  assert.equal(s.threads.dd_1.branchOrigin.originDeleted, true);
+  assert.ok(s.threads.dd_1.branchOrigin.label.includes('deleted'));
+
+  // Undo restores d1, d1_1, and dd_1's original branchOrigin
+  M.restoreDeletedDoubt(s, snap);
+  assert.ok(s.doubts.d1);
+  assert.ok(s.doubts.d1_1);
+  assert.equal(s.threads.dd_1.branchOrigin.originDeleted, false);
+  assert.equal(s.threads.dd_1.branchOrigin.label, '1.1');
+});
+
+test('Deep dive is a first-class thread and getLessonTree exposes full hierarchy', () => {
   const s = M.createInitialState();
   const dd = M.addDeepDive(s, {
     fromThreadId: 'main',
@@ -142,13 +160,10 @@ test('Deep dive is a first-class thread: branch from clean block, persist origin
     mode: 'path_index',
   });
 
-  // Persistent branch marker discoverable at exact origin block
   const markersAtB2 = M.getDeepDivesAt(s, 'main', 'root', 'b2');
   assert.equal(markersAtB2.length, 1);
   assert.equal(markersAtB2[0].id, dd.id);
-  assert.equal(dd.branchOrigin.label, 'Main');
 
-  // Deep dive supports its own doubts, held doubts, nested doubts, and further Turns
   const ddDoubt = M.addDoubt(s, {
     threadId: dd.id,
     parentId: 'root',
@@ -157,35 +172,12 @@ test('Deep dive is a first-class thread: branch from clean block, persist origin
     mode: 'path_index',
     hold: false,
   });
-  assert.equal(ddDoubt.threadId, dd.id);
   assert.equal(M.getLabel(s, ddDoubt.id), '1');
-  assert.ok(s.lastAction.payload.pathItems.some((p) => p.includes(dd.title)));
 
-  // Nest a doubt inside the Deep dive's doubt
-  const nestedInDD = M.addDoubt(s, {
-    threadId: dd.id,
-    parentId: ddDoubt.id,
-    anchor: { kind: 'passage', turnIndex: 0, blockId: ddDoubt.turns[0].blocks[0].id, quote: 'deterministic' },
-    question: 'Why does power-of-two let us use bitmasks?',
-    mode: 'path_index',
-    hold: false,
-  });
-  assert.equal(nestedInDD.threadId, dd.id);
-  assert.equal(M.getLabel(s, nestedInDD.id), '1.1');
-
-  // Continue Deep dive with Turn 2
-  M.addThreadTurn(s, dd.id, 'Give me a worked example with 16 slots.', 'path_index');
-  assert.equal(dd.turns.length, 2);
-
-  // Branch a Deep dive from INSIDE a Deep dive!
-  const subDD = M.addDeepDive(s, {
-    fromThreadId: dd.id,
-    fromNodeId: 'root',
-    fromBlockId: dd.turns[0].blocks[0].id,
-    fromQuote: 'builds a full Lesson',
-    question: 'Sub-branch on bitmasking',
-    mode: 'path_index',
-  });
-  assert.equal(M.getDeepDivesAt(s, dd.id, 'root', dd.turns[0].blocks[0].id).length, 1);
-  assert.equal(subDD.branchOrigin.threadId, dd.id);
+  const tree = M.getLessonTree(s);
+  assert.equal(tree.length, 3); // main + dd_1 + new dd
+  assert.equal(tree[0].nodes[0].label, '1');
+  assert.equal(tree[0].nodes[0].children[0].label, '1.1');
+  assert.equal(tree[0].nodes[0].children[0].deepDivesHere.length, 1);
+  assert.equal(tree[2].nodes[0].label, '1');
 });

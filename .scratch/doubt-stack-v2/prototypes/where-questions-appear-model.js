@@ -1,8 +1,10 @@
 /* Pure state and Context Model engine for the "Where questions appear" prototype.
    Shared between the browser UI prototype and Node unit tests.
    Unified thread model: Main Lesson and every Deep dive are first-class Threads
-   supporting sentence/selection anchors, multiple doubts, nesting, Follow-ups,
-   between-line checkpoints, held doubts, and further Deep dives. */
+   supporting sentence/selection anchors, 4 context modes (No context, Path,
+   Path + index, Full context), multiple doubts, nesting, Follow-ups,
+   between-line checkpoints, held doubts, cascade Delete + Undo with stable
+   numbering, and further Deep dives. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();
@@ -12,8 +14,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const MODES = ['path', 'path_index', 'full'];
-  const BTW_MODES = ['none', 'path', 'path_index', 'full'];
+  const MODES = ['none', 'path', 'path_index', 'full'];
+  const LESSON_MODES = ['path', 'path_index', 'full'];
   const MODE_LABEL = {
     none: 'No context',
     path: 'Path',
@@ -21,7 +23,7 @@
     full: 'Full context',
   };
   const MODE_HINT = {
-    none: 'Isolated side question. Sends only standing tutor rules (never added to Lesson tree).',
+    none: 'Sends only your question and standing tutor rules (zero Lesson context). Stays in the tree so you can follow up, nest, or Delete it afterward.',
     path: 'Sends only the chain leading here (whole Turns, unclipped).',
     path_index: 'Sends the Path plus labels, Anchors, and questions of earlier doubts (no answers).',
     full: 'Sends every Turn and every doubt answer in this Lesson.',
@@ -147,6 +149,7 @@
         quote: '(h << 5) − h—one bitwise shift and one subtraction',
         carriedMode: 'full',
         carriedPathSummary: ['Main Turn 1', 'Doubt 1', 'Doubt 1.1'],
+        originDeleted: false,
       },
       turns: [
         {
@@ -182,6 +185,11 @@
         dd_1: dd1Thread,
       },
       threadOrder: ['main', 'dd_1'],
+      /* Monotonic per-parent sequence counters so deleting a doubt leaves sibling numbers stable. */
+      nextSeqByParent: {
+        'main::root': 4,
+        'main::d1': 2,
+      },
       /* Doubts live in a flat map; each doubt belongs to a threadId ('main' or a deep dive id).
          parentId is 'root' for top-level doubts in that thread, or another doubt id for nested doubts. */
       doubts: {
@@ -302,25 +310,26 @@
           ],
         },
       },
-      btwItems: [
-        {
-          id: 'btw_1',
-          q: 'Quick reminder: what is the difference between modulo and remainder for negative numbers?',
-          a: 'Remainder keeps the sign of the dividend (so -1 % 16 = -1 in JS/C), whereas mathematical modulo wraps into 0..15 (so -1 mod 16 = 15, like Python). Hash tables mask off the sign bit or add the table size so slot indexes stay non-negative.',
-          mode: 'none',
-          quote: null,
-          offTree: true,
-        },
-      ],
       lastAction: {
         kind: 'init',
-        summary: 'Loaded Hash Table Lesson with 2 doubts on Step 1, 1 nested Full-context doubt (1.1), 1 held doubt (3), 1 full-featured Deep dive thread, and 1 /btw.',
+        summary: 'Loaded Hash Table Lesson with 2 doubts on Step 1, 1 nested Full-context doubt (1.1), 1 held doubt (3), and 1 full-featured Deep dive thread.',
         payload: null,
       },
       _nextId: nextId,
     };
 
     return state;
+  }
+
+  function allocateSeq(state, threadId, parentId) {
+    const tid = threadId || 'main';
+    const pid = parentId || 'root';
+    const key = `${tid}::${pid}`;
+    const kids = getChildren(state, pid, tid);
+    const maxExisting = kids.reduce((acc, k) => Math.max(acc, k.seq || 0), 0);
+    const next = Math.max(state.nextSeqByParent[key] || 1, maxExisting + 1);
+    state.nextSeqByParent[key] = next + 1;
+    return next;
   }
 
   function getThread(state, threadId) {
@@ -340,7 +349,7 @@
     const nid = nodeId || 'root';
     return getDeepDives(state).filter((t) => {
       const o = t.branchOrigin;
-      if (!o) return false;
+      if (!o || o.originDeleted) return false;
       if ((o.threadId || 'main') !== tid) return false;
       if ((o.nodeId || 'root') !== nid) return false;
       if (blockId && o.blockId !== blockId) return false;
@@ -386,6 +395,18 @@
       .sort((a, b) => a.seq - b.seq);
   }
 
+  function getSubtreeIds(state, doubtId) {
+    if (!state.doubts[doubtId]) return [];
+    const out = [];
+    const walk = (id) => {
+      out.push(id);
+      const kids = getChildren(state, id, state.doubts[id].threadId);
+      for (const k of kids) walk(k.id);
+    };
+    walk(doubtId);
+    return out;
+  }
+
   function getAncestorChain(state, nodeId) {
     const chain = [];
     let cur = nodeId && nodeId !== 'root' ? state.doubts[nodeId] : null;
@@ -412,22 +433,23 @@
   /* Mode inheritance per 06-context-model-in-a-lesson.md:
      - Main line defaults to 'path_index' (or previous main turn's mode)
      - A Deep dive thread defaults to its latest Turn mode (initialized from carriedMode)
-     - A doubt inherits from its parent (parent doubt's latest turn mode, or thread turn's mode)
-     - A Follow-up inherits from the doubt's previous turn mode */
+     - A doubt inherits from its parent (falling back to 'path_index' if parent used 'none'
+       so Follow-ups and nested doubts don't lose sight of the answer they are replying to) */
   function getInheritedMode(state, parentId, turnIndex, isFollowUp, threadId) {
+    const normalizeInherited = (m) => (m && m !== 'none' && LESSON_MODES.includes(m) ? m : 'path_index');
     if (isFollowUp && parentId && parentId !== 'root') {
       const d = state.doubts[parentId];
-      if (d && d.turns.length) return d.turns[d.turns.length - 1].mode || 'path_index';
+      if (d && d.turns.length) return normalizeInherited(d.turns[d.turns.length - 1].mode);
       return 'path_index';
     }
     if (!parentId || parentId === 'root') {
       const thr = getThread(state, threadId);
       const t = thr.turns[turnIndex ?? thr.turns.length - 1] || thr.turns[thr.turns.length - 1];
-      return (t && t.mode) || (thr.branchOrigin && thr.branchOrigin.carriedMode) || 'path_index';
+      return normalizeInherited((t && t.mode) || (thr.branchOrigin && thr.branchOrigin.carriedMode));
     }
     const parent = state.doubts[parentId];
     if (parent && parent.turns.length) {
-      return parent.turns[parent.turns.length - 1].mode || 'path_index';
+      return normalizeInherited(parent.turns[parent.turns.length - 1].mode);
     }
     return 'path_index';
   }
@@ -436,21 +458,22 @@
   function buildContextPayload(state, opts) {
     const { kind, parentId, anchor, mode, existingDoubtId, threadId } = opts;
 
-    if (kind === 'btw' && (!mode || mode === 'none')) {
+    if (mode === 'none') {
       return {
-        kind: 'btw',
+        kind: kind || 'doubt',
+        threadId: threadId || 'main',
         mode: 'none',
-        offTree: true,
         sent: ['Standing tutor rules only'],
         pathItems: [],
         indexItems: [],
         includesAllAnswers: false,
-        note: 'Off-tree /btw — zero Lesson context sent; never added to Lesson tree or Index.',
+        anchorKind: anchor ? anchor.kind : null,
+        note: 'No context — zero Lesson context sent. Stays in the tree so you can follow up, nest, or Delete it afterward.',
         estimatedTokens: 180,
       };
     }
 
-    const effectiveMode = MODES.includes(mode) ? mode : 'path_index';
+    const effectiveMode = LESSON_MODES.includes(mode) ? mode : 'path_index';
     const targetParentId = parentId || 'root';
     const resolvedThreadId =
       existingDoubtId && state.doubts[existingDoubtId]
@@ -501,8 +524,10 @@
     } else if (kind === 'main' || kind === 'thread_turn') {
       currentLabel = '999999';
     } else {
+      const key = `${resolvedThreadId}::${targetParentId}`;
       const kids = getChildren(state, targetParentId, resolvedThreadId);
-      const nextSeq = kids.length ? kids[kids.length - 1].seq + 1 : 1;
+      const maxExisting = kids.reduce((acc, k) => Math.max(acc, k.seq || 0), 0);
+      const nextSeq = Math.max(state.nextSeqByParent[key] || 1, maxExisting + 1);
       currentLabel = targetParentId === 'root' ? String(nextSeq) : getLabel(state, targetParentId) + '.' + nextSeq;
     }
 
@@ -522,31 +547,30 @@
     const indexTokens = indexItems.length * 140;
     const fullExtraTokens = includesAllAnswers ? allAnsweredCount * 520 : 0;
 
-    const isBtw = kind === 'btw';
     return {
       kind,
       threadId: resolvedThreadId,
       mode: effectiveMode,
-      offTree: isBtw,
       pathItems,
       indexItems: indexItems.map((i) => `(${i.label}) ${i.q}`),
       includesAllAnswers,
       anchorKind: anchor ? anchor.kind : null,
-      note: isBtw
-        ? `Off-tree /btw (${MODE_LABEL[effectiveMode]}) — uses this context for a one-off answer only; never added to the Lesson tree or future Index.`
-        : null,
+      note: null,
       estimatedTokens: baseTokens + indexTokens + fullExtraTokens,
     };
   }
 
   function synthesizeAnswer(question, anchor, mode, kind) {
     const cleanQ = String(question || '').trim();
-    if (kind === 'btw') {
-      if (!mode || mode === 'none') {
-        return `Off-tree /btw (No context): "${cleanQ}" is answered cleanly in isolation with only your standing tutor rules. Nothing is added to your Lesson tree or Index.`;
-      }
-      const quoteNote = anchor && anchor.quote ? ` about “${anchor.quote.slice(0, 68)}”` : '';
-      return `Off-tree /btw (${MODE_LABEL[mode]})${quoteNote}: "${cleanQ}" uses the Lesson's ${MODE_LABEL[mode]} for this quick answer without creating a highlight, node, or Index entry in your Lesson tree.`;
+    if (mode === 'none') {
+      return [
+        {
+          text: `Answered in isolation (No context — standing tutor rules only): "${cleanQ}" is answered cleanly without pulling in any Lesson text or prior doubts.`,
+        },
+        {
+          text: `You can still follow up or nest into this answer if it gets interesting—or click Delete when you are done so it never enters future Index or Full context calls.`,
+        },
+      ];
     }
     if (kind === 'deep_dive' || kind === 'thread_turn') {
       return [
@@ -585,7 +609,7 @@
         text: `Focused answer (${MODE_LABEL[mode]}) on "${anchor ? anchor.quote.slice(0, 72) : 'this passage'}": ${cleanQ} comes down to keeping the lookup path deterministic and cheap.`,
       },
       {
-        text: `Because this doubt is pinned directly to your exact sentence or selection, you can fold it away or ask another separate doubt on the same line without losing your place.`,
+        text: `Because this doubt is pinned directly to your exact sentence or selection, you can fold it away, nest deeper, or Delete it later if you don't want it in future context.`,
       },
     ];
   }
@@ -595,8 +619,7 @@
     if (!q) return null;
     const pid = parentId || 'root';
     const tid = pid !== 'root' && state.doubts[pid] ? state.doubts[pid].threadId || 'main' : threadId || 'main';
-    const kids = getChildren(state, pid, tid);
-    const seq = kids.length ? kids[kids.length - 1].seq + 1 : 1;
+    const seq = allocateSeq(state, tid, pid);
     const inheritedMode = getInheritedMode(state, pid, anchor ? anchor.turnIndex : 0, false, tid);
     const chosenMode = MODES.includes(mode) ? mode : inheritedMode;
     const id = state._nextId('d');
@@ -649,6 +672,73 @@
     return doubt;
   }
 
+  function deleteDoubt(state, doubtId) {
+    const rootDoubt = state.doubts[doubtId];
+    if (!rootDoubt) return null;
+    const rootLabel = getLabel(state, doubtId);
+    const ids = getSubtreeIds(state, doubtId);
+    const idSet = new Set(ids);
+    const removedDoubts = ids.map((id) => JSON.parse(JSON.stringify(state.doubts[id])));
+    const affectedDeepDives = [];
+
+    for (const dd of getDeepDives(state)) {
+      if (dd.branchOrigin && idSet.has(dd.branchOrigin.nodeId)) {
+        affectedDeepDives.push({
+          id: dd.id,
+          prevOrigin: JSON.parse(JSON.stringify(dd.branchOrigin)),
+        });
+        dd.branchOrigin = Object.assign({}, dd.branchOrigin, {
+          originDeleted: true,
+          label: `deleted Doubt ${dd.branchOrigin.label}`,
+        });
+      }
+    }
+
+    for (const id of ids) {
+      delete state.doubts[id];
+    }
+
+    const nestedCount = ids.length - 1;
+    const snapshot = {
+      rootId: doubtId,
+      rootLabel,
+      threadId: rootDoubt.threadId || 'main',
+      parentId: rootDoubt.parentId || 'root',
+      removedDoubts,
+      affectedDeepDives,
+      nestedCount,
+    };
+
+    state.lastAction = {
+      kind: 'delete_doubt',
+      summary: nestedCount
+        ? `Deleted Doubt ${rootLabel} and ${nestedCount} nested doubt${nestedCount === 1 ? '' : 's'} (sibling numbers kept stable; excluded from future Index & Full context).`
+        : `Deleted Doubt ${rootLabel} (sibling numbers kept stable; excluded from future Index & Full context).`,
+      payload: null,
+    };
+    return snapshot;
+  }
+
+  function restoreDeletedDoubt(state, snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.removedDoubts)) return false;
+    for (const d of snapshot.removedDoubts) {
+      state.doubts[d.id] = JSON.parse(JSON.stringify(d));
+    }
+    if (Array.isArray(snapshot.affectedDeepDives)) {
+      for (const item of snapshot.affectedDeepDives) {
+        if (state.threads[item.id]) {
+          state.threads[item.id].branchOrigin = JSON.parse(JSON.stringify(item.prevOrigin));
+        }
+      }
+    }
+    state.lastAction = {
+      kind: 'restore_doubt',
+      summary: `Restored Doubt ${snapshot.rootLabel}${snapshot.nestedCount ? ` (+${snapshot.nestedCount} nested)` : ''}.`,
+      payload: null,
+    };
+    return true;
+  }
+
   function sendHeldDoubt(state, doubtId, overrideMode) {
     const d = state.doubts[doubtId];
     if (!d || d.status !== 'held') return null;
@@ -691,14 +781,7 @@
   function dropHeldDoubt(state, doubtId) {
     const d = state.doubts[doubtId];
     if (!d || d.status !== 'held') return false;
-    const lbl = getLabel(state, d.id);
-    delete state.doubts[doubtId];
-    state.lastAction = {
-      kind: 'drop_held',
-      summary: `Dropped held doubt ${lbl}.`,
-      payload: null,
-    };
-    return true;
+    return Boolean(deleteDoubt(state, doubtId));
   }
 
   function addFollowUp(state, doubtId, question, mode) {
@@ -739,7 +822,7 @@
     const tid = pid !== 'root' && state.doubts[pid] ? state.doubts[pid].threadId || 'main' : fromThreadId || 'main';
     const sourceThread = getThread(state, tid);
     const inheritedMode = getInheritedMode(state, pid, sourceThread.turns.length - 1, false, tid);
-    const chosenMode = MODES.includes(mode) ? mode : inheritedMode;
+    const chosenMode = LESSON_MODES.includes(mode) ? mode : inheritedMode;
     const payload = buildContextPayload(state, {
       kind: 'deep_dive',
       threadId: tid,
@@ -764,6 +847,7 @@
         quote: fromQuote || sourceThread.title,
         carriedMode: chosenMode,
         carriedPathSummary: payload.pathItems,
+        originDeleted: false,
       },
       turns: [
         {
@@ -790,7 +874,7 @@
     const q = String(question || '').trim();
     if (!thr || !q) return null;
     const inheritedMode = getInheritedMode(state, 'root', thr.turns.length - 1, false, thr.id);
-    const chosenMode = MODES.includes(mode) ? mode : inheritedMode;
+    const chosenMode = LESSON_MODES.includes(mode) ? mode : inheritedMode;
     const payload = buildContextPayload(state, {
       kind: 'thread_turn',
       threadId: thr.id,
@@ -814,41 +898,6 @@
       payload,
     };
     return turn;
-  }
-
-  function addBtw(state, questionOrOpts) {
-    const opts = typeof questionOrOpts === 'string'
-      ? { question: questionOrOpts, mode: 'none' }
-      : (questionOrOpts || {});
-    const q = String(opts.question || '').trim();
-    if (!q) return null;
-    const chosenMode = BTW_MODES.includes(opts.mode) ? opts.mode : 'none';
-    const anchor = chosenMode === 'none' ? null : (opts.anchor || null);
-    const payload = buildContextPayload(state, {
-      kind: 'btw',
-      mode: chosenMode,
-      threadId: opts.threadId || 'main',
-      parentId: opts.parentId || 'root',
-      anchor,
-    });
-    const item = {
-      id: state._nextId('btw'),
-      q,
-      a: synthesizeAnswer(q, anchor, chosenMode, 'btw'),
-      mode: chosenMode,
-      quote: anchor && anchor.quote ? anchor.quote : null,
-      threadId: chosenMode === 'none' ? null : (opts.threadId || 'main'),
-      offTree: true,
-    };
-    state.btwItems.unshift(item);
-    state.lastAction = {
-      kind: 'btw',
-      summary: chosenMode === 'none'
-        ? `Asked off-tree /btw (No context · ~${payload.estimatedTokens} tokens).`
-        : `Asked off-tree /btw with ${MODE_LABEL[chosenMode]} (~${payload.estimatedTokens} tokens; not added to Lesson tree or Index).`,
-      payload,
-    };
-    return item;
   }
 
   function getDoubtsForBlock(state, parentId, blockId, kindFilter, threadId) {
@@ -877,9 +926,33 @@
       .sort((a, b) => compareLabels(getLabel(state, a.id), getLabel(state, b.id)));
   }
 
+  /* Build a hierarchical Lesson Tree across all threads for the Outline / Index view */
+  function getLessonTree(state) {
+    const buildNodes = (threadId, parentId, depth) => {
+      const kids = getChildren(state, parentId, threadId);
+      return kids.map((d) => ({
+        doubt: d,
+        label: getLabel(state, d.id),
+        depth,
+        status: d.status,
+        mode: d.turns[d.turns.length - 1].mode,
+        hasFull: d.turns.some((t) => t.mode === 'full'),
+        deepDivesHere: getDeepDivesAt(state, threadId, d.id),
+        children: buildNodes(threadId, d.id, depth + 1),
+      }));
+    };
+
+    return getThreads(state).map((thr) => ({
+      thread: thr,
+      rootDeepDives: getDeepDivesAt(state, thr.id, 'root'),
+      nodes: buildNodes(thr.id, 'root', 1),
+      totalDoubts: Object.values(state.doubts).filter((d) => (d.threadId || 'main') === thr.id).length,
+    }));
+  }
+
   return {
     MODES,
-    BTW_MODES,
+    LESSON_MODES,
     MODE_LABEL,
     MODE_HINT,
     splitSentences,
@@ -892,20 +965,23 @@
     getLabel,
     getDepth,
     getChildren,
+    getSubtreeIds,
     getAncestorChain,
     compareLabels,
     getInheritedMode,
     buildContextPayload,
     addDoubt,
+    deleteDoubt,
+    restoreDeletedDoubt,
     sendHeldDoubt,
     editHeldDoubt,
     dropHeldDoubt,
     addFollowUp,
     addDeepDive,
     addThreadTurn,
-    addBtw,
     getDoubtsForBlock,
     getHeldDoubts,
     getAnsweredDoubts,
+    getLessonTree,
   };
 });

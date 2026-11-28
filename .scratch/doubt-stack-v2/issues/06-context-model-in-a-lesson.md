@@ -71,35 +71,38 @@ Out of this ticket: platform-specific mechanics (sessions, caching). Decide what
 - **"Check my understanding"** needs no kind of its own: it is a doubt or Follow-up with Full context.
 
 **Amended 27 Nov (during placement prototype review):**
-- **/btw redefined as off-tree with optional context:** The defining property of `/btw` is that it is **never added to the Lesson tree or Index** (no highlight pinned to prose, never carried into future Turns or future `Path + index` / `Full context` calls). By default when opened directly it sends **No context** (only standing rules/preferences), keeping unrelated side questions fast and isolated; optionally it can attach any of the 3 Lesson context modes (**Path**, **Path + index**, or **Full context**) — e.g. from selected text (`Path` by default with the quote) — so throwaway lookups and quick sanity checks about the Lesson don't clutter the Lesson tree.
+- **Retiring `/btw` as a separate concept — replaced by `No context` + `Delete` on every doubt:** Rather than maintaining a separate `/btw` window or a second-class non-nestable doubt type, **every doubt** gets a 4th context mode (**No context** — standing tutor rules only, zero Lesson context) AND a **Delete** action (subtree cascade with Undo, keeping any branched Deep dive alive with a "deleted origin" banner). This lets learners decide *after* seeing an answer whether to keep/nest it or delete it so future `Index` and `Full context` calls won't see it.
+- **Stable numbering on delete:** Deleting a doubt never renumbers its siblings or reuses its number (e.g. deleting `1` leaves `2` as `2` and the next doubt gets `4`). If an earlier answered doubt later references a missing number, both the learner and the tutor can tell something was deleted rather than misidentifying a shifted sibling.
 
 ## Answer
 
 Resolved 10 Nov in a grilling with Harsh, checked against his v1 data (6 Lessons, 208 doubts). The notes under Comments hold the reasoning and evidence; this is the decision. The analysis scripts (no data) are on the unmerged `research/context-model-v1-data` branch, under `.scratch/doubt-stack-v2/research/context-model-v1-data/`.
 
-**Three context modes**, chosen per question:
+**Four context modes**, chosen per question:
 
 | Mode | What the tutor is sent |
 |---|---|
+| **No context** | Only the question and standing tutor rules/preferences — zero Lesson text or prior doubts. Stays in the tree like any other doubt so you can follow up, nest deeper, or **Delete** it afterward. |
 | **Path** | The main line up to where the question branches off, then each doubt above it up to where the next one branches off, as one conversation. Whole Turns, cut by position, never clipped. |
 | **Path + index** | The Path, plus an **index** of every doubt earlier in the outline than this question (lower label, nested doubts included, own chain excluded) that exists when it is sent: label, Anchor and questions including Follow-ups, no answers. |
 | **Full context** | The whole Lesson: every main-line Turn and every doubt with its answers, the Anchor marked, the question last. |
 
-**Defaults and inheritance**
+**Defaults, inheritance, and deletion**
 - The main line starts in Path + index.
-- Every question inherits the mode of what it continues from: a doubt asked on the main line takes Path + index, a nested doubt takes its parent doubt's mode, a Follow-up takes the previous Turn's mode.
+- Every question inherits the mode of what it continues from: a doubt asked on the main line takes Path + index, a nested doubt takes its parent doubt's mode, a Follow-up takes the previous Turn's mode (falling back to `Path + index` if the parent used `No context` so replies still see the answer they are continuing).
 - The mode can always be changed before sending; nothing is locked. There is no separate re-ask button: asking the same question again is a Follow-up in the existing doubt. No answer is ever regenerated in place.
+- **Delete (with Undo & stable numbering):** Any doubt can be deleted (cascading to its nested children, while preserving any Deep dive thread branched from it). Deleted doubts are excluded from all future `Index` and `Full context` calls, and remaining siblings keep their original numbers so gaps stay legible to both the learner and the tutor.
 
 **Each kind of question**
 
 | Kind | Sent |
 |---|---|
 | Main-line Turn | Path + index by default. Each new Turn's message lists only the doubts asked since the previous Turn. |
-| Doubt, any depth | Its Path, in the inherited mode. The tutor always answers on the spot, even if the point is covered elsewhere (one line saying where is fine). |
+| Doubt, any depth | Chosen mode (`No context`, `Path`, `Path + index`, or `Full context`), defaulting to inherited mode. The tutor always answers on the spot, even if the point is covered elsewhere (one line saying where is fine). |
 | Follow-up | Continues the same conversation. In Path + index, it adds index entries only for doubts asked since the previous Turn. |
 | Held doubt | Its context is built when it is sent, not when it was written. |
 | Deep dive | A new thread starting from the Path up to its branch point (mode inherited), then its own main line with lesson-style answers. A summarised Path is an option if summarisation proves good and cheap enough. |
-| /btw side question | **Off-tree** (never added to the Lesson tree, Index, or future Turns). Defaults to **No context** (standing rules/preferences only); optionally takes **Path**, **Path + index**, or **Full context** (e.g. `Path` when triggered on selected text) for ephemeral Lesson lookups. |
+| Quick/isolated side question (formerly `/btw`) | Not a separate kind: a regular doubt with **No context** (or any chosen mode) that you can **Delete** afterward—or keep and nest into if it turns out to be useful. |
 | "Check my understanding" | Not a kind of its own: a doubt or Follow-up with Full context. |
 
 **Fixed rules**
