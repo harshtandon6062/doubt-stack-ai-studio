@@ -1,7 +1,7 @@
 # First test version: does the platform work end to end?
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 09
 Map: [Doubt Stack v2](../map.md)
 
