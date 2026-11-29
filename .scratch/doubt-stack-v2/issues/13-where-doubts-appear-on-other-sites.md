@@ -1,7 +1,7 @@
 # Where do doubts appear on other sites?
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: 09
 Map: [Doubt Stack v2](../map.md)
 
