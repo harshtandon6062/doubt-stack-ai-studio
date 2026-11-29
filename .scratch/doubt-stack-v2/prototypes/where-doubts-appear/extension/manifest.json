@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Doubt Stack PROTOTYPE: where doubts appear",
+  "version": "0.0.1",
+  "description": "Throwaway prototype for ticket 13. Four ways to place the doubt tree on someone else's page. Answers are canned, nothing is saved to disk.",
+  "minimum_chrome_version": "128",
+  "permissions": ["sidePanel", "storage", "contextMenus", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Open the Doubt Stack prototype" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["vendor/marked.min.js", "vendor/purify.min.js", "sentence.js", "unit.js", "tree.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "ask-selection": { "description": "Ask a doubt about the selected text (prototype)" }
+  }
+}

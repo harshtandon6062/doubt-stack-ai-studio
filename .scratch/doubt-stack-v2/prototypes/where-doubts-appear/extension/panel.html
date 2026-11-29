@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doubt Stack prototype</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<!-- PROTOTYPE for ticket 13 (where doubts appear on other sites). Throwaway code. -->
+<body class="ds">
+<header class="top">
+  <div class="row1">
+    <span class="proto" title="Throwaway prototype for ticket 13. Answers are canned and nothing is saved to disk.">Prototype</span>
+    <strong class="brand">Doubt Stack</strong>
+    <span id="pageTitle" class="page"></span>
+  </div>
+  <p id="blurb" class="blurb"></p>
+  <div class="row3">
+    <button type="button" id="demo">Load demo doubts</button>
+    <button type="button" id="clearPage">Clear this page</button>
+    <span class="grow"></span>
+    <details id="more">
+      <summary>Settings</summary>
+      <div class="more-body">
+        <label class="check"><input type="checkbox" id="clearSel"> When I click into the panel to type, clear any text still selected on the page</label>
+        <h4>What the page did</h4>
+        <div id="diag" class="diag"></div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main id="main"></main>
+<section id="tray" class="tray" hidden aria-label="Held doubts"></section>
+<div class="bottom-space"></div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<nav class="switcher" aria-label="Prototype variants">
+  <button type="button" id="prev" aria-label="Previous variant">‹</button>
+  <span id="vlabel" class="vlabel"></span>
+  <button type="button" id="next" aria-label="Next variant">›</button>
+</nav>
+<div id="selAsk" class="selask" hidden><button type="button">Ask about this</button></div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="sentence.js"></script>
+<script src="tree.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

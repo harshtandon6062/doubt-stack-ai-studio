@@ -1,0 +1,6 @@
+/* PROTOTYPE for ticket 13. Injected into every page; ::highlight() must live in a page-level stylesheet. */
+::highlight(dsp) { background-color: rgba(255, 212, 0, 0.30); text-decoration: underline 2px rgba(154, 114, 0, 0.9); text-underline-offset: 3px; }
+::highlight(dsp-active) { background-color: rgba(255, 212, 0, 0.55); text-decoration: underline 2px rgba(120, 88, 0, 1); text-underline-offset: 3px; }
+::highlight(dsp-pending) { background-color: rgba(96, 125, 250, 0.30); text-decoration: underline 2px rgba(41, 73, 174, 0.9); text-underline-offset: 3px; }
+::highlight(dsp-held) { background-color: rgba(234, 179, 8, 0.14); text-decoration: underline 2px dashed rgba(161, 98, 7, 0.9); text-underline-offset: 3px; }
+::highlight(dsp-flash) { background-color: rgba(96, 125, 250, 0.45); }
