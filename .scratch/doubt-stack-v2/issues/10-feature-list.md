@@ -2,7 +2,7 @@
 
 Type: grilling
 Status: open
-Blocked by: 09
+Blocked by: 09, 15
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
@@ -32,6 +32,9 @@ Ideas so far:
 - context from beyond the page: full chat transcripts, uploaded files, connectors such as Gmail and Drive, T3 Code threads (see [Context beyond the page](14-context-beyond-the-page.md) for what's feasible)
 - picking a picture as the anchor: an image, flowchart, chart or video frame, through an element picker or a snip box (same source)
 - a "What I did" trace on each answer: what the tutor was given, its thinking, each tool call and what came back, and your Allow/Deny decisions (asked for by Harsh while testing [the first test version](12-first-test-version.md))
-- "Ask in the original chat": send the quote, the doubt chain and the question to the chat itself, when only it has the context (from [Context beyond the page](14-context-beyond-the-page.md))
+- handing context to the chat, one mechanism with three uses, always edited and sent by Harsh himself: "Ask in the original chat" (the quote, the doubt chain and the question, when only the chat has the context; from [Context beyond the page](14-context-beyond-the-page.md)), "Tell the chat" (a digest of chosen doubts and their takeaways), and a deep dive opened as a new chat with the original AI (from [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md), which also decides how far this goes)
+- the tutor flags a claim that looks wrong, only with evidence you can check, shown as "Tutor disagrees" rather than a correction (same source)
+- the tutor reuses the passage's own terms, and talks about the chat rather than as its author (same source; the second part is from ticket 14's finding that it answered as ChatGPT)
+- asking about a whole answer, not just one sentence (same source; about 9 of 34 test doubts were about the page or chat as a whole)
 
 Graduate any fog on the map that this decision makes specifiable.

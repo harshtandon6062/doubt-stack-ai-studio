@@ -76,7 +76,7 @@ Not part of this question: what the tutor is sent from inside the Lesson (Path, 
 - After a doubt reads private data, every web call in that doubt asks first.
 
 **Other routes:**
-- An "Ask in the original chat" button that pastes the quote, the chain of doubts leading to it, and the question into the chat's composer. It gets all of the chat's context and tools, but clutters that thread, and the answer lands in the chat. The extension could read it back off the page.
+- An "Ask in the original chat" button that pastes the quote, the chain of doubts leading to it, and the question into the chat's composer. It gets all of the chat's context and tools, but clutters that thread, and the answer lands in the chat. The extension could read it back off the page. This shares one mechanism with "Tell the chat" and a deep dive into a new chat; how far that hand-off goes is part of [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md).
 - Sending the page or chat up to the anchor by default would fix the gap Harsh actually hit.
 
 ## To find out
