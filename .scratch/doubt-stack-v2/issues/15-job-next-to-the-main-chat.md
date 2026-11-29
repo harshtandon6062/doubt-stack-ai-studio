@@ -46,10 +46,10 @@ Whether each hand-off feature makes the v2 cut is for [Which features are in v2?
 |---|---|---|
 | Tell the chat | the current chat | a digest: each chosen doubt's question plus a one-line takeaway; a disagreement goes in as a question to the main AI |
 | Ask in the original chat (from ticket 14) | the current chat | the quote, the doubt chain and the question, for when only the chat has the context |
-| Deep dive | a new chat with the original AI | the main AI's answer around the passage (verbatim), the doubt chain, and what to go deeper on |
+| Deep dive | a new chat in any AI app, pasted by Harsh | the main AI's answer around the passage (verbatim), the doubt chain, and what to go deeper on |
 
 - **Out of scope for the hand-off:** sending on its own, syncing every doubt, full answers, and summaries after every turn.
-- **Harsh on deep dives:** on an article or PDF there's no original AI, so a deep dive must also be able to open inside Doubt Stack. A new chat with the original AI is an extra option on AI-chat pages.
+- **Harsh on deep dives (updated 29 Nov):** Doubt Stack is not a chat app, so a deep dive never opens inside it. A "Copy for a deep dive" button copies the package, and Harsh starts the deep dive in any AI app he likes. That covers articles and PDFs, which have no original AI. Opening a new chat with the original AI stays an extra option on AI-chat pages.
 - If the button opens the new chat tab itself, that tab's Lesson can link back to the doubt it came from.
 
 **Cheap test:** the test version's tutor prompt (`first-test-version/helper/prompt.mjs`) has neither the flag rule nor the reuse-the-passage's-terms rule. Adding both would let Harsh try them while studying, before this is settled.
