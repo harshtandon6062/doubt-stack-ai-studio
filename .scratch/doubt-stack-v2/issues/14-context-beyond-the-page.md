@@ -1,7 +1,7 @@
 # Context beyond the page: what can the tutor see, and how does it get it?
 
 Type: research
-Status: claimed
+Status: resolved
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
@@ -90,3 +90,64 @@ Not part of this question: what the tutor is sent from inside the Lesson (Path, 
 7. **Token cost:** for a full chat transcript up to the anchor, with and without the prompt cache.
 
 The answer should be a table of source → what it gives → how to fetch it → risk → cost, plus a recommended v2 set.
+
+## Answer
+
+Findings, sources and the probe scripts are in [`research/context-beyond-the-page/`](../research/context-beyond-the-page/findings.md) on `main`. Worked 29 Nov 2026 with the pinned `claude` 2.1.332, T3 Code v0.1.13 and the claude.ai Drive connector. The claude.ai and ChatGPT APIs were read from exporter code, not run on Harsh's login.
+
+**The gap Harsh actually hit is the tutor not reading the page it already has.** None of the 34 test doubts needed a connector, an attachment or a repo. So v2 sends the whole page with every doubt, adds pictures, and reads T3 threads properly. Site APIs, connectors and GitHub wait until a doubt needs them.
+
+| Source | What it gives | How Doubt Stack gets it | Risk | Cost (Haiku 5.5) | v2? |
+|---|---|---|---|---|---|
+| Page text | What's drawn on screen | `innerText` into `source.txt` (have it), **sent with every doubt** | untrusted text (lockdown already handles it) | ~2.5 chars/token: a claude.ai chat ≈ 11k tokens, ≈ $0.002 the first time, ≈ $0.0001 per later doubt with a 1-hour cache breakpoint | **yes** |
+| Pictures (image, SVG, chart, video frame, snip) | the anchor when it's a picture | `captureVisibleTab` cropped, PNG sent inline and saved in the folder | low | ≈ 1.3k tokens for 640×300 | **yes** |
+| T3 Code thread | full text past the virtualized timeline; tool calls, commands, diffs, thinking, attachments | text: `t3 thread show --json`; the rest: T3's own database (`turn_items`), read-only by the helper, into a file the tutor can `Grep` | internal schema changes often | text ≈ 25k tokens for a long thread; all tool output ≈ 450k (keep as a file) | **yes** (text by default, tool output as a file) |
+| Google Docs | the document text the canvas hides | snip for the anchor; text from `export?format=md` fetched by the extension with the login, or the Drive connector (tested) | low; export link undocumented | the Doc's length | **yes** (export link; check below) |
+| claude.ai internal API | whole tree, tool results, uploaded documents' text (`extracted_content`), files, artifacts | `/api/organizations/{org}/chat_conversations/{id}?tree=True&rendering_mode=messages&render_all_tools=true`, cookie only | undocumented, grey under terms, may change | full thread incl. tool results | later, when the page proves short |
+| ChatGPT `backend-api` | whole tree, tool messages (exporters drop them), attachments, files | `/api/auth/session` token, then `/backend-api/conversation/{id}`; files via `/backend-api/files/download/{id}` | same | same | later, the fix for long virtualized threads |
+| Gemini, AI Studio | nothing more than the page | no per-chat API; Takeout is a batch zip; nothing official for AI Studio | n/a | n/a | page text + pictures only |
+| Connectors (Gmail, Drive, …) | what the chat read: mail, files | `claude -p --restricted` without `--strict-mcp-config` loads only the claude.ai connectors; trim to read tools; each call is a stdio permission request | highest: private data next to web access | **15k tokens per request** for 8 read tools (63k for all 72); +3 s start | **no**: not needed yet |
+| GitHub repos | files the chat used | helper runs fixed read-only `gh` commands into the folder | low if the helper runs them | the files read | **no**: not needed yet |
+| Ask in the original chat | everything the chat has, tools included | paste a package into the chat's box | clutters the thread | free | belongs to [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md) |
+
+**Recommended v2 set:**
+1. **The whole page goes with every doubt.** Send it as the first content block of the first message, with `cache_control: {type: "ephemeral", ttl: "1h"}`, and put the question in a later block. Send the whole snapshot, not the text up to the anchor, so every doubt in the Lesson shares the cached start. Above a size cap (the spec picks it; ~30k tokens is cheap on Haiku), send the part around the anchor and leave the rest to `Read`/`Grep`.
+2. **Pictures** from an element picker or snip box, sent inline (reading the file from the folder costs an extra round trip) and kept in the Lesson folder.
+3. **T3 threads read from T3, not the page:** the full text by default, and tool output as a file the tutor can `Grep`.
+4. **Google Docs** text through the export link, with the Drive connector as the fallback only if the link fails.
+5. **The tutor talks about the chat, not as its author.** [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md) owns the wording.
+6. **Later, behind evidence:** a "Load the full chat" button for claude.ai and ChatGPT when the page is missing turns; connectors as a separate fetch step with read tools only, every call approved, and web calls asking once private data is in the folder; GitHub through the helper.
+
+**The seven to-find-outs:**
+1. **claude.ai:**
+   - From exporter code: tool results, `extracted_content` for uploads, `files[]` with preview URLs, artifacts.
+   - Project knowledge and connector results were not found in any exporter.
+   - Not run on Harsh's login.
+2. **ChatGPT:**
+   - From exporter code: tool messages and file IDs are in the JSON, and exporters skip them.
+   - Connector results were not found.
+   - Not run on Harsh's login.
+3. **Gemini and AI Studio Build:** page text plus pictures is enough. No test doubt needed more, and neither has a per-chat API.
+4. **Google Docs:**
+   - The Drive connector returns a Doc as Markdown-like text (tested).
+   - Chrome sends cookies on an extension's request to a host it has permission for, unless third-party cookies are blocked, so the export link should work. The fetch itself isn't tested.
+   - The snip box's feel is for the prototype or spec.
+5. **T3:**
+   - `nativeThreadRef.nativeId` in T3's `provider_threads` table maps a thread to its Claude session ID, Codex rollout ID or agy conversation ID (checked on 3 threads each).
+   - T3's own `turn_items` table already holds every item for all three providers in one shape.
+   - That schema is internal, so read it defensively and fall back to `t3 thread show`.
+6. **Connectors under lockdown:**
+   - Yes: `--restricted` alone loads the five claude.ai connectors and no plugin servers.
+   - `--disallowedTools` trims servers and tools.
+   - Calls arrive as `can_use_tool` on stdio, and Deny held.
+   - Connectors start `pending`, so wait for `mcp_status` before the first doubt.
+   - The helper should allow-list tool names, not rely on the deny list.
+7. **Token cost:**
+   - A whole chat is 11–25k tokens of text (≈ $0.002–0.005 the first time).
+   - With an explicit 1-hour breakpoint, later doubts read it from cache for ≈ $0.0001–0.0003.
+   - Without one, every new doubt pays for the whole transcript again.
+
+**Checks left for Harsh (about 2 minutes, none blocking):** three console snippets in the findings file. Each prints structure only, never content.
+- claude.ai: run on a chat with an upload and a connector call.
+- ChatGPT: the same.
+- Google Docs: the export fetch, from the test version's service worker.
