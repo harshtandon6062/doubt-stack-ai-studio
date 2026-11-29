@@ -36,5 +36,6 @@ Ideas so far:
 - the tutor flags a claim that looks wrong, only with evidence you can check, shown as "Tutor disagrees" rather than a correction (same source)
 - the tutor reuses the passage's own terms, and talks about the chat rather than as its author (same source; the second part is from ticket 14's finding that it answered as ChatGPT)
 - asking about a whole answer, not just one sentence (same source; about 9 of 34 test doubts were about the page or chat as a whole)
+- the side panel's three layouts for doubts that aren't on the page: References (default), Copy, and One chain at a time. Harsh wants all three as a Setting; whether all three ship in v2 is for this ticket (from [Where do doubts appear on other sites?](13-where-doubts-appear-on-other-sites.md))
 
 Graduate any fog on the map that this decision makes specifiable.

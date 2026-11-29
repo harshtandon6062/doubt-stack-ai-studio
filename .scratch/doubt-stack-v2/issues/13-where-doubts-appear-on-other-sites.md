@@ -1,7 +1,7 @@
 # Where do doubts appear on other sites?
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 09
 Map: [Doubt Stack v2](../map.md)
 
@@ -15,6 +15,39 @@ Candidates:
 - **Mixed.** Inline on static pages (articles, docs), the side panel on chat apps.
 
 Constraints: the user sets the side panel's width, not the extension, and it is narrow by default, so three levels of nesting must still read well. [Where questions appear](07-where-questions-appear.md) chose Variant A (inline stacked tabs plus a held tray) for the Lesson page; say whether that carries into the panel. The extension from [First test version: does the platform work end to end?](12-first-test-version.md) can host the prototype if it exists by then.
+
+## Answer
+
+**Cards in the page are the default. The side panel takes over a card only when the page won't keep it, or when Harsh chooses the panel.** He decided this on 29 Nov 2026 after using [the prototype](../prototypes/where-doubts-appear/README.md) on claude.ai, ChatGPT, Gmail and other pages.
+
+1. **Default: a card right under the paragraph, on the page itself.** It sits in a Shadow DOM host after the block. Inside an `li`, it goes before any nested list. Nested doubts open inside the card, under the paragraph of the answer they were asked about. This keeps v1's feel. Harsh found no page where the cards failed, ChatGPT and claude.ai included.
+2. **A card moves to the panel by itself when:**
+   - the page removes it 5 times in 30 s;
+   - it spills out of the box around it (a fixed-height row in a virtualized list);
+   - its passage isn't on the page right now (the row is unmounted, or the answer was regenerated);
+   - the page is a canvas such as Google Docs, where nothing can be placed.
+
+   A Setting also puts every doubt in the panel.
+3. **The panel's layout is a Setting with three choices.** Harsh wants all three. Whether all three ship in v2 is for [Which features are in v2?](10-feature-list.md).
+   - **References** (the default, Harsh's idea, close to how the first test version's panel worked): no copy of the page's text. Each doubt card is headed by its quote. Clicking the quote scrolls the page to the highlighted passage. Nested doubts open inside the card, as on the page. If the passage is gone from the page, the card shows the saved paragraph under the quote. It works where a copy can't be made (Google Docs) or looks odd (HTML email). The default is Claude's pick, because it works everywhere; Harsh didn't choose one.
+   - **Copy** (the prototype's A): a saved copy of the answer or section, with doubts under their paragraphs. It looked good on claude.ai.
+   - **One chain at a time** (the prototype's C): one doubt with a trail above it; nested doubts are doors you step into.
+4. **Kept as built in the prototype.** Harsh didn't comment on these:
+   - one colour per level (gold, green, pink, blue), shown as each card's rail, a label chip and one dot per level;
+   - tabs plus "+ Another" for several doubts on one line;
+   - the held-doubt tray;
+   - the context-mode selector, and the mode tag on every answer;
+   - clearing the page's leftover selection when he types in the panel (on, with a Setting to turn it off).
+
+**For the spec:**
+- **When the page removes a card, put it back at once.** Do it in the same microtask the removal is observed, and give its text box focus back. Otherwise keystrokes land on the page.
+- **Stop keyboard and mouse events at the card's shadow root.** Otherwise ChatGPT sends typing to its own composer.
+- **Card styles:** load them as a constructed stylesheet. That worked past Wikipedia's security policy. Match the card's theme to the page's background colour, not to the OS setting.
+- **Saved copy:**
+  - Read HTML email's layout tables as paragraphs, not as data tables. Gmail's copy came out as monospace "a | b" rows.
+  - Drop citation chips. claude.ai's chips came out as "claude ▯".
+- **Google Docs:** text can't be selected, because Docs draws on a canvas. This is the known case from [Which platform?](09-platform.md) and [Context beyond the page](14-context-beyond-the-page.md): a snip box for the anchor, text from the export link, and the doubt in the panel.
+- **Still to check on Harsh's Chrome:** listed under Comments.
 
 ## Comments
 
@@ -41,3 +74,13 @@ Checked in headless Chrome 158 (screenshots in the prototype's `screens/`):
 - **A virtualized test page that redraws its rows every 1.5 s:** the page removed the card 7 times in 10 s, and the card spilled out of its fixed-height row. Typing into the card lost letters until the card was put back in the same microtask and its focus restored. B moved the doubt to the panel after 5 removals; D moved it at once because it spilled.
 
 Still needed from Harsh, on his logged-in Chrome: chatgpt.com, claude.ai, a Google AI Overview (Trusted Types) and T3 Code, plus answers to the six questions in the prototype's README.
+
+### Remaining checks for cards in the page (29 Nov 2026)
+
+These are the cases the prototype hasn't been tried on. Each one either confirms the default or shows where the automatic fallback has to take over. *Settings → What the page did* shows removals and spills.
+- T3 Code's timeline (a virtualized list): ask, scroll far away and back. A fresh Chrome profile needs pairing, so only Harsh's Chrome can check it.
+- A Google AI Overview: Google enforces Trusted Types, and the Overview is rebuilt on every visit.
+- A doubt on a ChatGPT or claude.ai answer that is still being written.
+- Switching chats and back, reloading, and regenerating or editing an answer that has a doubt.
+- A long ChatGPT thread, and Gemini.
+- Gmail and GitHub (a README and a PR diff) with cards in the page.
