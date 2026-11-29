@@ -21,6 +21,7 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
   - Auto-fold is an optional extra for later; folding with the buttons is the default.
   - Ideas inspired by the teach skill are dropped.
   - Grilling: ask one question at a time, not a whole round.
+  - v2 keeps as many features and options as it can (context modes, layouts, tools), and Harsh trims them later based on what he uses (29 Nov).
 - **Two separate questions:** *what the tutor is sent* (context model) and *where a question appears on the page* (placement) are decided separately. They meet at one point: a deep dive branches from a point inside a chain, carries the Path to that point, and opens as its own thread.
 
 ## Decisions so far

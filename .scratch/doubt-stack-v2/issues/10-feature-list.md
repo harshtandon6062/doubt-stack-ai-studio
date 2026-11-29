@@ -36,6 +36,9 @@ Ideas so far:
 - the tutor flags a claim that looks wrong, only with evidence you can check, shown as "Tutor disagrees" rather than a correction (same source)
 - the tutor reuses the passage's own terms, and talks about the chat rather than as its author (same source; the second part is from ticket 14's finding that it answered as ChatGPT)
 - asking about a whole answer, not just one sentence (same source; about 9 of 34 test doubts were about the page or chat as a whole)
+- tools the tutor can use when asked (Harsh, 29 Nov: keep every ability `claude -p` has, trim later): read-only connectors (Gmail, Drive, Calendar) behind an on/off switch per Lesson or question, each call shown with Allow/Deny, never the send, write or delete tools. Ticket 14 measured about 15k extra tokens a request with the 8 read tools loaded (cached after the first). While connectors are on, WebFetch also asks first, so a page or email can't make the tutor send your data out
+- Lesson on a folder: the helper clones a GitHub repo or points at a local folder, and the tutor explores it with Read, Grep and Glob confined to that folder (no Bash, no GitHub connector). For "explain my codebase"
+- a Lesson tab: a Lesson started inside Doubt Stack (your own question, several Sources, tools) opens in its own full browser tab, a reader like v1 with cards under paragraphs, not in the side panel. The same tab can list every saved Lesson for revision, including Lessons on other sites
 - the side panel's three layouts for doubts that aren't on the page: References (default), Copy, and One chain at a time. Harsh wants all three as a Setting; whether all three ship in v2 is for this ticket (from [Where do doubts appear on other sites?](13-where-doubts-appear-on-other-sites.md))
 
 Graduate any fog on the map that this decision makes specifiable.
