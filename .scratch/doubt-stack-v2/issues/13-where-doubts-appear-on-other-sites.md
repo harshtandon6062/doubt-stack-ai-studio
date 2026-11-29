@@ -43,11 +43,15 @@ Constraints: the user sets the side panel's width, not the extension, and it is 
 - **When the page removes a card, put it back at once.** Do it in the same microtask the removal is observed, and give its text box focus back. Otherwise keystrokes land on the page.
 - **Stop keyboard and mouse events at the card's shadow root.** Otherwise ChatGPT sends typing to its own composer.
 - **Card styles:** load them as a constructed stylesheet. That worked past Wikipedia's security policy. Match the card's theme to the page's background colour, not to the OS setting.
+- **The card's own layout rules need `!important` too.** The prototype's `:host { all: initial !important; … }` also wipes out the `clear`, `position`, `z-index` and `max-width` set later in the same rule. Use `display: flow-root !important`, so the card narrows beside a floating figure instead of running under it.
+- **Don't take a block whole while it's still being written.** A paragraph that is still streaming is short, so the 140-character "short block" rule anchored the whole partial paragraph, half of the next sentence included. Anchor by sentence in a block that is still changing.
+- **A page pinned to the bottom pushes a new card up off screen** (T3 Code on its last message). Scroll the card into view after it opens.
+- **When a regenerated answer has the same sentence:** decide whether the doubt re-attaches to it. Today it would, silently, though the answer around it changed.
 - **Saved copy:**
   - Read HTML email's layout tables as paragraphs, not as data tables. Gmail's copy came out as monospace "a | b" rows.
   - Drop citation chips. claude.ai's chips came out as "claude ▯".
 - **Google Docs:** text can't be selected, because Docs draws on a canvas. This is the known case from [Which platform?](09-platform.md) and [Context beyond the page](14-context-beyond-the-page.md): a snip box for the anchor, text from the export link, and the doubt in the panel.
-- **Still to check on Harsh's Chrome:** listed under Comments.
+- **Still to check on Harsh's Chrome:** listed under Comments. Most were checked on 29 Nov; what's left is with ChatGPT's browser agent.
 
 ## Comments
 
@@ -84,3 +88,31 @@ These are the cases the prototype hasn't been tried on. Each one either confirms
 - Switching chats and back, reloading, and regenerating or editing an answer that has a doubt.
 - A long ChatGPT thread, and Gemini.
 - Gmail and GitHub (a README and a PR diff) with cards in the page.
+
+### Live checks in Harsh's Chrome, 29 Nov 2026
+
+Claude drove Harsh's logged-in Chrome through Claude in Chrome, with the prototype set to B (cards in the page). A page-side counter tracked how often each page removed a card. Answers were canned, and the ChatGPT prompts went in a temporary chat.
+
+| Site | Checked | Result |
+|---|---|---|
+| Wikipedia ("Hash table") | ask, answer, nested doubt 1.1 | Works. Bug: a card ran under the floating infobox image, which was drawn over it. |
+| ChatGPT, finished answer | ask, type, dark theme | Works. Typing stayed in the card, and the composer stayed empty. |
+| ChatGPT, streaming answer | Alt+click while only paragraph 1 of 20 was written | The card held through the whole answer, with 0 removals. Bug: the quote was the partial paragraph ("…open addressing. It aims to distribute the"). |
+| ChatGPT, Retry | regenerate the answer that has a doubt | The card leaves the page, as designed. Switching back to the old version failed with ChatGPT's own error (a temporary-chat limit), so that's untested. The new answer began with the same first sentence, so a sentence-only quote would have re-attached. |
+| ChatGPT, long chat (20 messages, ~100k characters) | scroll far away and back | ChatGPT now virtualizes: only 3–4 answers are mounted at once. The card leaves when its answer unmounts and comes back, answered, in the same place. |
+| ChatGPT | reload; New chat and Back | Both cards came back as their passages scrolled into view. |
+| T3 Code | short thread (15 rows, all mounted); virtualized thread | Works. In the virtualized thread, the card left with its row and came back in the same place. On the last message, T3's pin-to-bottom pushed the card up off screen. |
+| Google AI Overview | ask, markdown, reload | Works. Trusted Types didn't block rendering (3 paragraphs), and the card came back after the reload rebuilt the Overview. |
+| claude.ai | ask on a bullet-list item | Works. The card went inside the `li`, and the composer stayed empty. |
+
+**Seen once:** "What does this mean?" arrived as "eWhat does this mean?". Another try on the same page came through clean.
+
+**Not checked yet** (handed to ChatGPT's browser agent):
+- claude.ai: reload, switching chats, scrolling far away and back, streaming.
+- Gemini.
+- Gmail (plain email and HTML newsletter).
+- GitHub: a README, and a PR diff, where an Alt+click on a code line may put the card after the whole file's table.
+- ChatGPT version switching in a saved chat.
+
+**How Claude reached the browser:** T3 starts Claude Code without `--chrome`, so the Claude in Chrome tools weren't loaded. The undocumented `claude --claude-in-chrome-mcp` runs those tools as a standalone MCP server. A small local bridge called them through the native host the extension already had open.
+
