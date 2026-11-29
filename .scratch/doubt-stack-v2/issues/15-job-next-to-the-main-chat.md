@@ -1,7 +1,7 @@
 # What is Doubt Stack's job next to the main chat?
 
 Type: grilling
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
