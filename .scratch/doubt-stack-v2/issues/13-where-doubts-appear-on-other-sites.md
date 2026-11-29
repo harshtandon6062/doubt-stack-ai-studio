@@ -47,11 +47,16 @@ Constraints: the user sets the side panel's width, not the extension, and it is 
 - **Don't take a block whole while it's still being written.** A paragraph that is still streaming is short, so the 140-character "short block" rule anchored the whole partial paragraph, half of the next sentence included. Anchor by sentence in a block that is still changing.
 - **A page pinned to the bottom pushes a new card up off screen** (T3 Code on its last message). Scroll the card into view after it opens.
 - **When a regenerated answer has the same sentence:** decide whether the doubt re-attaches to it. Today it would, silently, though the answer around it changed.
+- **Pages inside frames (claude.ai artifacts):** the content script must run in every frame (`all_frames: true`, plus `match_origin_as_fallback: true` for `about:blank`, `srcdoc` and `blob:` frames). The right-click "Ask a doubt" must go to the frame it came from (`info.frameId`). The prototype has neither, so it can't read an artifact at all. Artifacts matter: v1 itself and Claude's line-by-line explainers live in them.
+- **Code editors (LeetCode's Monaco; also CodeMirror and Ace):** never put a card inside one. The editor positions each line absolutely, so the card doesn't push the code down, and the code is drawn over the card. The editor also redraws its lines as you scroll or type, and Alt+click is its own add-a-cursor gesture. Detect `.monaco-editor`, `.cm-editor`, `.CodeMirror` and `.ace_editor`, and show the doubt in the panel or in a card outside the editor.
+- **Paragraphs without `<p>`:** a plain-text Gmail email is one `div` of `<br>`-separated lines, so the card lands after the whole email, signature included. Treat a blank line (`<br><br>`) as a paragraph break, and put the card there.
+- **Tables:** the prototype puts the card after the whole table. That's wrong for a newsletter's layout table (three paragraphs off) and a PR diff (after 57 rows). In a layout table, put the card inside the cell, under the paragraph. In a data table or a diff, add a full-width row under the clicked row, and use the panel if the site redraws its rows.
+- **Keep unsent drafts per page.** The prototype drops a draft whenever you switch tabs (`setTab()` sets `S.draft = null`), which is likely why a draft on claude.ai vanished before typing.
 - **Saved copy:**
   - Read HTML email's layout tables as paragraphs, not as data tables. Gmail's copy came out as monospace "a | b" rows.
   - Drop citation chips. claude.ai's chips came out as "claude ▯".
 - **Google Docs:** text can't be selected, because Docs draws on a canvas. This is the known case from [Which platform?](09-platform.md) and [Context beyond the page](14-context-beyond-the-page.md): a snip box for the anchor, text from the export link, and the doubt in the panel.
-- **Still to check on Harsh's Chrome:** listed under Comments. Most were checked on 29 Nov; what's left is with ChatGPT's browser agent.
+- **Still to check on Harsh's Chrome:** a doubt asked while claude.ai or Gemini is still writing; ChatGPT's version switching in a saved chat; why Gmail lost its cards (see Comments).
 
 ## Comments
 
@@ -116,3 +121,33 @@ Claude drove Harsh's logged-in Chrome through Claude in Chrome, with the prototy
 
 **How Claude reached the browser:** T3 starts Claude Code without `--chrome`, so the Claude in Chrome tools weren't loaded. The undocumented `claude --claude-in-chrome-mcp` runs those tools as a standalone MCP server. A small local bridge called them through the native host the extension already had open.
 
+
+### ChatGPT's browser agent, and Harsh's own tries, 29 Nov 2026
+
+ChatGPT's browser agent ran the remaining checks in Harsh's Chrome, with B set and canned answers. It didn't open the side panel, so there are no removal counts.
+
+| Site | Checked | Result |
+|---|---|---|
+| claude.ai | finished answer; reload, switch chats, scroll far away and back | Works. The card came back 6 px under the same paragraph each time, and the composer stayed empty. |
+| Gemini | the same four checks | Works. The question and its answer came back under the same paragraph, and the composer stayed empty. |
+| claude.ai and Gemini | Alt+click while the answer was still being written | Couldn't test. No card opened on that try, on either site. The cause is unknown; it may be the agent's clicks. |
+| Gmail, plain-text email | placement | Problem. The sentence turned gold, but the card opened below the signature. It fit the email's width. |
+| Gmail, HTML newsletter | placement | Problem. The card fit the 600 px cell without clipping, but opened three paragraphs below the clicked one. |
+| Gmail | open another email and come back | Problem. Both cards were gone, with no `<doubt-stack-slot>` left on the page. |
+| GitHub, README | ask and answer | Works. The card opened right under the paragraph. |
+| GitHub, PR diff (Flask #5918) | Alt+click `import weakref` on line 8; scroll away and back | Problem. The card went after the whole 57-row diff table, more than a screen away. It stayed there after scrolling. |
+| All of the above | the stray "e" | Didn't come back. All six questions arrived exactly as typed. |
+
+An unsent draft on claude.ai also vanished once, during the first panel resize and some tab switching.
+
+Harsh tried two more pages himself:
+- **LeetCode's code editor (Monaco):** the card opened inside the editor, and the code was drawn over it (screenshot in the chat, not saved). Cause: the card goes after the clicked line's `div`, but Monaco positions each line absolutely, so the card pushes nothing down.
+- **A claude.ai artifact (the Books API line-by-line explainer):** the prototype couldn't read the page. Cause: an artifact runs in a frame, and the prototype's content script only runs in the top page.
+
+**Likely causes, from the prototype's code:**
+- **Gmail placement:** the card goes after the nearest block. A plain-text email has no `<p>`, so that block is the whole email. `hostBlock()` also jumps from a table cell to its whole table.
+- **GitHub diff:** the same `hostBlock()` jump, from the code cell to the diff's table.
+- **Gmail losing cards:** not known yet. Either the prototype gave up after Gmail removed the card 5 times in 30 s, moving it to the panel (the agent didn't look there), or the same email had a different address the second time (doubts are saved per exact URL, `#` part included). *Settings → What the page did* would tell them apart.
+- **The vanished draft:** switching tabs clears the panel's draft (`setTab()` sets `S.draft = null`).
+
+Not checked: a doubt asked while claude.ai or Gemini is still writing, and ChatGPT's version switching in a saved chat.
