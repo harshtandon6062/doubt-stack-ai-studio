@@ -4,7 +4,7 @@ For [Context beyond the page: what can the tutor see, and how does it get it?](.
 
 How each fact was established:
 - **Tested:** run here with the pinned `claude` 2.1.332 on the Pro login, T3 Code v0.1.13, and the claude.ai Drive connector. The scripts are in [`probes/`](probes/).
-- **Read:** from official docs, or from the source code of open-source exporters. Exporter code shows what those tools see, but nothing here was run against Harsh's claude.ai or ChatGPT login.
+- **Read:** from official docs, or from the source code of open-source exporters. The claude.ai, ChatGPT and Google Docs findings were then checked live on Harsh's login (see [Live checks](#live-checks-on-harshs-login-29-nov-2026)).
 - **Not tested:** said where it applies.
 
 Prices are Haiku 5.5 list prices: $0.10 per million input tokens, $0.20 per million for a 1-hour cache write, $0.01 per million for a cache read, and $0.50 per million output. Claude Code's own `modelUsage.costUSD` matched them: 28,014 cached, 795 written and 74 output tokens came to $0.00048.
@@ -75,7 +75,7 @@ Tested with `probes/transcript-cost.mjs`, which uses the test version's own flag
   - Images and PDFs in `files[]`: `file_kind`, `preview_url`, `document_asset.url`.
   - Artifacts as `tool_use` named `artifacts` or `create_file`.
 - **Not found in any exporter:** connector (Gmail, Drive) tool results, and Project knowledge (only `GET /api/organizations/{org}/projects` lists projects). `render_all_tools` changes nothing any exporter checks.
-- **Check left:** the console snippet below prints the block types, tool names, attachment counts and whether a project's docs endpoint answers, without printing any content.
+- **Checked live:** yes, and it includes connector results in full. See Live checks below.
 
 ## 6. ChatGPT's `backend-api` (to-find-out 2)
 
@@ -84,7 +84,7 @@ Tested with `probes/transcript-cost.mjs`, which uses the test version's own flag
 - **Shape:** `mapping` is a tree of nodes, and `current_node` marks the visible branch. Each message has `author.role`/`author.name`, `recipient`, `content.content_type` (`text`, `code`, `execution_output`, `multimodal_text`, `tether_quote`, `tether_browsing_display`, `thoughts`, `reasoning_recap`, and others), and `metadata` (`attachments`, `citations`, `content_references`).
 - **Tool results are in the JSON, but exporters drop them.** `shouldSkipMessageInExport` skips messages to a tool (`recipient` other than `all`) and tool-role messages unless they hold an image. A code comment says non-image attachments' content "lives in hidden tool messages, which exports skip". That matches Capsule Hub keeping only user and assistant text. `author.name` values typed are `browser`, `python`, `file_search`; connector names were not found.
 - **Files:** images are `image_asset_pointer` with `sediment://file-…`. Downloads go through `GET /backend-api/files/download/{id}?post_id=&inline=false`, which returns a signed `download_url`.
-- **Check left:** the console snippet below prints role and content-type counts, tool names, recipients and the size of tool output.
+- **Checked live:** yes, tool messages and attachment IDs are present. See Live checks below.
 
 ## 7. Gemini and AI Studio (to-find-out 3)
 
@@ -97,7 +97,7 @@ Tested with `probes/transcript-cost.mjs`, which uses the test version's own flag
 - **Tested, Drive connector:** `read_file_content` with the ID from the `docs.google.com/document/d/<id>/…` address returned the Doc as Markdown-like text (bold, bullet lists kept). It was checked on one of Harsh's Docs; only the format was looked at.
 - **Read, export link:** Drive's export supports `text/plain` and `text/markdown` for Docs, limited to 10 MB ([export formats](https://developers.google.com/workspace/drive/api/guides/ref-export-formats), [files.export](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export)). The `docs.google.com/document/d/<id>/export?format=md` form isn't on Google's pages, but it is the same export and is widely used.
 - **Read, cookies:** "Requests from an extension to a third-party are treated as same-site if the extension has host permissions for the third-party. This means `SameSite=Strict` cookies can be sent. … does not apply if third-party cookies are blocked." ([storage and cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)). So the extension's service worker, which has `<all_urls>`, should be able to fetch the export with Harsh's login, unless he blocks third-party cookies.
-- **Not tested:** the fetch itself (snippet below), and how a snip box feels. That belongs to the prototype for [Where do doubts appear on other sites?](../../issues/13-where-doubts-appear-on-other-sites.md) or the spec.
+- **Checked live:** the export works with the login, but it redirects to `googleusercontent.com` (see Live checks). Still untested: the fetch from inside the extension, and how a snip box feels. That belongs to the prototype for [Where do doubts appear on other sites?](../../issues/13-where-doubts-appear-on-other-sites.md) or the spec.
 
 ## 9. Connectors under lockdown (to-find-out 6)
 
@@ -121,70 +121,33 @@ claude.ai's GitHub integration only adds repo files to a chat or Project, and do
   - WebFetch is the real one, and it already asks each time. The approval card should show the full URL and point out any query string, because a URL can carry page text out.
 - If connectors arrive later: run them in a separate fetch step with only the read tools, so the tutor process never holds connector tools. Approve every call, and have every web call in a doubt ask once private data is in its folder.
 
-## Checks left for Harsh (about 2 minutes, none blocking)
+## Live checks on Harsh's login (29 Nov 2026)
 
-Each snippet runs in DevTools on a page of his own, sends nothing anywhere, and prints only structure, not content, so the output can be pasted back.
+Run by Claude in the T3 Code browser, which is logged in to claude.ai, ChatGPT and Google. Each check printed only counts and field names, never content. The two downloaded Doc copies were deleted afterwards.
 
-**claude.ai**, on an open chat (preferably one with an upload, a web search, and a connector call):
+**claude.ai, 25 most recent chats (385 messages): the API gives more than the exporter code showed.**
+- Message fields: `uuid`, `text`, `content`, `sender`, `index`, `created_at`, `updated_at`, `truncated`, `attachments`, `files`, `sync_sources`, `parent_message_uuid`. The conversation has `current_leaf_message_uuid` for the visible branch.
+- Blocks: `text` 445, `thinking` 436, `tool_use` 587, `tool_result` 587, `image` 27.
+- **Connector results are there in full.** `tool_use` and `tool_result` carry `integration_name`. Results came from Gmail (`get_thread` 33, `search_threads` 15, `get_message` 5, `download_gmail_attachment` 6), Drive, Sheets, Claude Docs, memory, past-chat search, WebSearch and WebFetch, and Claude's code tools. `tool_result.content` is a list of `text` items.
+- **Tool results are big:** 2.27M chars over 25 chats, about 90k chars (≈ 36k tokens) per chat on average and 469k in the largest. Send them as a file the tutor can search, not in the prompt.
+- **Uploads:** 7 attachments with `extracted_content` (49k chars in total, 48k in one). `files[]` held 27 images, 24 blobs and 6 documents. `image` blocks point at a `file_uuid`.
+- Projects: none of the 25 chats was in a Project, so the Project docs endpoint is still untested.
 
-```js
-(async () => {
-  const id = location.pathname.split('/chat/')[1];
-  const orgs = await (await fetch('/api/organizations', { credentials: 'include' })).json();
-  const org = (orgs.find((o) => (o.capabilities || []).includes('chat')) || orgs[0]).uuid;
-  const r = await fetch(`/api/organizations/${org}/chat_conversations/${id}?tree=True&rendering_mode=messages&render_all_tools=true`, { credentials: 'include' });
-  const c = await r.json();
-  const n = (o, k) => (o[k] = (o[k] || 0) + 1);
-  const blocks = {}, tools = {}, kinds = {};
-  let resultChars = 0, attachments = 0, extracted = 0, files = 0, filesV2 = 0;
-  for (const m of c.chat_messages || []) {
-    for (const b of m.content || []) {
-      n(blocks, b.type);
-      if (b.type === 'tool_use') n(tools, b.name);
-      if (b.type === 'tool_result') resultChars += JSON.stringify(b.content || '').length;
-    }
-    for (const a of m.attachments || []) { attachments++; extracted += (a.extracted_content || '').length; }
-    for (const f of m.files || []) { files++; n(kinds, f.file_kind); }
-    filesV2 += (m.files_v2 || []).length;
-  }
-  const proj = c.project_uuid || c.project?.uuid;
-  const docs = proj ? (await fetch(`/api/organizations/${org}/projects/${proj}/docs`, { credentials: 'include' })).status : 'no project';
-  console.log(JSON.stringify({ status: r.status, keys: Object.keys(c), messages: (c.chat_messages || []).length,
-    messageKeys: Object.keys((c.chat_messages || [])[0] || {}), blocks, tools, resultChars, attachments, extracted, files, kinds, filesV2, projectDocs: docs }, null, 1));
-})();
-```
+**ChatGPT, 20 most recent chats (489 nodes; one returned 404):**
+- Message fields: `id`, `author`, `create_time`, `update_time`, `content`, `status`, `end_turn`, `weight`, `metadata`, `recipient`, `channel`.
+- **Tool messages are in the JSON:**
+  - by `author.name`: `web.run` 18, `container.open_image` 19, `file_search` 10, `python` 7, `api_tool` 7 (apps and connectors)
+  - by content type: `tool:text` 25, `tool:execution_output` 26, `tool:multimodal_text` 6, `tool:tether_browsing_display` 4
+  - 157k chars of tool output in total
+- **Attachments:** 53, each with `id`, `name`, `mime_type`, `size`, `library_file_id`. There were 65 `image_asset_pointer` parts.
+- **Search metadata:** `search_result_groups`, `citations` and `content_references` appear in `metadata`.
+- Reasoning appears as `assistant:thoughts` (30) and `assistant:reasoning_recap` (29).
 
-**ChatGPT**, on an open chat (preferably one with a file, a search, and a connector or app):
+**Google Docs export link: works with the login.**
+- `docs.google.com/document/d/<id>/export?format=txt` and `format=md` both downloaded the Doc (2.4 kB each). The `md` copy keeps bold and lists; the `txt` copy is plain with a BOM.
+- **The link redirects to `doc-…-docstext.googleusercontent.com`.** A `fetch()` from a docs.google.com page fails because CORS blocks the redirect. An extension service worker with `<all_urls>` isn't bound by CORS, and the cookie rule above covers it, so the fetch should work from the extension. That last step is still untested inside the extension itself; if it fails, use the Drive connector.
 
-```js
-(async () => {
-  const id = location.pathname.match(/\/c\/([\w-]+)/)[1];
-  const { accessToken } = await (await fetch('/api/auth/session')).json();
-  const r = await fetch(`/backend-api/conversation/${id}`, { headers: { Authorization: 'Bearer ' + accessToken } });
-  const c = await r.json();
-  const n = (o, k) => (o[k] = (o[k] || 0) + 1);
-  const types = {}, toolNames = {}, recipients = {};
-  let toolChars = 0, attachments = 0, images = 0;
-  for (const { message: m } of Object.values(c.mapping || {})) {
-    if (!m) continue;
-    n(types, `${m.author.role}:${m.content?.content_type}`);
-    if (m.author.role === 'tool') { n(toolNames, m.author.name); toolChars += JSON.stringify(m.content).length; }
-    if (m.recipient && m.recipient !== 'all') n(recipients, m.recipient);
-    attachments += (m.metadata?.attachments || []).length;
-    images += (m.content?.parts || []).filter((p) => p?.content_type === 'image_asset_pointer').length;
-  }
-  console.log(JSON.stringify({ status: r.status, nodes: Object.keys(c.mapping || {}).length, types, toolNames, recipients, toolChars, attachments, images }, null, 1));
-})();
-```
-
-**Google Docs export**: in `chrome://extensions`, open the test version's service worker console ("Inspect views: service worker") and run it with the ID of any Doc of his:
-
-```js
-fetch('https://docs.google.com/document/d/PUT_DOC_ID_HERE/export?format=md', { credentials: 'include' })
-  .then(async (r) => console.log(r.status, r.headers.get('content-type'), (await r.text()).length, 'chars'));
-```
-
-A `200` with `text/markdown` (or `text/x-markdown`) and a plausible length means the extension can fetch Docs text on its own. A login page or `401`/`403` means it can't, and the Drive connector is the route.
+**What this changes:** the site APIs are the way to get *what the chat read* (its Gmail threads, files, searches) without Doubt Stack running connectors itself. When "Load the full chat" is built, it replaces connectors for this job, and the connector work can stay out entirely.
 
 ## Probes
 

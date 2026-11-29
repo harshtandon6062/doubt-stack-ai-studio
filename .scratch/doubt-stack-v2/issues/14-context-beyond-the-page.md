@@ -93,7 +93,7 @@ The answer should be a table of source → what it gives → how to fetch it →
 
 ## Answer
 
-Findings, sources and the probe scripts are in [`research/context-beyond-the-page/`](../research/context-beyond-the-page/findings.md) on `main`. Worked 29 Nov 2026 with the pinned `claude` 2.1.332, T3 Code v0.1.13 and the claude.ai Drive connector. The claude.ai and ChatGPT APIs were read from exporter code, not run on Harsh's login.
+Findings, sources and the probe scripts are in [`research/context-beyond-the-page/`](../research/context-beyond-the-page/findings.md) on `main`. Worked 29 Nov 2026 with the pinned `claude` 2.1.332, T3 Code v0.1.13 and the claude.ai Drive connector. The claude.ai and ChatGPT APIs were read from exporter code, then checked live on Harsh's login (see Comments).
 
 **The gap Harsh actually hit is the tutor not reading the page it already has.** None of the 34 test doubts needed a connector, an attachment or a repo. So v2 sends the whole page with every doubt, adds pictures, and reads T3 threads properly. Site APIs, connectors and GitHub wait until a doubt needs them.
 
@@ -147,7 +147,21 @@ Findings, sources and the probe scripts are in [`research/context-beyond-the-pag
    - With an explicit 1-hour breakpoint, later doubts read it from cache for ≈ $0.0001–0.0003.
    - Without one, every new doubt pays for the whole transcript again.
 
-**Checks left for Harsh (about 2 minutes, none blocking):** three console snippets in the findings file. Each prints structure only, never content.
-- claude.ai: run on a chat with an upload and a connector call.
-- ChatGPT: the same.
-- Google Docs: the export fetch, from the test version's service worker.
+
+## Comments
+
+### Live checks on Harsh's login, 29 Nov 2026
+
+Claude ran the checks in the T3 Code browser, which was logged in, printing counts only. Details are in [findings](../research/context-beyond-the-page/findings.md#live-checks-on-harshs-login-29-nov-2026).
+- **claude.ai (25 chats):**
+  - The API returns every tool call and result in full, **including connector results** (Gmail `get_thread` and `search_threads`, Drive, Sheets), tagged with `integration_name`. They are big: about 36k tokens per chat on average.
+  - Uploads' `extracted_content` is present.
+  - Project docs are untested, since none of the 25 chats was in a Project.
+- **ChatGPT (20 chats):**
+  - Tool messages are present (`web.run`, `python`, `file_search`, `api_tool` for apps and connectors, `container.open_image`), with 157k chars of output.
+  - Attachments come with IDs, and `search_result_groups` and `citations` are in the metadata.
+- **Google Docs:**
+  - `export?format=md` and `format=txt` work with the login.
+  - The link redirects to `docstext.googleusercontent.com`, so only the extension's service worker (not page code) can fetch it. That last step is untested.
+
+**What this changes:** the v2 set stays the same. For later, "Load the full chat" becomes the way to see what the chat read, its emails and files included, so Doubt Stack never needs to run connectors itself.
