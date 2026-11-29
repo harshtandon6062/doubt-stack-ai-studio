@@ -1,7 +1,7 @@
 # Context beyond the page: what can the tutor see, and how does it get it?
 
 Type: research
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
