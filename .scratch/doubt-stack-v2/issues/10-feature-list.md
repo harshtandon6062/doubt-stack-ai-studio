@@ -85,6 +85,9 @@ For the spec: suppress repeat warnings and prioritize material mistakes. A stric
   - **Out:** forking a Lesson as its own feature. Doubt Stack isn't a chat app, so Copy for a deep dive covers it.
 - **Fact-checking (Q5):**
   - **In:** Off, Notice (default) and Check, with the Setting and the "Ask for a level on each new Lesson" toggle (ticket 15); Watch, opt-in per Lesson, with at most 2–3 margin marks per response, and ticket 19's fixes in the spec (suppress repeated warnings, show only material mistakes).
-  - **Models are a Setting.** Harsh picks the Tutor's model and Watch's model. By default Watch's judge is one level above the Tutor: a Haiku Tutor gets a Sonnet judge (the split ticket 19 tested), and a Sonnet Tutor gets an Opus judge. Ticket 19's only Opus run flagged less and missed Sonnet's real catches, which is one reason to keep the choice open. Q6 covers the open details.
+  - **Models are a Setting.** Harsh picks the Tutor's model and Watch's model. By default Watch's judge is one level above the Tutor: a Haiku Tutor gets a Sonnet judge (the split ticket 19 tested), and a Sonnet Tutor gets an Opus judge. Ticket 19's only Opus run flagged less and missed Sonnet's real catches, which is one reason to keep the choice open. Q6 settles the details.
   - **Out:** GPT as Watch's checker. It needs the Codex backend, which [ticket 16](16-other-subscriptions.md) put after v2, and it only works on public pages.
-  - **Pending:** "Check this whole answer or page" as an action, explained to Harsh in the Q5 discussion.
+- **Fact-checking details (Q6):**
+  - **"Check this whole answer or page" is in.** It's a button that makes a doubt anchored to the whole answer or page with "check this" filled in. The reply lists the claims that matter, each marked Holds, Tutor disagrees (with evidence) or Couldn't check. Flags also mark their passages. It works at any level, Off included, and it reports everything, unlike Watch.
+  - **Watch's two models are both Settings:** the one that lists claims (default Haiku) and the judge (default one level above the Tutor). With Opus as the Tutor, the judge is Opus too.
+  - **Watch's cap is a maximum, not a threshold:** one real problem gives one mark, and none gives no marks. Above 2–3, only the most material are shown.
