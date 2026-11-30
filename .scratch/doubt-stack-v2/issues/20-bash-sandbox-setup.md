@@ -1,7 +1,7 @@
 # Set up and check the Bash sandbox on Harsh's laptop
 
 Type: task
-Status: open
+Status: claimed
 Label: ready-for-agent
 Map: [Doubt Stack v2](../map.md)
 
