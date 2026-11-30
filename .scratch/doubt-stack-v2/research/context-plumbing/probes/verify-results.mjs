@@ -45,6 +45,23 @@ check(mem.runs[0].results.length === 5 && mem.runs[0].results.every(r => !r.is_e
 check(mem.runs[0].results[1].usage.cache_creation_input_tokens > 70000, 'representative Source size');
 check(get('pro-allowance').state === 'stopped-on-error', 'meter limitation retained');
 check(get('lifetime-interrupted').state === 'interrupted-by-host-restart', 'host-restart confounder retained');
+const lifetime = get('lifetime');
+check(lifetime.state === 'exited' && lifetime.summary.code === 0 && !lifetime.summary.timedOut, 'two-hour soak exited cleanly');
+check(lifetime.summary.elapsedMs >= 7200000 && lifetime.summary.results.length === 2, 'two-hour duration and two responses');
+check(lifetime.summary.results.every(r => !r.is_error) && lifetime.summary.results[1].result.trim() === 'ORCHID', 'remembered word after idle');
+check(lifetime.summary.compactions.length === 0, 'no compaction in soak');
+const lookback = get('log-lookback');
+check(lookback.freshProcessEachTime && lookback.runs.length === 4, 'fresh-process lookback and cold control');
+check(lookback.runs.every(r => r.run.code === 0 && r.run.results.length === 1 && !r.run.results[0].is_error), 'all lookback calls succeeded');
+const usages = lookback.runs.map(r => r.run.results[0].usage);
+check(usages[1].cache_read_input_tokens > 30000 && usages[1].cache_creation_input_tokens < 4000, 'Source and old log reused on append');
+check(usages[2].cache_read_input_tokens > usages[1].cache_read_input_tokens + 2500 && usages[2].cache_creation_input_tokens < 4000, 'newly appended log entry becomes cached');
+check(usages[3].cache_read_input_tokens < 5000 && usages[3].cache_creation_input_tokens > 30000, 'changed Source invalidates later log');
+const allowance = get('pro-allowance-final');
+check(allowance.state === 'stopped-at-budget' && allowance.readings.length === 3, 'final meter trial honored allowance budget');
+check(allowance.observations.length === 7 && allowance.observations.every(r => r.run.code === 0 && !r.run.results[0].is_error), 'seven successful final allowance calls');
+check(allowance.observations.filter(r => r.phase === 'warm').every(r => r.run.results[0].usage.cache_creation_input_tokens === 0 && r.run.results[0].usage.cache_read_input_tokens > 28000), 'allowance warm calls actually read cache');
+check(allowance.observations.filter(r => r.phase === 'cold').every(r => r.run.results[0].usage.cache_creation_input_tokens > 27000), 'allowance cold calls actually create cache');
 for (const name of readdirSync(root).filter(n => n.endsWith('.json') && n !== 'pro-accounting.json')) {
   const raw = readFileSync(new URL(name, root), 'utf8');
   JSON.parse(raw);

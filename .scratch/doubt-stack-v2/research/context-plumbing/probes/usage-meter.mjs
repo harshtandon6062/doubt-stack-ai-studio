@@ -8,7 +8,10 @@ export async function meter() {
   const res = await fetch('https://api.anthropic.com/api/oauth/usage?skip_spend=1', {
     headers: { authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' }, signal: AbortSignal.timeout(15000)
   });
-  if (!res.ok) throw new Error(`Usage endpoint HTTP ${res.status}`);
+  if (!res.ok) {
+    const retry = res.headers.get('retry-after');
+    throw new Error(`Usage endpoint HTTP ${res.status}${retry && /^[0-9]+$/.test(retry) ? `; Retry-After ${retry}s` : ''}`);
+  }
   const body = await res.json();
   return { at: new Date().toISOString(), windows: Object.fromEntries(Object.entries(body).filter(([k, v]) => /^(five_hour|seven_day)/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { utilizationPercent: v.utilization, resetsAt: v.resets_at }])) };
 }

@@ -1,14 +1,14 @@
 # Context plumbing on Claude Code 2.1.332
 
-Research for [ticket 21](../../issues/21-context-plumbing-checks.md), 30 Nov 2026. **The two-hour idle/resume check is still running; the ticket remains claimed until that result is reconciled.**
+Research for [ticket 21](../../issues/21-context-plumbing-checks.md), completed 30 Nov 2026. The two-hour idle/resume check and ticket 10's growing-log follow-up passed. A final bounded plan-meter trial supports a caching benefit; the exact Pro allowance formula remains unquantified.
 
 ## What changes in the context design
 
 - **Disable compaction explicitly.** Use `DISABLE_COMPACT=1` for the Tutor, alongside `--disable-slash-commands`. The latter alone leaves automatic compaction enabled.
-- **The proposed second bookmark for the doubt log does not fit.** On the Pro login, two caller-supplied one-hour bookmarks produce HTTP 400 (five total markers); three produce six total markers. One Source bookmark works, including six consecutive Sonnet turns. Keep one explicit stable-prefix bookmark at most in the tested launch; leave the growing conversation to Claude Code's own caching. Do not promise independent Source, chapter and log bookmarks.
-- **Cache hits are real; an exact Pro allowance discount remains unmeasured.** The API cost estimate is not a subscription meter. The bounded plan-meter trial was throttled, so it cannot establish a ratio.
+- **The proposed second bookmark for the doubt log does not fit.** On the Pro login, two caller-supplied one-hour bookmarks produce HTTP 400 (five total markers); three produce six total markers. One Source bookmark works, including six consecutive Sonnet turns. A later fresh-process probe also confirms ticket 10's preferred layout: one bookmark at the end of the append-only doubt log reuses the previous Source and log when an entry is appended. Keep one explicit stable-prefix bookmark at most; do not promise independent Source, chapter and log bookmarks.
+- **Cache hits are real; the plan meter supports a caching benefit, with no exact discount formula.** After two throttled attempts, a cooled-down trial succeeded with slower reads. The meter moved less for a seed plus cached rereads than for a fresh-heavy batch, but the first batch was mixed and meter precision/delay limit the inference. API list-price estimates are not subscription percentages.
 - **The tested child restrictions and approval routing hold.** A child could read its allowed fixture, but explicit secret-file denies, the restricted directory boundary, and a host-denied WebFetch all held. Tool events carry the parent IDs needed for nesting.
-- **Keep the current cap of four and ten-minute idle eviction as initial policy.** Four initialized processes used a measured peak of about 736 MiB summed RSS / 497 MiB summed PSS in this small workload. This is not a bound for long tool-heavy sessions. The multi-hour check is pending.
+- **Keep the current cap of four and ten-minute idle eviction as initial policy.** Four initialized processes used a measured peak of about 736 MiB summed RSS / 497 MiB summed PSS in this small workload. This is not a bound for long tool-heavy sessions. The same subprocess answered correctly after a two-hour idle interval with stdin open.
 
 These are research recommendations for the spec; no application behavior was changed.
 
@@ -56,17 +56,44 @@ The second and third caller markers are not harmlessly ignored: they contribute 
 
 A local [mock wire probe](probes/mock-wire.mjs) found two system-block markers and one message marker on its initial request. Its following request used four built-in markers, and it preserved caller markers too: [zero](results/mock-cache-0.json), [one](results/mock-cache-1.json), [three](results/mock-cache-3.json). **Do not transfer that mock warm count to Pro:** the mock used a fake API key and a different endpoint; the real Pro one-marker run succeeded for six turns. Marker placement is dynamic, not a contractual spare-slot API. The four-marker API ceiling is documented in [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#explicit-cache-breakpoints).
 
-For the spec: use a stable Source prefix with at most one explicit one-hour marker in the tested configuration. A large Source's table of contents/chapter must share that prefix strategy, not assume additional marker slots. Keep an automatic-cache-only fallback. If a retained process has caller markers in its history, a marker-related 400 may require **restarting and rebuilding without those markers**; appending an unmarked retry does not remove historical markers. Check `is_error` as well as `subtype`: these API failures were emitted as `subtype:"success", is_error:true`.
+For the spec: use a stable Source and append-only log with one explicit one-hour marker at the end of the log, as verified below. With an empty log, place it at the end of the Source. A large Source's table of contents/chapter must share that prefix strategy, not assume additional marker slots. Keep an automatic-cache-only fallback. If a retained process has caller markers in its history, a marker-related 400 may require **restarting and rebuilding without those markers**; appending an unmarked retry does not remove historical markers. Check `is_error` as well as `subtype`: these API failures were emitted as `subtype:"success", is_error:true`.
 
-## 3. Pro allowance: exact savings remain unknown
+### Ticket 10 follow-up: moving the single bookmark to the end of the log
+
+**Passed on Sonnet 5.5 and the pinned build, using a fresh process for every request.** [The probe](probes/log-lookback.mjs) sent one Source block, three separate doubt-entry blocks, the sole one-hour marker on the last entry, and a changing tail. The following fresh process appended an entry, removed the marker from the former last entry and put it on the new last entry. A third process repeated the append. Rules, tool inventory, cwd, Source and prior entry text stayed stable. [Recorded results](results/log-lookback.json):
+
+| Request | Cache-read tokens | Cache-write tokens |
+| --- | ---: | ---: |
+| Seed: Source + three entries | 0 | 31,435 |
+| New process: append entry four, change tail | 31,066 | 3,425 |
+| New process: append entry five, change tail | 34,121 | 3,425 |
+| Control: change Source, retain five entries | 3,620 | 33,929 |
+
+All four returned `OK`, with one-hour cache writes and no API errors. The growing hit count and near-one-entry writes show reuse of the previous Source **and log**, rather than rewriting the whole log. Changing the Source invalidated the later log too, as prefix caching predicts. This validates ticket 10's end-of-log bookmark for the tested append pattern; the Source-only fallback is not needed for that pattern. It does not establish arbitrary lookback distance: keep appends within the API's documented 20-block lookup or handle a miss/rebuild, and remember that collapsing, deleting or changing earlier entries invalidates later cached content.
+
+## 3. Pro allowance: a measured indication of benefit, no exact formula
 
 Actual token counters prove reuse. In the second bounded Sonnet trial, a fresh synthetic Source wrote 27,649 tokens and read 1,083; each of three identical fresh-process re-reads read 28,732, wrote zero, and output four tokens. This also shows useful cache reuse across separate CLI processes under that fixture/configuration.
 
 I attempted to pair those counters with the CLI's own `/api/oauth/usage?skip_spend=1` meter. It returned integer percentages, then HTTP 429. The first trial obtained a 10% to 11% reading around a seed and a warm call, but had no comparable cold batch and no control for delayed accounting. A slower trial started at 15%, ran the seed plus three confirmed warm reads, then its next meter read after 45 seconds was also throttled. I stopped rather than consuming more allowance without a readable meter. See [first trial](results/pro-allowance-initial.json) and [slower trial](results/pro-allowance.json). No authorization headers or credential values are saved.
 
-**These observations do not establish a Pro discount ratio or even a controlled cold-versus-warm percentage comparison.** The official Help Center describes reduced allowance for cached **project** content; that scope does not establish the Claude Code Pro weighting formula ([usage best practices](https://support.claude.com/en/articles/9797557-usage-limit-best-practices)). Code's docs describe rereads at a cached rate and distinguish API list-price estimates from subscription bars ([costs](https://code.claude.com/docs/en/costs#using-the-usage-command), [long sessions](https://code.claude.com/docs/en/costs#why-usage-climbs-in-a-long-session)).
+**Those first two attempts did not establish a Pro discount ratio or a controlled cold-versus-warm percentage comparison.** The official Help Center describes reduced allowance for cached **project** content; that scope does not establish the Claude Code Pro weighting formula ([usage best practices](https://support.claude.com/en/articles/9797557-usage-limit-best-practices)). Code's docs describe rereads at a cached rate and distinguish API list-price estimates from subscription bars ([costs](https://code.claude.com/docs/en/costs#using-the-usage-command), [long sessions](https://code.claude.com/docs/en/costs#why-usage-climbs-in-a-long-session)).
 
-Design consequence: caching is worthwhile for reuse and API fallback cost, but do not size Pro capacity by a claimed 10%/5% weighting or treat cache reads as free. Any later quantitative experiment needs a cooled-down meter, no competing account activity, paired cold/warm batches, and allowance for reporting delay. That remains a measurement limitation, not a fabricated answer.
+### Final bounded meter trial after cooldown
+
+After the two-hour soak, I retried with at least 65 seconds between usage-meter reads; those reads succeeded. All calls used Sonnet, a synthetic ~28.7k-token Source, fresh processes, one one-hour Source bookmark, the same cwd/rules/tools, and four output tokens per call. [Final meter trial](results/pro-allowance-final.json):
+
+| Batch | Cache-write tokens | Cache-read tokens | Five-hour meter |
+| --- | ---: | ---: | --- |
+| Baseline | — | — | 36% |
+| One new Source, then three identical cached rereads | 28,734 | 86,202 | 37% (+1 percentage point) |
+| Three new Sources | 82,951 | 3,249 | 41% (+4 percentage points) |
+
+Each call also had two fresh input tokens. The three warm rereads each wrote zero and read 28,734 cached tokens. The three new-Source calls each wrote about 27.65k and read only the 1,083-token system prefix. The trial stopped at its pre-set five-percentage-point allowance budget, before its planned final warm-only batch.
+
+**Interpretation:** the meter movement is consistent with cached rereads consuming less Pro allowance than processing new Sources, even though the mixed seed-plus-warm batch included a cold seed. This is useful evidence for a caching benefit on this login, not a controlled per-token weighting measurement. The compared batches differ in composition, the meter is integer-valued, reporting may lag, unrelated account activity cannot be excluded, and the fresh-heavy calls create one-hour caches rather than disabling caching entirely. Do not derive a 4×, 10× or other precise multiplier from these readings. No meter 429 was encountered in this final trial.
+
+Design consequence: use caching, but do not size Pro capacity by a claimed 10%/5% weighting or treat cache reads as free. A precise quota formula remains unknown; a later quantitative study would need isolated account activity, pure matched cold/warm batches, finer meter resolution, and reporting-delay control.
 
 ## 4. Subagents under lockdown
 
@@ -98,7 +125,7 @@ The earlier one-process soak started around 207 MiB RSS. RSS can double-count sh
 
 Official hosting docs explicitly report no top-level session timeout ([known limitations](https://code.claude.com/docs/en/agent-sdk/hosting#known-limitations)). Cache TTL and the five-hour allowance window are different concepts from process lifetime. That documentation is stronger evidence about intended lifetime than any finite soak can provide.
 
-The initial two-hour attempt was interrupted after a little over five minutes: the host rebooted at **14:00:27 UTC**. The process/session disappeared without its exit record or second answer. [Interrupted observations](results/lifetime-interrupted.json) preserve that fact; it must not be called a five-minute Claude timeout. A fresh two-hour experiment is running separately. Its completed evidence will be reconciled here before ticket resolution.
+The initial two-hour attempt was interrupted after a little over five minutes: the host rebooted at **14:00:27 UTC**. The process/session disappeared without its exit record or second answer. [Interrupted observations](results/lifetime-interrupted.json) preserve that fact; it must not be called a five-minute Claude timeout. The replacement [two-hour experiment](lifetime.md) passed: the same subprocess returned `READY`, idled for 7,200 seconds with stdin open, then returned the remembered word `ORCHID`. It exited 0 after 7,208.008 seconds, with no timeout, stderr or compaction. [Final evidence](results/lifetime.json) records a sampled peak of 200,160 KiB RSS / 197,542 KiB PSS, and idle medians of 188,792 / 186,174 KiB. Authentication still worked for the follow-up. This is a measured two-hour lower bound with tiny prompts and compaction disabled, not a proof of unlimited lifetime or a worst-case memory bound. No owned process remained after completion.
 
 ## Reproducing the checks
 
@@ -109,9 +136,10 @@ node .scratch/doubt-stack-v2/research/context-plumbing/probes/control.mjs disabl
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/compact-command.mjs disable-auto
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/cache-live.mjs 2
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/mock-wire.mjs cache 1
+node .scratch/doubt-stack-v2/research/context-plumbing/probes/log-lookback.mjs
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/subagent.mjs
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/memory.mjs
 node .scratch/doubt-stack-v2/research/context-plumbing/probes/lifetime.mjs 7200
 ```
 
-`PROBE_MODEL=sonnet` selects Sonnet for `cache-live.mjs`; an optional output path and turn count follow its marker count. `pro-allowance.mjs` is a bounded paired-workload harness, but the plan meter throttled both attempts here. Do not repeatedly invoke it to work around a 429.
+`PROBE_MODEL=sonnet` selects Sonnet for `cache-live.mjs`; an optional output path and turn count follow its marker count. `pro-allowance.mjs` is a bounded workload harness with an optional output path. The first two attempts hit meter throttling; the final trial succeeded after cooldown and with reads at least 65 seconds apart, then stopped at its five-percentage-point budget. Do not repeatedly invoke it to work around a 429.

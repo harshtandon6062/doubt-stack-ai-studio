@@ -888,7 +888,613 @@
         "Private_CleanKiB": 91908,
         "Private_DirtyKiB": 95172
       }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5045281,
+      "memory": {
+        "RssKiB": 189840,
+        "PssKiB": 187221,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95272
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5105285,
+      "memory": {
+        "RssKiB": 189132,
+        "PssKiB": 186513,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 94564
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5165303,
+      "memory": {
+        "RssKiB": 189128,
+        "PssKiB": 186509,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 94560
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5225362,
+      "memory": {
+        "RssKiB": 190764,
+        "PssKiB": 188145,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 96196
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5285413,
+      "memory": {
+        "RssKiB": 189552,
+        "PssKiB": 186931,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 94984
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5345416,
+      "memory": {
+        "RssKiB": 189784,
+        "PssKiB": 187165,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95216
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5405470,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186970,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5465530,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186970,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5525587,
+      "memory": {
+        "RssKiB": 190092,
+        "PssKiB": 187472,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95524
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5585608,
+      "memory": {
+        "RssKiB": 190104,
+        "PssKiB": 187485,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95536
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5645627,
+      "memory": {
+        "RssKiB": 189796,
+        "PssKiB": 187177,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95228
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5705663,
+      "memory": {
+        "RssKiB": 189604,
+        "PssKiB": 186985,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95036
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5765665,
+      "memory": {
+        "RssKiB": 189604,
+        "PssKiB": 186985,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95036
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5825718,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186969,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5885778,
+      "memory": {
+        "RssKiB": 189592,
+        "PssKiB": 186973,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95024
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 5945798,
+      "memory": {
+        "RssKiB": 189884,
+        "PssKiB": 187265,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95316
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6005858,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186969,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6065890,
+      "memory": {
+        "RssKiB": 189592,
+        "PssKiB": 186972,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95024
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6125950,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186969,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6186011,
+      "memory": {
+        "RssKiB": 189588,
+        "PssKiB": 186969,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95020
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6246056,
+      "memory": {
+        "RssKiB": 190056,
+        "PssKiB": 187438,
+        "Private_CleanKiB": 92164,
+        "Private_DirtyKiB": 95232
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6306081,
+      "memory": {
+        "RssKiB": 189860,
+        "PssKiB": 187242,
+        "Private_CleanKiB": 92164,
+        "Private_DirtyKiB": 95036
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6366091,
+      "memory": {
+        "RssKiB": 190000,
+        "PssKiB": 187382,
+        "Private_CleanKiB": 92292,
+        "Private_DirtyKiB": 95048
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6426116,
+      "memory": {
+        "RssKiB": 190000,
+        "PssKiB": 187382,
+        "Private_CleanKiB": 92292,
+        "Private_DirtyKiB": 95048
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6486177,
+      "memory": {
+        "RssKiB": 190000,
+        "PssKiB": 187382,
+        "Private_CleanKiB": 92292,
+        "Private_DirtyKiB": 95048
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6546235,
+      "memory": {
+        "RssKiB": 190228,
+        "PssKiB": 187610,
+        "Private_CleanKiB": 92292,
+        "Private_DirtyKiB": 95276
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6606295,
+      "memory": {
+        "RssKiB": 190444,
+        "PssKiB": 187826,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95172
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6666355,
+      "memory": {
+        "RssKiB": 190936,
+        "PssKiB": 188313,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95664
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6726416,
+      "memory": {
+        "RssKiB": 190936,
+        "PssKiB": 188310,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95664
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6786477,
+      "memory": {
+        "RssKiB": 190952,
+        "PssKiB": 188334,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95680
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6846538,
+      "memory": {
+        "RssKiB": 191388,
+        "PssKiB": 188769,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 96116
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6906598,
+      "memory": {
+        "RssKiB": 191192,
+        "PssKiB": 188573,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95920
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 6966651,
+      "memory": {
+        "RssKiB": 191192,
+        "PssKiB": 188573,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95920
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 7026682,
+      "memory": {
+        "RssKiB": 191192,
+        "PssKiB": 188573,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95920
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 7086703,
+      "memory": {
+        "RssKiB": 191192,
+        "PssKiB": 188574,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 95920
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 7146746,
+      "memory": {
+        "RssKiB": 191808,
+        "PssKiB": 189190,
+        "Private_CleanKiB": 92612,
+        "Private_DirtyKiB": 96536
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 7206749,
+      "memory": {
+        "RssKiB": 198236,
+        "PssKiB": 195618,
+        "Private_CleanKiB": 92804,
+        "Private_DirtyKiB": 102772
+      }
+    },
+    {
+      "phase": "turn-2",
+      "elapsedMs": 7207466,
+      "memory": {
+        "RssKiB": 200160,
+        "PssKiB": 197542,
+        "Private_CleanKiB": 92804,
+        "Private_DirtyKiB": 104696
+      },
+      "subtype": "success",
+      "result": "ORCHID",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1771,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 7,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1771,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 7,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 1771,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1771
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      }
     }
   ],
-  "state": "idling"
+  "state": "exited",
+  "summary": {
+    "code": 0,
+    "signal": null,
+    "timedOut": false,
+    "elapsedMs": 7208008,
+    "stderr": "",
+    "init": [
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Read"
+        ],
+        "slash_commands": [],
+        "permissionMode": "default",
+        "apiKeySource": "none"
+      },
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Read"
+        ],
+        "slash_commands": [],
+        "permissionMode": "default",
+        "apiKeySource": "none"
+      }
+    ],
+    "limits": [
+      {
+        "status": "allowed",
+        "resetsAt": 1796062800,
+        "rateLimitType": "five_hour",
+        "overageStatus": "rejected",
+        "overageDisabledReason": "org_level_disabled",
+        "isUsingOverage": false,
+        "unifiedWindows": {
+          "five_hour": {
+            "utilization": 0.16,
+            "resetsAt": 1796062800,
+            "status": "allowed"
+          },
+          "seven_day": {
+            "utilization": 0.28,
+            "resetsAt": 1796533200,
+            "status": "allowed"
+          }
+        }
+      },
+      {
+        "status": "allowed",
+        "resetsAt": 1796062800,
+        "rateLimitType": "five_hour",
+        "overageStatus": "rejected",
+        "overageDisabledReason": "org_level_disabled",
+        "isUsingOverage": false,
+        "unifiedWindows": {
+          "five_hour": {
+            "utilization": 0.33,
+            "resetsAt": 1796062800,
+            "status": "allowed"
+          },
+          "seven_day": {
+            "utilization": 0.3,
+            "resetsAt": 1796533200,
+            "status": "allowed"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "READY",
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 360,
+          "cache_read_input_tokens": 1359,
+          "output_tokens": 4,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 360,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 4,
+              "cache_read_input_tokens": 1359,
+              "cache_creation_input_tokens": 360,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 360
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 4,
+            "cacheReadInputTokens": 1359,
+            "cacheCreationInputTokens": 360,
+            "webSearchRequests": 0,
+            "costUSD": 0.00008779,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 360,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 0.00008779,
+        "num_turns": 1
+      },
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "ORCHID",
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1771,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 7,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 1771,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 7,
+              "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 1771,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 1771
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 4,
+            "outputTokens": 11,
+            "cacheReadInputTokens": 1359,
+            "cacheCreationInputTokens": 2131,
+            "webSearchRequests": 0,
+            "costUSD": 0.00044569,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 2131,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 0.00044569,
+        "num_turns": 1
+      }
+    ],
+    "compactions": []
+  }
 }

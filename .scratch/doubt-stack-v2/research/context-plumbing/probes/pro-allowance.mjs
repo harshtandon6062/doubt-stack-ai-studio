@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { launch, summary, deny } from './runner.mjs';
 import { meter } from './usage-meter.mjs';
 const cwd = mkdtempSync(join(tmpdir(), 'ds-allowance-'));
-const output = new URL('../results/pro-allowance.json', import.meta.url);
+const output = process.argv[2] || new URL('../results/pro-allowance.json', import.meta.url);
 const observations = []; const readings = [];
 let state = 'starting';
 const save = () => writeFileSync(output, JSON.stringify({ state, model: 'sonnet', readings, observations, limitations: 'Integer plan-meter readings; updates can lag; unrelated account activity is not excluded. Cache writes differ from uncached fresh input. No exact weighting formula is inferred.' }, null, 2) + '\n');
@@ -25,9 +25,9 @@ try {
       console.log(JSON.stringify({ phase, usage: run.results.map(m => m.usage), errors: run.results.map(m => m.is_error) }));
       if (run.code !== 0 || run.results.some(m => m.is_error)) throw new Error('Model probe failed; stopped.');
     }
-    // At most one meter read per 45 seconds. Never retry a 429 here.
+    // At most one meter read per 65 seconds. Never retry a 429 here.
     const since = Date.now() - Date.parse(readings.at(-1).at);
-    if (since < 45000) await new Promise(resolve => setTimeout(resolve, 45000 - since));
+    if (since < 65000) await new Promise(resolve => setTimeout(resolve, 65000 - since));
     readings.push({ phase: batch, ...await meter() }); save();
     if (readings.at(-1).windows.five_hour.utilizationPercent - readings[0].windows.five_hour.utilizationPercent >= 5) { state = 'stopped-at-budget'; save(); process.exit(0); }
   }

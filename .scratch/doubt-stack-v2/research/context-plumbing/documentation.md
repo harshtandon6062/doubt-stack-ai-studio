@@ -4,6 +4,8 @@ Researched 2026-11-30 for [ticket 21](../../issues/21-context-plumbing-checks.md
 
 **Evidence labels:** **Docs** means an explicit first-party documentation statement; **Source** means inspected public Anthropic SDK code; **Inference** means a proposed consequence, not verified behavior; **Unknown** needs the parent's pinned-binary experiments. Current documentation is mutable and is not itself proof of behavior in Claude Code **2.1.332**. SDK source below is pinned separately to commit `6c1b03f920981a5e93efae884a31fadbfabb9418` (2026-11-25); it is wrapper source, not the CLI implementation.
 
+For final pinned-build conclusions and live experiments, see [findings.md](findings.md).
+
 ## Strongest findings
 
 1. **Docs:** the compaction controls now have explicit official documentation. `DISABLE_AUTO_COMPACT=1` preserves manual compaction; `DISABLE_COMPACT=1` disables it too. See the control table below.
