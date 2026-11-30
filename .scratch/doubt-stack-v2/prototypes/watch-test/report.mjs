@@ -1,0 +1,47 @@
+// Regenerate the review sheet from the experiment's local results; no model calls.
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here=dirname(fileURLToPath(import.meta.url)), runs=join(here,'runs');
+const manifest=JSON.parse(await readFile(join(runs,'manifest.json'),'utf8'));
+const read=async name=>{try{return JSON.parse(await readFile(join(runs,name+'.json'),'utf8'));}catch{return null;}};
+const tokens=r=>{const u=r?.usage||{};return `${(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0)} / ${u.output_tokens||0}`;};
+const secs=r=>r?(r.elapsedMs/1000).toFixed(1):'—';
+const names=['Haiku claims','Opus judge','Sonnet judge'];
+const rows=[], flags=[], metrics=[]; let n=0, incomplete=0;
+for(const l of manifest){
+ const records=await Promise.all(['extract','claude-opus-5-5','claude-sonnet-5-5'].map(s=>read(l.id+'--'+s)));
+ rows.push(`## ${l.title.replace(/ - [^ ]+@gmail.com - Gmail/,' - Gmail')}\n\nSaved ${l.captured}; ${l.units.length-1} tutor answer(s).\n\n| Stage | Input / output tokens | Seconds | Shown / rejected flags |\n|---|---:|---:|---:|`);
+ for(let i=0;i<records.length;i++){
+  const r=records[i], model=i===1?'claude-opus-5-5':'claude-sonnet-5-5';
+  if(!r?.ok)incomplete++;
+  const shown=i?await read(l.id+'--'+model+'--shown'):null;
+  metrics.push({lesson:l.id,stage:names[i],model:r?.actualModel,ok:!!r?.ok,inputTokens:r?Number(tokens(r).split(' / ')[0]):null,outputTokens:r?.usage?.output_tokens,elapsedMs:r?.elapsedMs,costUsd:r?.costUsd,toolCalls:r?.events?.filter(e=>e.type==='assistant').flatMap(e=>e.message.content).filter(c=>c.type==='tool_use').length,shown:shown?.flags.length,rejected:shown?.rejected.length});
+  rows.push(`| ${names[i]} | ${r?tokens(r):'pending'} | ${secs(r)} | ${i?`${shown?.flags.length??'pending'} / ${shown?.rejected.length??'pending'}`:'—'} |`);
+  for(const f of shown?.flags||[])flags.push({id:`F${String(++n).padStart(2,'0')}`,lesson:l.id,title:l.title,judge:model,...f});
+ }
+ if(records.slice(1).every(r=>r?.ok&&r.data.flags.length===0))rows.push('\nBoth judges returned no flags. No human grade requested for this Lesson.');
+}
+let s=`# Watch test — review sheet\n\nStatus: ${incomplete?'scan incomplete':'awaiting Harsh’s grades'}. This is a throwaway experiment, not a v2 feature decision.\n\nGrade each flag **real catch**, **false flag**, or **too trivial**. You can reply here using the F IDs. Judge identity is recorded for the comparison; duplicate flags from the two judges can share a grade if they make the same claim with equivalent evidence. Zero flags does not prove a page correct.\n\n## Method and limits\n\nThe original 11 Lessons (28–29 Nov) are read from ~/DoubtStack, including every saved tutor answer, without modifying them. The two Lessons added on 30 Nov are excluded. Haiku 5.5 extracts at most 12 candidates per Lesson. Each judge receives identical full page text, all tutor answers and those candidates, in an independent call; Opus 5.5 and Sonnet 5.5 cannot see each other’s verdict. Actual model IDs are checked. The cap is three flags per entire Lesson, stricter than the ticket’s per-page/response cap. No GPT arm.\n\nWebSearch/WebFetch are the only judge tools; extraction has none. Connectors, local reads, shell and writes are unavailable to the models. External evidence must appear verbatim with its URL in this run’s web tool output; contradictory quotes must match supplied units (whitespace normalized); code/calculation evidence must be complete with expected output. These are structural checks, not proof of truth. Rejected evidence is retained in local raw results and not shown as a flag. Human grading still decides truth and usefulness.\n\nTiming includes CLI startup, model reasoning and tools, excluding queue time. Input tokens include cache creation and cache reads; output includes thinking. Extraction is shared once by both arms. CLI dollar estimates describe API equivalents, not a charge to the Pro plan. The small, unlabelled corpus and 12-candidate cap cannot measure recall or missed errors. A good precision score on very few flags is inconclusive. One response included prose before fenced JSON; the original fenced object was recovered without a new model call, and the scan resumed from completed-call caches. Any interrupted call without a saved result is excluded from the measured totals (unmeasured experiment overhead). Full private captures and tool traces remain in ignored runs/.\n\n## Grading criteria\n\nStarting bar: strictly more than half the flags must be real catches, and no Lesson may have more than one false flag. “Too trivial” does not count as a real catch. Apply the same grades to each arm; compare useful catches, false flags, tokens and latency, with the shared extraction cost counted once per proposed deployment. Do not decide Watch’s inclusion before the grades arrive.\n\n`;
+s+=rows.join('\n')+'\n\n## Flags to grade\n';
+for(const f of flags){
+ s+=`\n### ${f.id}: ${f.title.replace(/ - [^ ]+@gmail.com - Gmail/,' - Gmail')}\n\nJudge: ${f.judge}; passage: ${f.unit}.\n\n**Tutor disagrees**\n\n> ${f.quote.replace(/\n/g,'\n> ')}\n\n${f.explanation}\n\nEvidence (${f.evidence.kind}):\n\n`;
+ const e=f.evidence;
+ if(e.kind==='external')s+=`> ${e.quote.replace(/\n/g,'\n> ')}\n\n[Evidence source](${e.url})\n`;
+ else if(e.kind==='contradiction')s+=`${e.unit1}:\n\n> ${e.quote1.replace(/\n/g,'\n> ')}\n\n${e.unit2}:\n\n> ${e.quote2.replace(/\n/g,'\n> ')}\n`;
+ else s+=`\`\`\`\n${e.full}\n\`\`\`\n\nExpected: ${e.expected}\n`;
+ s+='\nHarsh’s grade: **pending**\n';
+}
+if(!flags.length)s+='\nNo evidence-valid flags yet.\n';
+const total=stage=>metrics.filter(m=>m.stage===stage).reduce((a,m)=>({input:a.input+(m.inputTokens||0),output:a.output+(m.outputTokens||0),ms:a.ms+(m.elapsedMs||0),usd:a.usd+(m.costUsd||0),shown:a.shown+(m.shown||0)}),{input:0,output:0,ms:0,usd:0,shown:0});
+s+='\n## Arm totals (judge stages only)\n\n| Stage | Input / output tokens | Sum of call seconds | API-equivalent USD | Shown flags |\n|---|---:|---:|---:|---:|\n';
+for(const stage of names){const t=total(stage);s+=`| ${stage} | ${t.input} / ${t.output} | ${(t.ms/1000).toFixed(1)} | ${t.usd.toFixed(4)} | ${stage===names[0]?'—':t.shown} |\n`;}
+s+='\nThese are sums across calls, not wall-clock runtime or Pro charges. Each deployment arm also needs the shared Haiku extraction. Precision, false flags per Lesson and cheaper-arm equivalence remain **pending human grades**.\n';
+await writeFile(join(here,'metrics.json'),JSON.stringify(metrics,null,2)+'\n');
+await writeFile(join(here,'review.md'),s);
+await writeFile(join(runs,'flags-to-grade.json'),JSON.stringify(flags,null,2));
+const arms=names.slice(1).map(name=>({name:name.split(' ')[0]+' 5.5',count:total(name).shown}));
+const max=Math.max(1,...arms.map(a=>a.count));
+const html=`<!doctype html><meta charset="utf-8"><style>.note{color:var(--muted-foreground);font-size:13px;margin-bottom:16px}.row{display:grid;grid-template-columns:90px 1fr 32px;gap:12px;align-items:center;margin:16px 0}.track{height:22px;background:var(--secondary);border-radius:var(--radius)}.bar{height:22px;background:var(--chart-1);border-radius:var(--radius)}.count{text-align:right;font-variant-numeric:tabular-nums}</style><div class="note">Evidence-backed flags to grade · ${incomplete?'Scan incomplete':'11 Lessons scanned'} · usefulness still ungraded</div>${arms.map((a,i)=>`<div class="row"><span>${a.name}</span><div class="track"><div class="bar" style="width:${100*a.count/max}%;background:var(--chart-${i+1})"></div></div><span class="count">${a.count}</span></div>`).join('')}<div class="note">Counts include repeated claims across page and tutor text. Each flag needs your grade: real catch, false flag, or too trivial.</div>`;
+await writeFile(join(here,'comparison.html'),html);
+console.log(`${manifest.length} Lessons; ${flags.length} flags; ${incomplete} incomplete stages. Review: ${join(here,'review.md')}`);
