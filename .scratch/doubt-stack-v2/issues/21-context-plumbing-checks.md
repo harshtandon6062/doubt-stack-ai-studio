@@ -1,7 +1,7 @@
 # Check the facts the context design rests on
 
 Type: research
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
