@@ -15,3 +15,9 @@ Map: [Doubt Stack v2](../map.md)
 5. **Process limits.** Memory per live `claude -p` process, and whether a process left open for hours keeps working (no fixed lifetime), to set the helper's live-process cap and idle timeout.
 
 ## Comments
+
+### 30 Nov 2026 — research in progress
+
+Claimed on `main`. [Pinned-build findings and evidence](../research/context-plumbing/findings.md) are recorded: compaction controls and manual dispatch checked; two explicit cache bookmarks fail on Haiku and Sonnet (one works through six Sonnet turns); child directory/deny/stdio restrictions and trace IDs checked; four-process memory measured. The Pro meter throttled both bounded trials, so an exact subscription discount remains unquantified.
+
+The original two-hour idle experiment was interrupted by a host reboot, not an observed Claude timeout. A replacement two-hour test is running under a background research task. Keep this ticket claimed until its actual result is reconciled into the findings and map.

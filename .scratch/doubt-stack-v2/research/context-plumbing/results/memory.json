@@ -1,0 +1,2353 @@
+{
+  "startedAt": "2026-11-30T14:03:22.200Z",
+  "binaryVersion": "2.1.332",
+  "processCount": 4,
+  "memTotalKiB": 16088524,
+  "samples": [
+    {
+      "phase": "initialized",
+      "elapsedMs": 2534,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 183824,
+            "PssKiB": 123801,
+            "Private_CleanKiB": 84,
+            "Private_DirtyKiB": 104464
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184452,
+            "PssKiB": 124350,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104864
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183764,
+            "PssKiB": 123752,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104500
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183552,
+            "PssKiB": 123605,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104376
+          }
+        }
+      ],
+      "sumRssKiB": 735592,
+      "sumPssKiB": 495508
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 2752,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 197032,
+            "PssKiB": 136961,
+            "Private_CleanKiB": 4056,
+            "Private_DirtyKiB": 113636
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184036,
+            "PssKiB": 123929,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104448
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183764,
+            "PssKiB": 123746,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104500
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183544,
+            "PssKiB": 123592,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104368
+          }
+        }
+      ],
+      "sumRssKiB": 748376,
+      "sumPssKiB": 508228
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 2951,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 178652,
+            "PssKiB": 118581,
+            "Private_CleanKiB": 4200,
+            "Private_DirtyKiB": 95112
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184036,
+            "PssKiB": 123929,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104448
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183764,
+            "PssKiB": 123746,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104500
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183544,
+            "PssKiB": 123592,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104368
+          }
+        }
+      ],
+      "sumRssKiB": 729996,
+      "sumPssKiB": 489848
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 3152,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 177180,
+            "PssKiB": 117109,
+            "Private_CleanKiB": 4200,
+            "Private_DirtyKiB": 93640
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183576,
+            "PssKiB": 123624,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104400
+          }
+        }
+      ],
+      "sumRssKiB": 728508,
+      "sumPssKiB": 488360
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 3356,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 177148,
+            "PssKiB": 117077,
+            "Private_CleanKiB": 4200,
+            "Private_DirtyKiB": 93608
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183972,
+            "PssKiB": 123865,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104384
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183796,
+            "PssKiB": 123778,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104532
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183460,
+            "PssKiB": 123508,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104284
+          }
+        }
+      ],
+      "sumRssKiB": 728376,
+      "sumPssKiB": 488228
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 3549,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 177140,
+            "PssKiB": 117069,
+            "Private_CleanKiB": 4200,
+            "Private_DirtyKiB": 93600
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183452,
+            "PssKiB": 123500,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104276
+          }
+        }
+      ],
+      "sumRssKiB": 728344,
+      "sumPssKiB": 488196
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 3755,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 177208,
+            "PssKiB": 117137,
+            "Private_CleanKiB": 4264,
+            "Private_DirtyKiB": 93604
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183452,
+            "PssKiB": 123500,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104276
+          }
+        }
+      ],
+      "sumRssKiB": 728412,
+      "sumPssKiB": 488264
+    },
+    {
+      "phase": "turn-1-done",
+      "elapsedMs": 3808,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 181056,
+            "PssKiB": 120985,
+            "Private_CleanKiB": 5580,
+            "Private_DirtyKiB": 96136
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183452,
+            "PssKiB": 123500,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104276
+          }
+        }
+      ],
+      "sumRssKiB": 732260,
+      "sumPssKiB": 492112
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 3954,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188524,
+            "PssKiB": 128453,
+            "Private_CleanKiB": 5828,
+            "Private_DirtyKiB": 103356
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183452,
+            "PssKiB": 123500,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104276
+          }
+        }
+      ],
+      "sumRssKiB": 739728,
+      "sumPssKiB": 499580
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 4155,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 189048,
+            "PssKiB": 128977,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103820
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183964,
+            "PssKiB": 123857,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104376
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183788,
+            "PssKiB": 123770,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104524
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183456,
+            "PssKiB": 123504,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104280
+          }
+        }
+      ],
+      "sumRssKiB": 740256,
+      "sumPssKiB": 500108
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 4355,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188636,
+            "PssKiB": 128565,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103408
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183972,
+            "PssKiB": 123865,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104384
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183548,
+            "PssKiB": 123530,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104284
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183460,
+            "PssKiB": 123508,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104284
+          }
+        }
+      ],
+      "sumRssKiB": 739616,
+      "sumPssKiB": 499468
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 4556,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187564,
+            "PssKiB": 127493,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102336
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183592,
+            "PssKiB": 123485,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104004
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183104,
+            "PssKiB": 123086,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103840
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183052,
+            "PssKiB": 123100,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        }
+      ],
+      "sumRssKiB": 737312,
+      "sumPssKiB": 497164
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 4756,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187540,
+            "PssKiB": 127469,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102312
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183576,
+            "PssKiB": 123469,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 103988
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183088,
+            "PssKiB": 123070,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103824
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183052,
+            "PssKiB": 123100,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        }
+      ],
+      "sumRssKiB": 737256,
+      "sumPssKiB": 497108
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 4956,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187540,
+            "PssKiB": 127469,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102312
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183576,
+            "PssKiB": 123469,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 103988
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183088,
+            "PssKiB": 123070,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103824
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183052,
+            "PssKiB": 123100,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        }
+      ],
+      "sumRssKiB": 737256,
+      "sumPssKiB": 497108
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 5156,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187716,
+            "PssKiB": 127645,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102488
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183576,
+            "PssKiB": 123469,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 103988
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183088,
+            "PssKiB": 123070,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103824
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183056,
+            "PssKiB": 123104,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103880
+          }
+        }
+      ],
+      "sumRssKiB": 737436,
+      "sumPssKiB": 497288
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 5356,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 185924,
+            "PssKiB": 125853,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 100696
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183584,
+            "PssKiB": 123477,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 103996
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183096,
+            "PssKiB": 123078,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103832
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183060,
+            "PssKiB": 123108,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103884
+          }
+        }
+      ],
+      "sumRssKiB": 735664,
+      "sumPssKiB": 495516
+    },
+    {
+      "phase": "turn-2-done",
+      "elapsedMs": 5422,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187596,
+            "PssKiB": 127381,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102176
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184512,
+            "PssKiB": 124261,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104732
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 184020,
+            "PssKiB": 123858,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104564
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 184032,
+            "PssKiB": 123936,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104664
+          }
+        }
+      ],
+      "sumRssKiB": 740160,
+      "sumPssKiB": 499436
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 5558,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188504,
+            "PssKiB": 128289,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103084
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184080,
+            "PssKiB": 123829,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104300
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183608,
+            "PssKiB": 123446,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104152
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183520,
+            "PssKiB": 123424,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104152
+          }
+        }
+      ],
+      "sumRssKiB": 739712,
+      "sumPssKiB": 498988
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 5758,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187820,
+            "PssKiB": 127605,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102400
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183836,
+            "PssKiB": 123585,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104056
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183364,
+            "PssKiB": 123202,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103908
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183372,
+            "PssKiB": 123276,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104004
+          }
+        }
+      ],
+      "sumRssKiB": 738392,
+      "sumPssKiB": 497668
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 5959,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187888,
+            "PssKiB": 127641,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102404
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 183836,
+            "PssKiB": 123585,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104056
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183432,
+            "PssKiB": 123238,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103912
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183372,
+            "PssKiB": 123276,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104004
+          }
+        }
+      ],
+      "sumRssKiB": 738528,
+      "sumPssKiB": 497740
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 6158,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188092,
+            "PssKiB": 127648,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102360
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184132,
+            "PssKiB": 123695,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104104
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183744,
+            "PssKiB": 123354,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103976
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183748,
+            "PssKiB": 123423,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104068
+          }
+        }
+      ],
+      "sumRssKiB": 739716,
+      "sumPssKiB": 498120
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 6358,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188016,
+            "PssKiB": 127572,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102284
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184132,
+            "PssKiB": 123695,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104104
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183652,
+            "PssKiB": 123262,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103884
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183712,
+            "PssKiB": 123387,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104032
+          }
+        }
+      ],
+      "sumRssKiB": 739512,
+      "sumPssKiB": 497916
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 6557,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188000,
+            "PssKiB": 127556,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102268
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184140,
+            "PssKiB": 123703,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104112
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183660,
+            "PssKiB": 123269,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103892
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123355,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739480,
+      "sumPssKiB": 497883
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 6761,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 187992,
+            "PssKiB": 127543,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102260
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184188,
+            "PssKiB": 123703,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104096
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739504,
+      "sumPssKiB": 497844
+    },
+    {
+      "phase": "turn-3-done",
+      "elapsedMs": 6849,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188504,
+            "PssKiB": 128055,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102772
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184188,
+            "PssKiB": 123703,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104096
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 740016,
+      "sumPssKiB": 498356
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 6962,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188896,
+            "PssKiB": 128447,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103164
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184188,
+            "PssKiB": 123703,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104096
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 740408,
+      "sumPssKiB": 498748
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 7162,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188560,
+            "PssKiB": 128111,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102828
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184204,
+            "PssKiB": 123719,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104112
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 740088,
+      "sumPssKiB": 498428
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 7362,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188288,
+            "PssKiB": 127839,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102556
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184212,
+            "PssKiB": 123727,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104120
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183652,
+            "PssKiB": 123256,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103884
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183688,
+            "PssKiB": 123358,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104008
+          }
+        }
+      ],
+      "sumRssKiB": 739840,
+      "sumPssKiB": 498180
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 7563,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188276,
+            "PssKiB": 127827,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102544
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184204,
+            "PssKiB": 123719,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104112
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739804,
+      "sumPssKiB": 498144
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 7764,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188276,
+            "PssKiB": 127827,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102544
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184204,
+            "PssKiB": 123719,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104112
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739804,
+      "sumPssKiB": 498144
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 7964,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188276,
+            "PssKiB": 127827,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102544
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184204,
+            "PssKiB": 123719,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104112
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739804,
+      "sumPssKiB": 498144
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 8165,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188280,
+            "PssKiB": 127831,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102548
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184188,
+            "PssKiB": 123703,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104096
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183680,
+            "PssKiB": 123350,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104000
+          }
+        }
+      ],
+      "sumRssKiB": 739792,
+      "sumPssKiB": 498132
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 8366,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188284,
+            "PssKiB": 127835,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102552
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184192,
+            "PssKiB": 123707,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104100
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183660,
+            "PssKiB": 123264,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103892
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183700,
+            "PssKiB": 123370,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104020
+          }
+        }
+      ],
+      "sumRssKiB": 739836,
+      "sumPssKiB": 498176
+    },
+    {
+      "phase": "turn-4-done",
+      "elapsedMs": 8477,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188420,
+            "PssKiB": 127971,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102688
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184200,
+            "PssKiB": 123715,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104108
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183660,
+            "PssKiB": 123264,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103892
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183692,
+            "PssKiB": 123362,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104012
+          }
+        }
+      ],
+      "sumRssKiB": 739972,
+      "sumPssKiB": 498312
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 8567,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 189488,
+            "PssKiB": 129039,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103756
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184200,
+            "PssKiB": 123715,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104108
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 741008,
+      "sumPssKiB": 499348
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 8768,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 189004,
+            "PssKiB": 128555,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103272
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184184,
+            "PssKiB": 123699,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104092
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 740508,
+      "sumPssKiB": 498848
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 8971,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 189004,
+            "PssKiB": 128555,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103272
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184184,
+            "PssKiB": 123699,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104092
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 740508,
+      "sumPssKiB": 498848
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 9168,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188832,
+            "PssKiB": 128383,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103100
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184184,
+            "PssKiB": 123699,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104092
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 740336,
+      "sumPssKiB": 498676
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 9372,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188712,
+            "PssKiB": 128263,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102980
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184192,
+            "PssKiB": 123707,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104100
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183652,
+            "PssKiB": 123256,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103884
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183684,
+            "PssKiB": 123354,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 104004
+          }
+        }
+      ],
+      "sumRssKiB": 740240,
+      "sumPssKiB": 498580
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 9571,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188704,
+            "PssKiB": 128255,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 102972
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184184,
+            "PssKiB": 123699,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104092
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 740208,
+      "sumPssKiB": 498548
+    },
+    {
+      "phase": "turn-5-done",
+      "elapsedMs": 9707,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 188952,
+            "PssKiB": 128503,
+            "Private_CleanKiB": 5888,
+            "Private_DirtyKiB": 103220
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 184184,
+            "PssKiB": 123699,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104092
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 183644,
+            "PssKiB": 123248,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103876
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 183676,
+            "PssKiB": 123346,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 103996
+          }
+        }
+      ],
+      "sumRssKiB": 740456,
+      "sumPssKiB": 498796
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 9770,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 194320,
+            "PssKiB": 133049,
+            "Private_CleanKiB": 5276,
+            "Private_DirtyKiB": 108104
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 187184,
+            "PssKiB": 125877,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 105996
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 186384,
+            "PssKiB": 125166,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105520
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 186096,
+            "PssKiB": 124944,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105320
+          }
+        }
+      ],
+      "sumRssKiB": 753984,
+      "sumPssKiB": 509036
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 9973,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 193240,
+            "PssKiB": 131969,
+            "Private_CleanKiB": 5276,
+            "Private_DirtyKiB": 107024
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 186592,
+            "PssKiB": 125285,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 105404
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 185880,
+            "PssKiB": 124662,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105016
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 185808,
+            "PssKiB": 124656,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105032
+          }
+        }
+      ],
+      "sumRssKiB": 751520,
+      "sumPssKiB": 506572
+    },
+    {
+      "phase": "sample",
+      "elapsedMs": 10174,
+      "processes": [
+        {
+          "pid": 6500,
+          "memory": {
+            "RssKiB": 193268,
+            "PssKiB": 131997,
+            "Private_CleanKiB": 5276,
+            "Private_DirtyKiB": 107052
+          }
+        },
+        {
+          "pid": 6501,
+          "memory": {
+            "RssKiB": 185688,
+            "PssKiB": 124381,
+            "Private_CleanKiB": 196,
+            "Private_DirtyKiB": 104500
+          }
+        },
+        {
+          "pid": 6502,
+          "memory": {
+            "RssKiB": 185956,
+            "PssKiB": 124738,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105092
+          }
+        },
+        {
+          "pid": 6503,
+          "memory": {
+            "RssKiB": 185892,
+            "PssKiB": 124740,
+            "Private_CleanKiB": 0,
+            "Private_DirtyKiB": 105116
+          }
+        }
+      ],
+      "sumRssKiB": 750804,
+      "sumPssKiB": 505856
+    }
+  ],
+  "runs": [
+    {
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "elapsedMs": 10264,
+      "stderr": "",
+      "init": [
+        {
+          "model": "claude-haiku-5-5",
+          "tools": [
+            "Read"
+          ],
+          "slash_commands": [],
+          "permissionMode": "default",
+          "apiKeySource": "none"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "tools": [
+            "Read"
+          ],
+          "slash_commands": [],
+          "permissionMode": "default",
+          "apiKeySource": "none"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "tools": [
+            "Read"
+          ],
+          "slash_commands": [],
+          "permissionMode": "default",
+          "apiKeySource": "none"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "tools": [
+            "Read"
+          ],
+          "slash_commands": [],
+          "permissionMode": "default",
+          "apiKeySource": "none"
+        },
+        {
+          "model": "claude-haiku-5-5",
+          "tools": [
+            "Read"
+          ],
+          "slash_commands": [],
+          "permissionMode": "default",
+          "apiKeySource": "none"
+        }
+      ],
+      "limits": [
+        {
+          "status": "allowed",
+          "resetsAt": 1796062800,
+          "rateLimitType": "five_hour",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false,
+          "unifiedWindows": {
+            "five_hour": {
+              "utilization": 0.12,
+              "resetsAt": 1796062800,
+              "status": "allowed"
+            },
+            "seven_day": {
+              "utilization": 0.27,
+              "resetsAt": 1796533200,
+              "status": "allowed"
+            }
+          }
+        }
+      ],
+      "results": [
+        {
+          "subtype": "success",
+          "is_error": false,
+          "result": "READY",
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 630,
+            "cache_read_input_tokens": 1084,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 630,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 4,
+                "cache_read_input_tokens": 1084,
+                "cache_creation_input_tokens": 630,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 630
+                },
+                "type": "message"
+              }
+            ],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 2,
+              "outputTokens": 4,
+              "cacheReadInputTokens": 1084,
+              "cacheCreationInputTokens": 630,
+              "webSearchRequests": 0,
+              "costUSD": 0.00013904,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 630,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "total_cost_usd": 0.00013904,
+          "num_turns": 1
+        },
+        {
+          "subtype": "success",
+          "is_error": false,
+          "result": "SOURCE_READY",
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 77414,
+            "cache_read_input_tokens": 1354,
+            "output_tokens": 10,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 77414,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 10,
+                "cache_read_input_tokens": 1354,
+                "cache_creation_input_tokens": 77414,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 77414
+                },
+                "type": "message"
+              }
+            ],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 4,
+              "outputTokens": 14,
+              "cacheReadInputTokens": 2438,
+              "cacheCreationInputTokens": 78044,
+              "webSearchRequests": 0,
+              "costUSD": 0.01564058,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 78044,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "total_cost_usd": 0.01564058,
+          "num_turns": 1
+        },
+        {
+          "subtype": "success",
+          "is_error": false,
+          "result": "OK",
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 68,
+            "cache_read_input_tokens": 78743,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 68,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 4,
+                "cache_read_input_tokens": 78743,
+                "cache_creation_input_tokens": 68,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 68
+                },
+                "type": "message"
+              }
+            ],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 6,
+              "outputTokens": 18,
+              "cacheReadInputTokens": 81181,
+              "cacheCreationInputTokens": 78112,
+              "webSearchRequests": 0,
+              "costUSD": 0.01644381,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 78112,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "total_cost_usd": 0.01644381,
+          "num_turns": 1
+        },
+        {
+          "subtype": "success",
+          "is_error": false,
+          "result": "OK",
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 62,
+            "cache_read_input_tokens": 78786,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 62,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 4,
+                "cache_read_input_tokens": 78786,
+                "cache_creation_input_tokens": 62,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 62
+                },
+                "type": "message"
+              }
+            ],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 8,
+              "outputTokens": 22,
+              "cacheReadInputTokens": 159967,
+              "cacheCreationInputTokens": 78174,
+              "webSearchRequests": 0,
+              "costUSD": 0.01724627,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 78174,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "total_cost_usd": 0.01724627,
+          "num_turns": 1
+        },
+        {
+          "subtype": "success",
+          "is_error": false,
+          "result": "OK",
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 62,
+            "cache_read_input_tokens": 78823,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": {
+              "web_search_requests": 0,
+              "web_fetch_requests": 0
+            },
+            "service_tier": "standard",
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 62,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 4,
+                "cache_read_input_tokens": 78823,
+                "cache_creation_input_tokens": 62,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 62
+                },
+                "type": "message"
+              }
+            ],
+            "speed": "standard",
+            "fallback_credit": null
+          },
+          "modelUsage": {
+            "claude-haiku-5-5": {
+              "inputTokens": 10,
+              "outputTokens": 26,
+              "cacheReadInputTokens": 238790,
+              "cacheCreationInputTokens": 78236,
+              "webSearchRequests": 0,
+              "costUSD": 0.018049100000000002,
+              "contextWindow": 1000000,
+              "maxOutputTokens": 128000,
+              "thinkingTokens": 0,
+              "cacheCreationEphemeral5mInputTokens": 0,
+              "cacheCreationEphemeral1hInputTokens": 78236,
+              "canonicalModel": "claude-haiku-5-5",
+              "provider": "firstParty",
+              "costBasis": "list"
+            }
+          },
+          "total_cost_usd": 0.018049100000000002,
+          "num_turns": 1
+        }
+      ],
+      "compactions": []
+    },
+    {
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "elapsedMs": 10260,
+      "stderr": "",
+      "init": [],
+      "limits": [],
+      "results": [],
+      "compactions": []
+    },
+    {
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "elapsedMs": 10250,
+      "stderr": "",
+      "init": [],
+      "limits": [],
+      "results": [],
+      "compactions": []
+    },
+    {
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "elapsedMs": 10250,
+      "stderr": "",
+      "init": [],
+      "limits": [],
+      "results": [],
+      "compactions": []
+    }
+  ]
+}

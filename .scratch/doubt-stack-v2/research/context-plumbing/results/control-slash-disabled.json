@@ -1,0 +1,44 @@
+{
+  "variant": "slash-disabled",
+  "summary": {
+    "code": 0,
+    "signal": null,
+    "timedOut": false,
+    "elapsedMs": 1759,
+    "stderr": "",
+    "init": [],
+    "limits": [],
+    "results": [],
+    "compactions": []
+  },
+  "responses": [
+    {
+      "request": "init",
+      "subtype": "success",
+      "commands": []
+    },
+    {
+      "request": "settings",
+      "subtype": "success",
+      "keys": [
+        "effective",
+        "sources",
+        "served_settings_state",
+        "applied"
+      ]
+    },
+    {
+      "request": "context",
+      "subtype": "success",
+      "value": {
+        "maxTokens": 1000000,
+        "rawMaxTokens": 1000000,
+        "autocompactSource": "model-default",
+        "autoCompactThreshold": 967000,
+        "isAutoCompactEnabled": true,
+        "model": "claude-haiku-5-5",
+        "apiUsage": null
+      }
+    }
+  ]
+}

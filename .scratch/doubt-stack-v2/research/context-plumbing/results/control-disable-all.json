@@ -1,0 +1,98 @@
+{
+  "variant": "disable-all",
+  "summary": {
+    "code": 0,
+    "signal": null,
+    "timedOut": false,
+    "elapsedMs": 1600,
+    "stderr": "",
+    "init": [],
+    "limits": [],
+    "results": [],
+    "compactions": []
+  },
+  "responses": [
+    {
+      "request": "init",
+      "subtype": "success",
+      "commands": [
+        "design",
+        "design-sync",
+        "dataviz",
+        "update-config",
+        "verify",
+        "debug",
+        "code-review",
+        "simplify",
+        "batch",
+        "fewer-permission-prompts",
+        "doctor",
+        "claude-approvals",
+        "loop",
+        "schedule",
+        "send-to-project",
+        "claude-api",
+        "run",
+        "run-skill-generator",
+        "plugin-authoring",
+        "advisor",
+        "agents",
+        "auto-mode-setup",
+        "autocompact",
+        "clear",
+        "color",
+        "config",
+        "output-style",
+        "context",
+        "effort",
+        "fast",
+        "focus",
+        "heapdump",
+        "init",
+        "mcp",
+        "import",
+        "model",
+        "__remote-workflow",
+        "workflow-launch-exec",
+        "reload-plugins",
+        "reload-skills",
+        "rename",
+        "ultrareview",
+        "security-review",
+        "usage-credits",
+        "extra-usage",
+        "usage",
+        "insights",
+        "recap",
+        "skill-doctor",
+        "goal",
+        "design-consent",
+        "design-revoke",
+        "list-agents",
+        "team-onboarding"
+      ]
+    },
+    {
+      "request": "settings",
+      "subtype": "success",
+      "keys": [
+        "effective",
+        "sources",
+        "served_settings_state",
+        "applied"
+      ]
+    },
+    {
+      "request": "context",
+      "subtype": "success",
+      "value": {
+        "maxTokens": 1000000,
+        "rawMaxTokens": 1000000,
+        "autocompactSource": "auto",
+        "isAutoCompactEnabled": false,
+        "model": "claude-haiku-5-5",
+        "apiUsage": null
+      }
+    }
+  ]
+}

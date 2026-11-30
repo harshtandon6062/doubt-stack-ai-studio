@@ -1,0 +1,284 @@
+{
+  "mode": "cache",
+  "variant": "0",
+  "mock": true,
+  "note": "Fake API-key endpoint with forced 1h TTL. Shows local request construction only; account routing differs from Pro. Not evidence of server acceptance or Pro accounting.",
+  "requests": [
+    {
+      "path": "/v1/messages?beta=true",
+      "model": "claude-haiku-5-5",
+      "stream": true,
+      "markers": [
+        {
+          "path": ".messages.1.content.0.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        },
+        {
+          "path": ".system.1.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        },
+        {
+          "path": ".system.2.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ],
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "WebFetch",
+        "DeferredToolPlaceholder",
+        "WebSearch"
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 14,
+              "prefix": "Reply only OK."
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 973,
+              "prefix": "# Environment\nYou have been invoked in the following environment: \n - Primary working directory: /tm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/v1/messages?beta=true",
+      "model": "claude-haiku-5-5",
+      "stream": true,
+      "markers": [
+        {
+          "path": ".messages.2.content.0.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        },
+        {
+          "path": ".messages.3.content.0.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        },
+        {
+          "path": ".system.1.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        },
+        {
+          "path": ".system.2.cache_control",
+          "value": {
+            "type": "ephemeral",
+            "ttl": "1h"
+          }
+        }
+      ],
+      "tools": [
+        "Glob",
+        "Grep",
+        "Read",
+        "WebFetch",
+        "DeferredToolPlaceholder",
+        "WebSearch"
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 14,
+              "prefix": "Reply only OK."
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 973,
+              "prefix": "# Environment\nYou have been invoked in the following environment: \n - Primary working directory: /tm"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 2,
+              "prefix": "OK"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "chars": 15,
+              "prefix": "Reply OK again."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "code": 0,
+    "signal": null,
+    "timedOut": false,
+    "elapsedMs": 1576,
+    "stderr": "",
+    "init": [
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Glob",
+          "Grep",
+          "Read",
+          "WebFetch",
+          "WebSearch"
+        ],
+        "slash_commands": [],
+        "permissionMode": "default",
+        "apiKeySource": "ANTHROPIC_API_KEY"
+      },
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Glob",
+          "Grep",
+          "Read",
+          "WebFetch",
+          "WebSearch"
+        ],
+        "slash_commands": [],
+        "permissionMode": "default",
+        "apiKeySource": "ANTHROPIC_API_KEY"
+      }
+    ],
+    "limits": [],
+    "results": [
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "OK",
+        "usage": {
+          "input_tokens": 32,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "",
+          "iterations": [],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 32,
+            "outputTokens": 2,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 4.2e-06,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 4.2e-06,
+        "num_turns": 1
+      },
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "OK",
+        "usage": {
+          "input_tokens": 32,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "",
+          "iterations": [],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 64,
+            "outputTokens": 4,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0,
+            "webSearchRequests": 0,
+            "costUSD": 8.4e-06,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 0,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 8.4e-06,
+        "num_turns": 1
+      }
+    ],
+    "compactions": []
+  }
+}

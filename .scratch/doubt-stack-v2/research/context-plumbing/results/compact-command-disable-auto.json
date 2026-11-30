@@ -1,0 +1,327 @@
+{
+  "variant": "disable-auto",
+  "summary": {
+    "code": 0,
+    "signal": null,
+    "timedOut": false,
+    "elapsedMs": 8717,
+    "stderr": "",
+    "init": [
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Read"
+        ],
+        "slash_commands": [
+          "design",
+          "design-sync",
+          "dataviz",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "claude-approvals",
+          "loop",
+          "schedule",
+          "send-to-project",
+          "claude-api",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring",
+          "advisor",
+          "agents",
+          "auto-mode-setup",
+          "autocompact",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "output-style",
+          "context",
+          "effort",
+          "fast",
+          "focus",
+          "heapdump",
+          "init",
+          "mcp",
+          "import",
+          "model",
+          "__remote-workflow",
+          "workflow-launch-exec",
+          "reload-plugins",
+          "reload-skills",
+          "rename",
+          "ultrareview",
+          "security-review",
+          "usage-credits",
+          "extra-usage",
+          "usage",
+          "insights",
+          "recap",
+          "skill-doctor",
+          "goal",
+          "design-consent",
+          "design-revoke",
+          "list-agents",
+          "team-onboarding"
+        ],
+        "permissionMode": "default",
+        "apiKeySource": "none"
+      },
+      {
+        "model": "claude-haiku-5-5",
+        "tools": [
+          "Read"
+        ],
+        "slash_commands": [
+          "design",
+          "design-sync",
+          "dataviz",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "claude-approvals",
+          "loop",
+          "schedule",
+          "send-to-project",
+          "claude-api",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring",
+          "advisor",
+          "agents",
+          "auto-mode-setup",
+          "autocompact",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "output-style",
+          "context",
+          "effort",
+          "fast",
+          "focus",
+          "heapdump",
+          "init",
+          "mcp",
+          "import",
+          "model",
+          "__remote-workflow",
+          "workflow-launch-exec",
+          "reload-plugins",
+          "reload-skills",
+          "rename",
+          "ultrareview",
+          "security-review",
+          "usage-credits",
+          "extra-usage",
+          "usage",
+          "insights",
+          "recap",
+          "skill-doctor",
+          "goal",
+          "design-consent",
+          "design-revoke",
+          "list-agents",
+          "team-onboarding"
+        ],
+        "permissionMode": "default",
+        "apiKeySource": "none"
+      }
+    ],
+    "limits": [
+      {
+        "status": "allowed",
+        "resetsAt": 1796062800,
+        "rateLimitType": "five_hour",
+        "overageStatus": "rejected",
+        "overageDisabledReason": "org_level_disabled",
+        "isUsingOverage": false,
+        "unifiedWindows": {
+          "five_hour": {
+            "utilization": 0.06,
+            "resetsAt": 1796062800,
+            "status": "allowed"
+          },
+          "seven_day": {
+            "utilization": 0.26,
+            "resetsAt": 1796533200,
+            "status": "allowed"
+          }
+        }
+      },
+      {
+        "status": "allowed",
+        "resetsAt": 1796062800,
+        "rateLimitType": "five_hour",
+        "overageStatus": "rejected",
+        "overageDisabledReason": "org_level_disabled",
+        "isUsingOverage": false,
+        "unifiedWindows": {
+          "five_hour": {
+            "utilization": 0.06,
+            "resetsAt": 1796062800,
+            "status": "allowed"
+          },
+          "seven_day": {
+            "utilization": 0.27,
+            "resetsAt": 1796533200,
+            "status": "allowed"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "Binary search works on a sorted array by checking the middle element and discarding the half that cannot contain the target. Each step halves the remaining sorted interval, so the search narrows quickly. Because the interval shrinks by half every time, it takes about log₂(n) steps to find a value or confirm it is absent.",
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 359,
+          "cache_read_input_tokens": 1384,
+          "output_tokens": 99,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 359,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 99,
+              "cache_read_input_tokens": 1384,
+              "cache_creation_input_tokens": 359,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 359
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 99,
+            "cacheReadInputTokens": 1384,
+            "cacheCreationInputTokens": 359,
+            "webSearchRequests": 0,
+            "costUSD": 0.00013534,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 359,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 0.00013534,
+        "num_turns": 1
+      },
+      {
+        "subtype": "success",
+        "is_error": false,
+        "result": "",
+        "usage": {
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "",
+          "iterations": [],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-haiku-5-5": {
+            "inputTokens": 2000,
+            "outputTokens": 802,
+            "cacheReadInputTokens": 2768,
+            "cacheCreationInputTokens": 816,
+            "webSearchRequests": 0,
+            "costUSD": 0.000757605,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 112,
+            "cacheCreationEphemeral5mInputTokens": 457,
+            "cacheCreationEphemeral1hInputTokens": 359,
+            "canonicalModel": "claude-haiku-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "total_cost_usd": 0.000757605,
+        "num_turns": 0
+      }
+    ],
+    "compactions": [
+      {
+        "type": "system",
+        "subtype": "compact_boundary",
+        "session_id": "2da2c80f-402b-4737-9b03-4579a0aef4a5",
+        "uuid": "66cf24b6-19b4-4421-b113-9a515106e1e1",
+        "compact_metadata": {
+          "trigger": "manual",
+          "pre_tokens": 1844,
+          "post_tokens": 688,
+          "cumulative_dropped_tokens": 1156,
+          "duration_ms": 4442
+        },
+        "logical_parent_uuid": "776e9fbc-0f99-43c3-a4e6-6a1d5c67a981"
+      }
+    ]
+  },
+  "messages": [
+    {
+      "type": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Binary search works on a sorted array by checking the middle element and discarding the half that cannot contain the target. Each step halves the remaining sorted interval, so the search narrows quickly. Because the interval shrinks by half every time, it takes about log₂(n) steps to find a value or confirm it is absent."
+        }
+      ]
+    },
+    {
+      "type": "user",
+      "content": "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary></tools-used-before-summary>\n</system-reminder>\nSummary:\n1. Primary Request and Intent:\n   The user asked me to remember the synthetic study topic \"binary search halves a sorted interval each step\" and to give a three-sentence explanation without using tools. That request is complete.\n\n2. Key Technical Concepts:\n   - Binary search on a sorted array\n   - Halving the search interval at each step (checking the middle element)\n   - Logarithmic time complexity, about log₂(n) steps\n\n3. Files and Code Sections:\n   - None. No files were read, created, or edited.\n\n4. Errors and fixes:\n   - None.\n\n5. Problem Solving:\n   - The explanation was delivered in three sentences as requested. No open issues remain.\n\n6. All user messages:\n   - \"Remember the synthetic study topic: binary search halves a sorted interval each step. No tools needed. Reply with a short explanation in three sentences.\"\n   - \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools. [...] Your task is to create a detailed summary of the conversation so far [...]\" (requests this summary in analysis/summary format, with no tool calls)\n\n7. Pending Tasks:\n   - None.\n\n8. Current Work:\n   - Producing this summary of the conversation as plain text, with no tool calls.\n\n9. Optional Next Step:\n   - None. Await the user's next instruction.\nContinue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with \"I'll continue\" or similar. Pick up the last task as if the break never happened."
+    },
+    {
+      "type": "user",
+      "content": "<local-command-stdout>Compacted </local-command-stdout>"
+    }
+  ]
+}

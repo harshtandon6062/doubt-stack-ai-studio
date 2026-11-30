@@ -1,0 +1,287 @@
+{
+  "state": "stopped-on-usage-http-429",
+  "model": "sonnet",
+  "start": {
+    "at": "2026-11-30T14:02:07.037Z",
+    "windows": {
+      "five_hour": {
+        "utilizationPercent": 10,
+        "resetsAt": "2026-11-30T18:20:00.617689+00:00"
+      },
+      "seven_day": {
+        "utilizationPercent": 27,
+        "resetsAt": "2026-12-06T05:00:00.617714+00:00"
+      },
+      "seven_day_breakdown": {}
+    }
+  },
+  "observations": [
+    {
+      "phase": "seed",
+      "before": {
+        "at": "2026-11-30T14:02:07.830Z",
+        "windows": {
+          "five_hour": {
+            "utilizationPercent": 10,
+            "resetsAt": "2026-11-30T18:20:00.395182+00:00"
+          },
+          "seven_day": {
+            "utilizationPercent": 27,
+            "resetsAt": "2026-12-06T05:00:00.395198+00:00"
+          },
+          "seven_day_breakdown": {}
+        }
+      },
+      "after": {
+        "at": "2026-11-30T14:02:15.381Z",
+        "windows": {
+          "five_hour": {
+            "utilizationPercent": 10,
+            "resetsAt": "2026-11-30T18:20:00.011495+00:00"
+          },
+          "seven_day": {
+            "utilizationPercent": 27,
+            "resetsAt": "2026-12-06T05:00:00.011512+00:00"
+          },
+          "seven_day_breakdown": {}
+        }
+      },
+      "run": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "elapsedMs": 4118,
+        "stderr": "",
+        "init": [
+          {
+            "model": "claude-sonnet-5-5",
+            "tools": [
+              "Read"
+            ],
+            "slash_commands": [],
+            "permissionMode": "default",
+            "apiKeySource": "none"
+          }
+        ],
+        "limits": [
+          {
+            "status": "allowed",
+            "resetsAt": 1796062800,
+            "rateLimitType": "five_hour",
+            "overageStatus": "rejected",
+            "overageDisabledReason": "org_level_disabled",
+            "isUsingOverage": false,
+            "unifiedWindows": {
+              "five_hour": {
+                "utilization": 0.1,
+                "resetsAt": 1796062800,
+                "status": "allowed"
+              },
+              "seven_day": {
+                "utilization": 0.27,
+                "resetsAt": 1796533200,
+                "status": "allowed"
+              }
+            }
+          }
+        ],
+        "results": [
+          {
+            "subtype": "success",
+            "is_error": false,
+            "result": "OK",
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 27651,
+              "cache_read_input_tokens": 1083,
+              "output_tokens": 4,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 27651,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "global",
+              "iterations": [
+                {
+                  "input_tokens": 2,
+                  "output_tokens": 4,
+                  "cache_read_input_tokens": 1083,
+                  "cache_creation_input_tokens": 27651,
+                  "cache_creation": {
+                    "ephemeral_5m_input_tokens": 0,
+                    "ephemeral_1h_input_tokens": 27651
+                  },
+                  "type": "message"
+                }
+              ],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "claude-sonnet-5-5": {
+                "inputTokens": 2,
+                "outputTokens": 4,
+                "cacheReadInputTokens": 1083,
+                "cacheCreationInputTokens": 27651,
+                "webSearchRequests": 0,
+                "costUSD": 0.11075629999999999,
+                "contextWindow": 1000000,
+                "maxOutputTokens": 128000,
+                "thinkingTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 27651,
+                "canonicalModel": "claude-sonnet-5-5",
+                "provider": "firstParty",
+                "costBasis": "list"
+              }
+            },
+            "total_cost_usd": 0.11075629999999999,
+            "num_turns": 1
+          }
+        ],
+        "compactions": []
+      }
+    },
+    {
+      "phase": "warm",
+      "before": {
+        "at": "2026-11-30T14:02:16.024Z",
+        "windows": {
+          "five_hour": {
+            "utilizationPercent": 10,
+            "resetsAt": "2026-11-30T18:20:00.604660+00:00"
+          },
+          "seven_day": {
+            "utilizationPercent": 27,
+            "resetsAt": "2026-12-06T05:00:00.604686+00:00"
+          },
+          "seven_day_breakdown": {}
+        }
+      },
+      "after": {
+        "at": "2026-11-30T14:02:22.784Z",
+        "windows": {
+          "five_hour": {
+            "utilizationPercent": 11,
+            "resetsAt": "2026-11-30T18:20:00.603007+00:00"
+          },
+          "seven_day": {
+            "utilizationPercent": 28,
+            "resetsAt": "2026-12-06T05:00:00.603033+00:00"
+          },
+          "seven_day_breakdown": {}
+        }
+      },
+      "run": {
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "elapsedMs": 3588,
+        "stderr": "",
+        "init": [
+          {
+            "model": "claude-sonnet-5-5",
+            "tools": [
+              "Read"
+            ],
+            "slash_commands": [],
+            "permissionMode": "default",
+            "apiKeySource": "none"
+          }
+        ],
+        "limits": [
+          {
+            "status": "allowed",
+            "resetsAt": 1796062800,
+            "rateLimitType": "five_hour",
+            "overageStatus": "rejected",
+            "overageDisabledReason": "org_level_disabled",
+            "isUsingOverage": false,
+            "unifiedWindows": {
+              "five_hour": {
+                "utilization": 0.11,
+                "resetsAt": 1796062800,
+                "status": "allowed"
+              },
+              "seven_day": {
+                "utilization": 0.27,
+                "resetsAt": 1796533200,
+                "status": "allowed"
+              }
+            }
+          }
+        ],
+        "results": [
+          {
+            "subtype": "success",
+            "is_error": false,
+            "result": "OK",
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 0,
+              "cache_read_input_tokens": 28734,
+              "output_tokens": 4,
+              "output_tokens_details": {
+                "thinking_tokens": 0
+              },
+              "server_tool_use": {
+                "web_search_requests": 0,
+                "web_fetch_requests": 0
+              },
+              "service_tier": "standard",
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 0,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "inference_geo": "global",
+              "iterations": [
+                {
+                  "input_tokens": 2,
+                  "output_tokens": 4,
+                  "cache_read_input_tokens": 28734,
+                  "cache_creation_input_tokens": 0,
+                  "cache_creation": {
+                    "ephemeral_5m_input_tokens": 0,
+                    "ephemeral_1h_input_tokens": 0
+                  },
+                  "type": "message"
+                }
+              ],
+              "speed": "standard",
+              "fallback_credit": null
+            },
+            "modelUsage": {
+              "claude-sonnet-5-5": {
+                "inputTokens": 2,
+                "outputTokens": 4,
+                "cacheReadInputTokens": 28734,
+                "cacheCreationInputTokens": 0,
+                "webSearchRequests": 0,
+                "costUSD": 0.0029174,
+                "contextWindow": 1000000,
+                "maxOutputTokens": 128000,
+                "thinkingTokens": 0,
+                "cacheCreationEphemeral5mInputTokens": 0,
+                "cacheCreationEphemeral1hInputTokens": 0,
+                "canonicalModel": "claude-sonnet-5-5",
+                "provider": "firstParty",
+                "costBasis": "list"
+              }
+            },
+            "total_cost_usd": 0.0029174,
+            "num_turns": 1
+          }
+        ],
+        "compactions": []
+      }
+    }
+  ],
+  "limitations": "Integer plan-meter readings; updates can lag; unrelated account activity is not excluded. Cache writes differ from uncached fresh input. No exact weighting formula is inferred."
+}
