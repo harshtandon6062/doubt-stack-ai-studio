@@ -155,3 +155,8 @@ Not checked: a doubt asked while claude.ai or Gemini is still writing, and ChatG
 ### Implementation follow-up
 
 [Ticket 18](18-inline-card-isolation-and-fallback.md) tracks the live version of this design. It covers keeping real tutor content in extension-owned UI and preserving the same draft or answer when the card moves to the panel.
+
+### Amended 30 Nov 2026 (project review)
+
+- **Isolation is now a requirement; the method is open.** Point 1 places cards in a Shadow DOM host. The prototype's root is `open`, so page scripts can read what is in the card. That is harmless with canned answers but not with real questions, answers and tool approvals. Real card content must be unreadable by the host page, and approvals stay in extension-owned UI. An extension-origin frame is the likely method but hasn't been tried on real sites. [Ticket 18](18-inline-card-isolation-and-fallback.md) settles it.
+- **No prototype variant matches this decision exactly.** B keeps cards in the page but falls back to the panel only after repeated removals. D falls back on overflow but also sends chat sites to the panel. The decision is B's placement with D's overflow and missing-passage triggers.

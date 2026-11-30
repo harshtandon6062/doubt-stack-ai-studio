@@ -215,3 +215,5 @@ with sync_playwright() as p:
 
 fails = [r for r in results if not r[1]]
 print(f"\n{len(results)-len(fails)}/{len(results)} passed")
+if fails:
+    raise SystemExit(1)

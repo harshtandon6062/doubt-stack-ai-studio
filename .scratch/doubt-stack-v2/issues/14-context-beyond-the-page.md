@@ -105,9 +105,9 @@ Findings, sources and the probe scripts are in [`research/context-beyond-the-pag
 | Google Docs | the document text the canvas hides | snip for the anchor; text from `export?format=md` fetched by the extension with the login, or the Drive connector (tested) | low; export link undocumented | the Doc's length | **yes** (export link; check below) |
 | claude.ai internal API | whole tree, tool results, uploaded documents' text (`extracted_content`), files, artifacts | `/api/organizations/{org}/chat_conversations/{id}?tree=True&rendering_mode=messages&render_all_tools=true`, cookie only | undocumented, grey under terms, may change | full thread incl. tool results | later, when the page proves short |
 | ChatGPT `backend-api` | whole tree, tool messages (exporters drop them), attachments, files | `/api/auth/session` token, then `/backend-api/conversation/{id}`; files via `/backend-api/files/download/{id}` | same | same | later, the fix for long virtualized threads |
-| Gemini, AI Studio | nothing more than the page | no per-chat API; Takeout is a batch zip; nothing official for AI Studio | n/a | n/a | page text + pictures only |
-| Connectors (Gmail, Drive, …) | what the chat read: mail, files | `claude -p --restricted` without `--strict-mcp-config` loads only the claude.ai connectors; trim to read tools; each call is a stdio permission request | highest: private data next to web access | **15k tokens per request** for 8 read tools (63k for all 72); +3 s start | **no**: not needed yet |
-| GitHub repos | files the chat used | helper runs fixed read-only `gh` commands into the folder | low if the helper runs them | the files read | **no**: not needed yet |
+| Gemini, AI Studio | nothing more than the page | no per-chat API; Takeout is a batch zip; nothing official for AI Studio | n/a | n/a | page text + pictures to start; open whether more is needed ([ticket 10](10-feature-list.md)) |
+| Connectors (Gmail, Drive, …) | what the chat read: mail, files | `claude -p --restricted` without `--strict-mcp-config` loads only the claude.ai connectors; trim to read tools; each call is a stdio permission request | highest: private data next to web access | **15k tokens per request** for 8 read tools (63k for all 72); +3 s start | open: decide from real study use in [ticket 10](10-feature-list.md) |
+| GitHub repos | files the chat used | helper runs fixed read-only `gh` commands into the folder | low if the helper runs them | the files read | open: decide from real study use in [ticket 10](10-feature-list.md) |
 | Ask in the original chat | everything the chat has, tools included | paste a package into the chat's box | clutters the thread | free | belongs to [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md) |
 
 **Recommended v2 set:**
@@ -165,3 +165,8 @@ Claude ran the checks in the T3 Code browser, which was logged in, printing coun
   - The link redirects to `docstext.googleusercontent.com`, so only the extension's service worker (not page code) can fetch it. That last step is untested.
 
 **What this changes:** the v2 set stays the same. For later, "Load the full chat" becomes the way to see what the chat read, its emails and files included, so Doubt Stack never needs to run connectors itself.
+
+### Amended 30 Nov 2026 (project review)
+
+- **Correction.** The 34 saved prompts were written to test the extension. They show how it behaved in those cases, not how often each case comes up in real study. The tested behaviour still stands: the tutor didn't read `source.txt` unless asked to. Conclusions about demand ("no doubt needed a connector", "page text is enough for Gemini") are open, and [ticket 10](10-feature-list.md) decides them.
+- **Changed decision.** Recommendation 1 used to say the whole page goes with every doubt. It now sends the saved snapshot only when the question's context mode includes the Source, so that [No context](06-context-model-in-a-lesson.md) sends no Lesson or Source text. The v2 spec defines which modes include the Source.
