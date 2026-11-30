@@ -14,6 +14,7 @@ Do:
 3. Check what a sandboxed command can **read** by default. Can reads be confined to the Lesson folder plus the system and tool folders (`/usr`, `~/.local`, `~/.nvm`, `~/.pyenv`…), with the rest of the home folder denied? If not, which secrets must be denied by name (`~/.ssh`, `~/.aws`, `~/.config/gh`, `.env` files…)?
 4. Check writes: only the Lesson's `scratch/` folder (not its saved Lesson files). Check that pointing caches there through environment variables (`XDG_CACHE_HOME`, `GOCACHE`, `npm_config_cache`, `PIP_CACHE_DIR`…) lets `go run`, `npx` and `pip` work.
 5. Check network: none by default; and whether `allowedDomains` limited to package registries (pypi.org, files.pythonhosted.org, registry.npmjs.org) lets `pip install` / `npm install` into `scratch/` work while other hosts stay blocked.
-6. Bonus, ticket 16: whether Codex's own sandbox starts after the same fix.
+6. Check whether the sandbox's network proxy can ask per new domain, for an "internet in Bash" option that's only offered when reads are confined (step 3) and the Lesson holds no private context. See ticket 10, Q7.
+7. Bonus, ticket 16: whether Codex's own sandbox starts after the same fix.
 
 ## Comments
