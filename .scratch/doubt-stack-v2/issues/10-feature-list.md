@@ -70,3 +70,7 @@ Graduate any fog on the map that this decision makes specifiable.
 Harsh graded all nine flags on the original 11 saved Lessons. Haiku → Sonnet produced 5 real catches and 3 trivial flags, with zero false flags; Haiku → Opus produced only 1 trivial flag. Sonnet meets ticket 19's starting bar. Its five useful flags cover four distinct issues, with one repeated across the page and a tutor answer. The cheaper split did better on this corpus; keep **opt-in Watch eligible for v2 with Haiku → Sonnet as the tested candidate**, rather than requiring Opus or dropping Watch for noise. This ticket still decides the release scope. [Full graded result, measurements and limits](../prototypes/watch-test/review.md).
 
 For the spec: suppress repeat warnings and prioritize material mistakes. A strict evidence requirement alone still allowed three trivial Sonnet flags. The trial did not measure missed errors and does not prove future performance or that Sonnet is always the better checker. Off / Notice (default) / Check stay as settled in ticket 15. No Watch implementation was added by this experiment.
+
+### Settled so far in the grilling, 30 Nov 2026 (ticket still open)
+
+- **Shape of the answer (Q1):** a plain yes/no list: each idea is either in v2 or not. No release tiers. Build order inside v2 is left to the spec (and [ticket 18](18-inline-card-isolation-and-fallback.md) proceeds against the yes list).
