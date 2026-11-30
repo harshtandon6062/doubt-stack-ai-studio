@@ -46,6 +46,10 @@ _Avoid_: Correction, error
 How closely the tutor checks what the student reads: Off, Notice, Check or Watch. Watch also checks the Source and the tutor's answers without waiting for a doubt. The level names are capitalised.
 _Avoid_: Strictness, verify mode
 
+**Btw**:
+A doubt sent with No context that deletes itself, with every doubt nested in it, once the student closes it. Keep turns it into an ordinary doubt. It is never part of another doubt's Index or Full context.
+_Avoid_: Side chat, scratch doubt, aside
+
 **Context model**:
 What the tutor is sent for each kind of question, including anything carried over from other Lessons.
 _Avoid_: Using it for where a question appears on the page

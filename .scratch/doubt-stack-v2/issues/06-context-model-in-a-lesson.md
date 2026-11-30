@@ -119,3 +119,7 @@ Resolved 10 Nov in a grilling with Harsh, checked against his v1 data (6 Lessons
 ### Amended 30 Nov 2026 (ticket 15)
 
 Doubt Stack has no main line any more. Every Lesson sits on a Source, Doubt Stack doesn't teach on its own, and a question about a whole answer or the whole page is a doubt anchored to all of it ([What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md), Q12). In this ticket, read "main line" as "the Source". The main-line rows (the default of Path + index, and "Main-line Turn") now apply to doubts asked on the Source. What each mode includes from the Source is for the v2 spec (see [ticket 10](10-feature-list.md)).
+
+### Amendment from ticket 10, 30 Nov 2026
+
+`/btw` is back, as a shortcut rather than a separate kind: a No-context doubt whose subtree deletes itself when Harsh closes it ("Got it" or ×), with Undo and a Keep button that turns it into an ordinary doubt. It is never in another doubt's Index or Full context. No context + Delete on every doubt stays as decided above. See [ticket 10](10-feature-list.md), Q2–Q3.
