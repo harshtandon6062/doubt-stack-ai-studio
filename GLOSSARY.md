@@ -6,7 +6,7 @@ A study reader for learning with Claude: you read a lesson, tap what confuses yo
 
 **Lesson**:
 The doubts asked on one Source, kept with the saved copy of that Source.
-_Avoid_: Session, chat, topic (the v1 UI calls this a "topic")
+_Avoid_: Session, chat (that's the AI conversation the Source came from), topic (the v1 UI calls this a "topic")
 
 **Topic**:
 A group of related Lessons, like a course chapter that holds several Lessons.
@@ -29,6 +29,14 @@ What a doubt is pinned to: a sentence or passage, a whole answer, or the whole S
 **Source**:
 What the student is reading when they open Doubt Stack on it: a web page, an AI answer on another site, a PDF or a screenshot, saved as its link or file plus the text or image captured from it. Every Lesson sits on one Source. Opening a Source again reopens its Lesson, and the saved copy counts over the live page. A new Lesson on the same Source is started only on purpose.
 _Avoid_: Document, page, capture, reference
+
+**Chat**:
+The live AI conversation that a Source was captured from, which carries on in its own app. Only AI-answer Sources have one; an article, PDF or screenshot doesn't. Hand-offs go to the Chat; the tutor reads the Source.
+_Avoid_: Main chat, original chat, main AI
+
+**Tutor**:
+The AI that answers doubts in Doubt Stack, separate from whatever wrote the Source.
+_Avoid_: Assistant, Claude (the tutor may run on another provider)
 
 **Context model**:
 What the tutor is sent for each kind of question, including anything carried over from other Lessons.
