@@ -74,3 +74,7 @@ For the spec: suppress repeat warnings and prioritize material mistakes. A stric
 ### Settled so far in the grilling, 30 Nov 2026 (ticket still open)
 
 - **Shape of the answer (Q1):** a plain yes/no list: each idea is either in v2 or not. No release tiers. Build order inside v2 is left to the spec (and [ticket 18](18-inline-card-isolation-and-fallback.md) proceeds against the yes list).
+- **Asking doubts (Q2):**
+  - **In:** asking from anywhere (a sentence, a selection, a whole answer or the whole Source), side questions as a No-context doubt, several doubts on one passage (ticket 7's tabs in one slot plus "+ New doubt on this line"), held doubts with their tray, deleting (subtree, Undo, labels keep their numbers) and editing a doubt, short question titles, and reopening where you left off.
+  - **Also in: `/btw`, kept alongside No context + Delete.** It's the same as a No-context doubt, except that its whole subtree is deleted automatically once it's closed. This partly reverses [ticket 6](06-context-model-in-a-lesson.md)'s "retire `/btw`": No context + Delete stays, and `/btw` is a shortcut on top of it. What counts as "closed" is Q3.
+  - **Out:** anchoring between lines (a span across several lines, or "up to here"). A normal text selection covers most of it, and cross-paragraph selections are fiddly on other sites.
