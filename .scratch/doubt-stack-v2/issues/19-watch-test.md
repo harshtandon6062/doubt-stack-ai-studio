@@ -1,7 +1,7 @@
 # Does Watch catch real mistakes without burying them in noise?
 
 Type: prototype
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
