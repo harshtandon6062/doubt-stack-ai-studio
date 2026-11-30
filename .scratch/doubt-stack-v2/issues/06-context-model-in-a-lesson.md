@@ -123,3 +123,7 @@ Doubt Stack has no main line any more. Every Lesson sits on a Source, Doubt Stac
 ### Amendment from ticket 10, 30 Nov 2026
 
 `/btw` is back, as a shortcut rather than a separate kind: a No-context doubt whose subtree deletes itself when Harsh closes it ("Got it" or ×), with Undo and a Keep button that turns it into an ordinary doubt. It is never in another doubt's Index or Full context. No context + Delete on every doubt stays as decided above. See [ticket 10](10-feature-list.md), Q2–Q3.
+
+### Amendment from ticket 10, 30 Nov 2026: the modes are replaced
+
+Full context is now the default, "Only this thread" (the Path) is an option, and `/btw` is a kind of doubt with only the standing rules. Path + index and No context as a mode are removed, and so is editing a doubt. The doubt log is append-only in creation order with a token budget, and older doubts collapse to question + takeaway. See [ticket 10](10-feature-list.md), Q11–Q12.

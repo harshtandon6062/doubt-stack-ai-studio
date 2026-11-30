@@ -1,0 +1,144 @@
+{
+  "startedAt": "2026-11-30T14:08:52.919Z",
+  "pid": 9354,
+  "idleSeconds": 7200,
+  "observations": [
+    {
+      "phase": "spawn",
+      "elapsedMs": 0,
+      "memory": {
+        "RssKiB": 7192,
+        "PssKiB": 5330,
+        "Private_CleanKiB": 3512,
+        "Private_DirtyKiB": 1800
+      }
+    },
+    {
+      "phase": "turn-1",
+      "elapsedMs": 2180,
+      "memory": {
+        "RssKiB": 191464,
+        "PssKiB": 188844,
+        "Private_CleanKiB": 87256,
+        "Private_DirtyKiB": 101548
+      },
+      "subtype": "success",
+      "result": "READY",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 360,
+        "cache_read_input_tokens": 1359,
+        "output_tokens": 4,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 360,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 4,
+            "cache_read_input_tokens": 1359,
+            "cache_creation_input_tokens": 360,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 360
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 60053,
+      "memory": {
+        "RssKiB": 190360,
+        "PssKiB": 187741,
+        "Private_CleanKiB": 88408,
+        "Private_DirtyKiB": 99292
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 120112,
+      "memory": {
+        "RssKiB": 189632,
+        "PssKiB": 187014,
+        "Private_CleanKiB": 88472,
+        "Private_DirtyKiB": 98500
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 180172,
+      "memory": {
+        "RssKiB": 186532,
+        "PssKiB": 183914,
+        "Private_CleanKiB": 88472,
+        "Private_DirtyKiB": 95400
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 240232,
+      "memory": {
+        "RssKiB": 186664,
+        "PssKiB": 184045,
+        "Private_CleanKiB": 88536,
+        "Private_DirtyKiB": 95468
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 300272,
+      "memory": {
+        "RssKiB": 187328,
+        "PssKiB": 184710,
+        "Private_CleanKiB": 88664,
+        "Private_DirtyKiB": 96004
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 360279,
+      "memory": {
+        "RssKiB": 187280,
+        "PssKiB": 184662,
+        "Private_CleanKiB": 88792,
+        "Private_DirtyKiB": 95828
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 420322,
+      "memory": {
+        "RssKiB": 187236,
+        "PssKiB": 184618,
+        "Private_CleanKiB": 88792,
+        "Private_DirtyKiB": 95784
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 480382,
+      "memory": {
+        "RssKiB": 187968,
+        "PssKiB": 185349,
+        "Private_CleanKiB": 88792,
+        "Private_DirtyKiB": 96516
+      }
+    }
+  ],
+  "state": "idling"
+}

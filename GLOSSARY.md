@@ -47,7 +47,7 @@ How closely the tutor checks what the student reads: Off, Notice, Check or Watch
 _Avoid_: Strictness, verify mode
 
 **Btw**:
-A doubt sent with No context that deletes itself, with every doubt nested in it, once the student closes it. Keep turns it into an ordinary doubt. It is never part of another doubt's Index or Full context.
+A doubt answered with only the Tutor's standing rules, nothing from the Lesson, that deletes itself, with every doubt nested in it, once the student closes it. Keep turns it into an ordinary doubt. Until then it is never part of the doubt log.
 _Avoid_: Side chat, scratch doubt, aside
 
 **Context model**:
@@ -55,24 +55,28 @@ What the tutor is sent for each kind of question, including anything carried ove
 _Avoid_: Using it for where a question appears on the page
 
 **Path**:
-What the tutor is sent for a question by default: the Source, then each doubt above the question up to where the next one branches off, as one conversation.
+The Source, then each doubt above the question up to where the next one branches off, as one conversation. Sent instead of Full context when the student turns on "Only this thread".
 _Avoid_: Fork, chain, thread (fork is kept for forking a Lesson)
 
 **Full context**:
-The whole Lesson, the Source and every doubt with its answers, sent in place of the Path when the student chooses it.
+What the Tutor is sent by default: the Source and the doubt log, with the question and a pointer to its thread last.
 _Avoid_: Everything mode, global context
 
 **Held doubt**:
 A doubt that is anchored and written but not yet sent.
 _Avoid_: Draft, parked doubt
 
-**Index**:
-A list of the doubts that come earlier in a Lesson's outline than the question being asked, each with its label, Anchor and questions but not its answers.
-_Avoid_: Doubt summary, side-question list
-
 **Context mode**:
-Which of Path, Path + index or Full context a question is sent with.
+Whether a question is sent with Full context (the default) or only its Path ("Only this thread"). A Btw is a kind of doubt, not a mode.
 _Avoid_: Context level, context switch
+
+**Doubt log**:
+Every doubt in a Lesson in the order it was asked, each with its question, answer, sources and Takeaway, labelled with its thread and passage. New doubts are only ever added at the end; past the budget the oldest collapse to question and Takeaway.
+_Avoid_: History, transcript, index
+
+**Takeaway**:
+The one line the Tutor writes at the end of each answer saying what the student should take from it.
+_Avoid_: Summary, TL;DR
 
 **Deep dive**:
 A new chat in another AI app, started from a point in a Lesson to learn something mentioned there in depth, carrying the Path to that point. Opening Doubt Stack on it makes it a Lesson of its own.
