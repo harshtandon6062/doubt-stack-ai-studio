@@ -55,8 +55,13 @@ button, select, textarea { font: inherit; color: inherit; }
 .settings select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; max-width: 65%; }
 .details { color: var(--muted); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 11px; margin-top: 6px; overflow-wrap: anywhere; }
 
-.banner { margin: 10px 12px 0; padding: 8px 10px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 13px; }
+.banner { margin: 10px 12px 0; padding: 8px 10px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .banner.info { background: var(--surface-2); color: var(--text); }
+.banner-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.saved-ctx { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.saved-ctx summary { cursor: pointer; }
+.saved-ctx p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.turn-actions { margin-top: 6px; display: flex; gap: 6px; }
 
 main { padding: 10px 12px 80px; }
 .empty { color: var(--muted); }

@@ -28,3 +28,20 @@ See [panel requests and replies](../../../first-test-version/extension/panel.js)
 - Two windows adding doubts to the same Lesson preserve both changes. A failed load or interrupted save leaves the previous data recoverable. Lessons larger than the native message limit reopen with their doubts and answers.
 - Different hash-routed Sources keep separate Lessons. Ordinary section links still reopen the same Lesson. A changed or regenerated answer keeps earlier doubts attached to their saved snapshot.
 - Offline tests drive the answer loop with a fake tutor and cover these cases without a subscription or a personal Chrome profile.
+
+## Comments
+
+### Progress, 30 Nov 2026: implemented and verified offline; Chrome E2E check still to do on Harsh's laptop
+
+Fixes implemented in `first-test-version/`:
+- **Explicit Lesson/Doubt/Turn routing (`extension/panel.js`, `helper/claude-backend.mjs`, `helper/doubtstack-helper.mjs`):** `askTurn`, `save`, `buildPerm`, `stop`, and `scheduleAnswer` operate on captured `lesson`/`doubt`/`turn` references rather than `state.lesson`. Every Turn carries an immutable `turnId` + `attempt` echoed on every helper event, approval reply, and stop. Drafts are scoped per tab and canonical Source URL, so same-tab navigation clears old drafts and tab switches never leak them.
+- **Double-submit protection & unfinished Turn recovery:** synchronous submit locks guard both new drafts (`draft.submitting` + deduplicated `ensureLesson`) and Follow-ups (blocking Enter as well as Submit while busy), and the backend rejects busy asks without disturbing the running Turn. The helper checkpoints partial streamed text, flushes active turns to `interrupted` on graceful port close, and reconciles orphaned `pending`/`streaming` turns on load after a crash; the panel marks disconnected turns `interrupted` across all cached Lessons and offers `Reconnect` and in-place `Retry`.
+- **Multi-window safety, corrupt-file protection & >1 MB chunking (`helper/store.mjs`, `helper/native-framing.mjs`):** saves acquire a cross-process `.lock`, write atomically with `fsync` and a rolling `lesson.json.bak`, and structurally merge doubts (by immutable `uid`, remapping colliding local IDs) and turns (by `turnId`/`attempt`). Corrupt `lesson.json` files recover from backup when valid (preserving the corrupt copy) or fail loudly (`LESSON_CORRUPT`) so the panel pauses asking instead of overwriting. Bidirectional chunking splits native messages above 450 KB so Lessons over Chrome's 1 MB reply limit save and reopen intact.
+- **Hash-routed Sources & immutable snapshots (`helper/source-url.mjs`, `extension/source-url.js`, `helper/prompt.mjs`, `extension/content.js`):** hash routes (`#/…`, `#!…`, path/query hashes) keep separate Lessons while ordinary section links (`#section`, `#L42`, `#:~:text=…`, `#heading=…`, `#page=…`) reopen the same Lesson. Captured page text is stored in immutable `snapshots/snap-*.txt` files without overwriting `source.txt`; earlier doubts keep their original `snapshotFile` (passed to the tutor in `<page>`) and show saved passage context when marked `"not on page"`.
+
+**Verified offline (`bash first-test-version/test/run-offline.sh`):** 11/11 store, framing, and helper+`fake-claude.mjs` tests and 6/6 Chromium `panel.html`/`panel.js` browser tests pass with zero page errors and no subscription or Chrome profile.
+
+**Still to do before closing (on Harsh's laptop with Google Chrome):**
+- Run `bash first-test-version/helper/install.sh --keep-pin` and reload the unpacked extension.
+- Run `bash first-test-version/test/run.sh --no-claude` (and optionally a live sanity check of the first milestone: ask a doubt, ask a nested doubt, switch tabs, and reopen both).
+

@@ -26,7 +26,8 @@
 
   function capture(found) {
     if (!found) return;
-    if (marksUrl !== location.href) { marks.clear(); marksUrl = location.href; }
+    const curSource = normUrl(location.href);
+    if (marksSource !== curSource) { marks.clear(); marksSource = curSource; }
     pendingRange = found.range;
     repaint();
     send({
@@ -97,20 +98,26 @@
   });
   mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  const S = globalThis.DSSourceUrl;
+  const normUrl = (u) => (S ? S.normalizeSourceUrl(u) : String(u || ''));
+
   // Single-page apps change the URL without reloading the content script.
   // The panel often hears about the new URL first (chrome.tabs.onUpdated) and sends the new
-  // page's marks before this check runs, so only drop marks that belong to another URL.
+  // page's marks before this check runs, so only drop marks that belong to another Source.
   let lastUrl = location.href;
-  let marksUrl = location.href;
-  setInterval(() => {
+  let marksSource = normUrl(location.href);
+  function checkNavigation() {
     if (location.href === lastUrl) return;
     lastUrl = location.href;
-    if (marksUrl !== location.href) {
+    const curSource = normUrl(location.href);
+    if (marksSource !== curSource) {
       marks.clear(); pendingRange = null; activeId = null; lostCount = 0;
       repaint();
     }
     send({ type: 'cs.navigated', url: location.href, title: document.title });
-  }, 700);
+  }
+  window.addEventListener('hashchange', checkNavigation);
+  setInterval(checkNavigation, 700);
 
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === 'capture-selection') {
@@ -120,9 +127,10 @@
       return;
     }
     if (msg.type === 'marks') {
-      if (msg.url && msg.url !== location.href) return;
-      if (marksUrl !== location.href) { pendingRange = null; activeId = null; }
-      marksUrl = location.href;
+      const curSource = normUrl(location.href);
+      if (msg.url && normUrl(msg.url) !== curSource) return;
+      if (marksSource !== curSource) { pendingRange = null; activeId = null; }
+      marksSource = curSource;
       const keep = new Map();
       for (const a of msg.anchors || []) {
         const old = marks.get(a.id);

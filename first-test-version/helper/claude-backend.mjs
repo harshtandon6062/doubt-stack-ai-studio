@@ -38,6 +38,12 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model, effort } = {}) 
 export function createBackend({ claudePath, log, env }) {
   const live = new Map(); // key -> proc record
 
+  function emitTurn(rec, ev) {
+    const turn = rec.turn;
+    const base = turn ? { turnId: turn.turnId, attempt: turn.attempt } : {};
+    rec.emit({ ...base, ...ev });
+  }
+
   function spawnFor(key, { cwd, model, effort }, emit) {
     const args = claudeArgs({ model, effort });
     const t0 = Date.now();
@@ -49,16 +55,33 @@ export function createBackend({ claudePath, log, env }) {
     child.stderr.on('data', (d) => { rec.stderr = (rec.stderr + d).slice(-4000); });
     child.on('error', (e) => {
       log(`spawn error ${key}: ${e.message}`);
-      rec.emit({ ev: 'error', message: `Couldn't start claude at ${claudePath}: ${e.message}. Run the helper's install script again.` });
-      live.delete(key);
+      const turn = rec.turn;
+      rec.busy = false;
+      rec.turn = null;
+      rec.emit({
+        ev: 'error',
+        turnId: turn?.turnId,
+        attempt: turn?.attempt,
+        message: `Couldn't start claude at ${claudePath}: ${e.message}. Run the helper's install script again.`,
+      });
+      if (live.get(key) === rec) live.delete(key);
     });
     child.on('exit', (code, sig) => {
       log(`exit ${key} code=${code} sig=${sig}`);
       if (live.get(key) === rec) live.delete(key);
       if (rec.busy) {
+        const turn = rec.turn;
         rec.busy = false;
+        rec.turn = null;
         const hint = /login|log in|not logged/i.test(rec.stderr) ? ' Run `claude` in a terminal and log in, then try again.' : '';
-        rec.emit({ ev: 'error', message: `claude stopped (exit ${code ?? sig}) before finishing.${hint}`, stderr: rec.stderr.slice(-800) });
+        rec.emit({
+          ev: 'error',
+          turnId: turn?.turnId,
+          attempt: turn?.attempt,
+          message: `claude stopped (exit ${code ?? sig}) before finishing.${hint}`,
+          text: turn?.text || '',
+          stderr: rec.stderr.slice(-800),
+        });
       }
     });
 
@@ -86,8 +109,8 @@ export function createBackend({ claudePath, log, env }) {
     }
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       // Ask the student. The panel answers with permission.reply.
-      rec.pending.set(m.request_id, m.request.input);
-      rec.emit({ ev: 'permission', requestId: m.request_id, tool: m.request.tool_name, input: m.request.input, description: m.request.description });
+      rec.pending.set(m.request_id, { input: m.request.input, turnId: turn?.turnId, attempt: turn?.attempt });
+      emitTurn(rec, { ev: 'permission', requestId: m.request_id, tool: m.request.tool_name, input: m.request.input, description: m.request.description });
       return;
     }
     if (!turn) return;
@@ -95,16 +118,16 @@ export function createBackend({ claudePath, log, env }) {
       const e = m.event;
       if (e.type === 'content_block_start' && e.content_block?.type === 'text' && turn.text) {
         turn.text += '\n\n';
-        rec.emit({ ev: 'text', text: '\n\n' });
+        emitTurn(rec, { ev: 'text', text: '\n\n' });
       } else if (e.type === 'content_block_delta') {
         if (!turn.firstDeltaAt) turn.firstDeltaAt = now;
         if (e.delta?.type === 'text_delta') {
           if (!turn.firstTextAt) {
             turn.firstTextAt = now;
-            rec.emit({ ev: 'first', ms: now - turn.sentAt, warm: turn.warm });
+            emitTurn(rec, { ev: 'first', ms: now - turn.sentAt, warm: turn.warm });
           }
           turn.text += e.delta.text;
-          rec.emit({ ev: 'text', text: e.delta.text });
+          emitTurn(rec, { ev: 'text', text: e.delta.text });
         }
       }
       return;
@@ -113,14 +136,14 @@ export function createBackend({ claudePath, log, env }) {
       for (const c of m.message?.content || []) {
         if (c.type === 'tool_use') {
           turn.tools.push({ name: c.name, input: c.input });
-          rec.emit({ ev: 'tool', name: c.name, input: c.input });
+          emitTurn(rec, { ev: 'tool', name: c.name, input: c.input });
         }
       }
       return;
     }
     if (m.type === 'user') {
       for (const c of m.message?.content || []) {
-        if (c.type === 'tool_result' && c.is_error) rec.emit({ ev: 'tool_error', toolUseId: c.tool_use_id, message: String(typeof c.content === 'string' ? c.content : JSON.stringify(c.content)).slice(0, 300) });
+        if (c.type === 'tool_result' && c.is_error) emitTurn(rec, { ev: 'tool_error', toolUseId: c.tool_use_id, message: String(typeof c.content === 'string' ? c.content : JSON.stringify(c.content)).slice(0, 300) });
       }
       return;
     }
@@ -128,6 +151,7 @@ export function createBackend({ claudePath, log, env }) {
       rec.busy = false;
       rec.lastUsed = now;
       rec.turn = null;
+      rec.pending.clear();
       const u = m.usage || {};
       const timing = {
         warm: turn.warm,
@@ -144,9 +168,9 @@ export function createBackend({ claudePath, log, env }) {
       };
       log(`done ${rec.key} ${m.subtype} ${JSON.stringify(timing)} ${JSON.stringify(usage)}`);
       if (m.subtype === 'success' || turn.stopped) {
-        rec.emit({ ev: 'done', text: turn.text || m.result || '', stopped: !!turn.stopped, timing, usage, model: rec.sessionModel, tools: turn.tools });
+        rec.emit({ ev: 'done', turnId: turn.turnId, attempt: turn.attempt, text: turn.text || m.result || '', stopped: !!turn.stopped, timing, usage, model: rec.sessionModel, tools: turn.tools });
       } else {
-        rec.emit({ ev: 'error', message: `The tutor couldn't finish (${m.subtype}). ${(m.errors || []).join(' ')}`.trim(), text: turn.text, timing });
+        rec.emit({ ev: 'error', turnId: turn.turnId, attempt: turn.attempt, message: `The tutor couldn't finish (${m.subtype}). ${(m.errors || []).join(' ')}`.trim(), text: turn.text, timing });
       }
     }
   }
@@ -161,6 +185,8 @@ export function createBackend({ claudePath, log, env }) {
     if (!r) return;
     log(`kill ${key}: ${why}`);
     live.delete(key);
+    r.busy = false;
+    r.turn = null;
     try { r.child.stdin.end(); } catch {}
     setTimeout(() => { try { r.child.kill('SIGTERM'); } catch {} }, 1500).unref();
   }
@@ -171,34 +197,74 @@ export function createBackend({ claudePath, log, env }) {
   }, 60_000).unref();
 
   return {
-    // req: {key, cwd, question, source, path, anchor, history, model, effort}
+    // req: {key, lessonId, doubtId, turnId, attempt, cwd, question, source, snapshotFile, path, anchor, history, model, effort}
     ask(req, emit) {
       let rec = live.get(req.key);
+      if (rec?.busy) {
+        // Leave the running turn completely intact; report the rejection only for the rejected turnId.
+        return emit({ ev: 'error', turnId: req.turnId, attempt: req.attempt || 1, busy: true, message: 'This doubt is still answering. Wait for it or press Stop.' });
+      }
       if (rec && (rec.model !== req.model || rec.effort !== req.effort)) { kill(req.key, 'settings changed'); rec = null; }
-      if (rec?.busy) return emit({ ev: 'error', message: 'This doubt is still answering. Wait for it or press Stop.' });
       const warm = !!rec;
       if (!rec) { evictIfNeeded(); rec = spawnFor(req.key, req, emit); }
       rec.emit = emit;
       const content = warm ? req.question : buildFirstMessage(req);
       rec.busy = true;
-      rec.turn = { sentAt: Date.now(), warm, text: '', tools: [], initAt: null, firstDeltaAt: null, firstTextAt: null };
-      emit({ ev: 'start', warm, pid: rec.child.pid });
+      rec.turn = {
+        turnId: req.turnId || null,
+        attempt: req.attempt || 1,
+        lessonId: req.lessonId,
+        doubtId: req.doubtId,
+        sentAt: Date.now(),
+        warm,
+        text: '',
+        tools: [],
+        initAt: null,
+        firstDeltaAt: null,
+        firstTextAt: null,
+      };
+      emitTurn(rec, { ev: 'start', warm, pid: rec.child.pid });
       rec.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
     },
-    permissionReply(key, requestId, allow) {
+    permissionReply(key, requestId, allow, turnId = null) {
       const r = live.get(key);
-      if (!r) return;
-      if (!r.pending.has(requestId)) return;
-      const input = r.pending.get(requestId);
+      if (!r || !r.pending.has(requestId)) return;
+      const entry = r.pending.get(requestId);
+      if (turnId && entry.turnId && entry.turnId !== turnId) return;
       r.pending.delete(requestId);
-      const response = allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: 'The student denied this.' };
+      const response = allow ? { behavior: 'allow', updatedInput: entry.input } : { behavior: 'deny', message: 'The student denied this.' };
       r.child.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } }) + '\n');
     },
-    stop(key) {
+    stop(key, turnId = null) {
       const r = live.get(key);
       if (!r?.busy) return;
+      if (turnId && r.turn?.turnId && r.turn.turnId !== turnId) return;
       r.turn.stopped = true;
       r.child.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'int-' + crypto.randomUUID(), request: { subtype: 'interrupt' } }) + '\n');
+    },
+    isRunning(key, turnId = null, attempt = null) {
+      const r = live.get(key);
+      if (!r?.busy || !r.turn) return false;
+      if (turnId && r.turn.turnId && r.turn.turnId !== turnId) return false;
+      if (attempt != null && r.turn.attempt != null && Number(r.turn.attempt) !== Number(attempt)) return false;
+      return true;
+    },
+    activeTurns() {
+      const out = [];
+      for (const r of live.values()) {
+        if (r.busy && r.turn) {
+          out.push({
+            key: r.key,
+            lessonId: r.turn.lessonId,
+            doubtId: r.turn.doubtId,
+            turnId: r.turn.turnId,
+            attempt: r.turn.attempt,
+            text: r.turn.text,
+            tools: [...r.turn.tools],
+          });
+        }
+      }
+      return out;
     },
     forget(key) { kill(key, 'forgotten'); },
     closeAll() { for (const k of [...live.keys()]) kill(k, 'helper closing'); },

@@ -8,7 +8,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   // Content scripts only load on new page loads; add them to tabs that were already open.
   for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*', 'file:///*'] })) {
     chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['content.css'] }).catch(() => {});
-    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['sentence.js', 'content.js'] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['source-url.js', 'sentence.js', 'content.js'] }).catch(() => {});
   }
 });
 

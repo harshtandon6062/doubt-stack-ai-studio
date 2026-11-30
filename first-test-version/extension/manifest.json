@@ -13,7 +13,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["sentence.js", "content.js"],
+      "js": ["source-url.js", "sentence.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }
