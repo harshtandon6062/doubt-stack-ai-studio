@@ -24,7 +24,7 @@ Not part of this question: what the tutor is sent from inside the Lesson (Path, 
 
 ## Findings so far (28–29 Nov 2026, from the ticket 12 session)
 
-**How big the gap is.** Harsh's 34 saved questions from the test version (`~/DoubtStack/`):
+**What the test exercised.** Harsh wrote the 34 saved prompts to test the extension. They show how it behaved in those cases. How often each case comes up during real study is still unknown.
 - None failed because of a missing connector or attachment. On a Gmail page, the tutor checked the sender's domain from the page text.
 - About 9 were about the page or chat itself: "did u read the full claude chat?", "summarize the t3 chat", "y didn't u, you should do that by default". The tutor has the full page in `source.txt` but reads it only when it decides to.
 - One needed a YouTube video's content, which isn't in the page.
@@ -95,11 +95,11 @@ The answer should be a table of source → what it gives → how to fetch it →
 
 Findings, sources and the probe scripts are in [`research/context-beyond-the-page/`](../research/context-beyond-the-page/findings.md) on `main`. Worked 29 Nov 2026 with the pinned `claude` 2.1.332, T3 Code v0.1.13 and the claude.ai Drive connector. The claude.ai and ChatGPT APIs were read from exporter code, then checked live on Harsh's login (see Comments).
 
-**The gap Harsh actually hit is the tutor not reading the page it already has.** None of the 34 test doubts needed a connector, an attachment or a repo. So v2 sends the whole page with every doubt, adds pictures, and reads T3 threads properly. Site APIs, connectors and GitHub wait until a doubt needs them.
+**The tests exposed a gap in how the tutor uses page text it already has.** The research recommends sending the saved page snapshot for questions that use Source context, adding pictures, and reading T3 threads directly. The tests establish technical feasibility and show examples of the gap. Whether and when to ship those features, site APIs, connectors, and GitHub is for [ticket 10](10-feature-list.md).
 
 | Source | What it gives | How Doubt Stack gets it | Risk | Cost (Haiku 5.5) | v2? |
 |---|---|---|---|---|---|
-| Page text | What's drawn on screen | `innerText` into `source.txt` (have it), **sent with every doubt** | untrusted text (lockdown already handles it) | ~2.5 chars/token: a claude.ai chat ≈ 11k tokens, ≈ $0.002 the first time, ≈ $0.0001 per later doubt with a 1-hour cache breakpoint | **yes** |
+| Page text | What's drawn on screen | `innerText` into `source.txt` (have it), sent when the question uses Source context | untrusted text (lockdown already handles it) | ~2.5 chars/token: a claude.ai chat ≈ 11k tokens, ≈ $0.002 the first time, ≈ $0.0001 per later doubt with a 1-hour cache breakpoint | **yes** |
 | Pictures (image, SVG, chart, video frame, snip) | the anchor when it's a picture | `captureVisibleTab` cropped, PNG sent inline and saved in the folder | low | ≈ 1.3k tokens for 640×300 | **yes** |
 | T3 Code thread | full text past the virtualized timeline; tool calls, commands, diffs, thinking, attachments | text: `t3 thread show --json`; the rest: T3's own database (`turn_items`), read-only by the helper, into a file the tutor can `Grep` | internal schema changes often | text ≈ 25k tokens for a long thread; all tool output ≈ 450k (keep as a file) | **yes** (text by default, tool output as a file) |
 | Google Docs | the document text the canvas hides | snip for the anchor; text from `export?format=md` fetched by the extension with the login, or the Drive connector (tested) | low; export link undocumented | the Doc's length | **yes** (export link; check below) |
@@ -111,7 +111,7 @@ Findings, sources and the probe scripts are in [`research/context-beyond-the-pag
 | Ask in the original chat | everything the chat has, tools included | paste a package into the chat's box | clutters the thread | free | belongs to [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md) |
 
 **Recommended v2 set:**
-1. **The whole page goes with every doubt.** Send it as the first content block of the first message, with `cache_control: {type: "ephemeral", ttl: "1h"}`, and put the question in a later block. Send the whole snapshot, not the text up to the anchor, so every doubt in the Lesson shares the cached start. Above a size cap (the spec picks it; ~30k tokens is cheap on Haiku), send the part around the anchor and leave the rest to `Read`/`Grep`.
+1. **Use the whole saved snapshot when the question's context mode includes the Source.** Send it as the first content block with `cache_control: {type: "ephemeral", ttl: "1h"}`, and put the question in a later block so those doubts share the cached start. The spec sets the size cap, when the tutor may use `Read`/`Grep`, and what it sees if the snapshot is partial or caching fails. See [ticket 10](10-feature-list.md).
 2. **Pictures** from an element picker or snip box, sent inline (reading the file from the folder costs an extra round trip) and kept in the Lesson folder.
 3. **T3 threads read from T3, not the page:** the full text by default, and tool output as a file the tutor can `Grep`.
 4. **Google Docs** text through the export link, with the Drive connector as the fallback only if the link fails.
@@ -127,7 +127,7 @@ Findings, sources and the probe scripts are in [`research/context-beyond-the-pag
    - From exporter code: tool messages and file IDs are in the JSON, and exporters skip them.
    - Connector results were not found.
    - Not run on Harsh's login.
-3. **Gemini and AI Studio Build:** page text plus pictures is enough. No test doubt needed more, and neither has a per-chat API.
+3. **Gemini and AI Studio Build:** page text plus pictures is the proposed starting point. The test prompts did not establish whether this covers real study needs.
 4. **Google Docs:**
    - The Drive connector returns a Doc as Markdown-like text (tested).
    - Chrome sends cookies on an extension's request to a host it has permission for, unless third-party cookies are blocked, so the export link should work. The fetch itself isn't tested.

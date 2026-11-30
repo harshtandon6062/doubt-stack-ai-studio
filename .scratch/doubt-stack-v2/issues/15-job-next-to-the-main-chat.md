@@ -36,7 +36,7 @@ Whether each hand-off feature makes the v2 cut is for [Which features are in v2?
 - Show it as "Tutor disagrees" with the evidence, not as a correction. The best next step is often to ask the main AI: "You said X, but I read Y [link]. Which is right?"
 - Checking shouldn't be weaker than what it checks: confirm a flag with a web search or a stronger model before showing it. Flags should be rare, so the cost stays small.
 
-**Understanding isn't only sentence by sentence.** [Context beyond the page](14-context-beyond-the-page.md) found that about 9 of Harsh's 34 test doubts were about the page or chat as a whole ("did u read the full claude chat?"). A role about understanding covers those too, which points to a way to ask about a whole answer.
+**Understanding can cover a whole answer.** The prompts in [Context beyond the page](14-context-beyond-the-page.md) exercised questions about the page or chat as a whole ("did u read the full claude chat?"). Whether to support that interaction in the first release is for [ticket 10](10-feature-list.md).
 
 **The tutor must read as a separate helper.** Ticket 14 also found that on ChatGPT the tutor answered in the first person as if it were ChatGPT, which confused Harsh. Whatever role is chosen, the tutor should talk about "the chat" or "the answer", not as its author.
 

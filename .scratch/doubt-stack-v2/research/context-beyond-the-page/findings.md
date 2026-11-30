@@ -14,6 +14,7 @@ Prices are Haiku 5.5 list prices: $0.10 per million input tokens, $0.20 per mill
 - The test version saves `document.body.innerText` (`first-test-version/extension/content.js`).
 - **Tested size:** text runs at about 2.5 characters per token on this tokenizer (28,364 chars → 11.2k tokens; 63,376 → 24.7k; 29,994 chars of tool-heavy log → 12.3k).
 - **Gaps:** virtualized timelines draw only what is on screen (T3 Code's LegendList; long ChatGPT threads, per the ticket-12 session), and collapsed tool output isn't in `innerText`.
+- The 34 prompts discussed in [ticket 14](../../issues/14-context-beyond-the-page.md) were test cases. They show what happened in the tested flows. Study frequency and the need for additional Sources are open questions.
 
 ## 2. Sending the whole chat with every doubt (to-find-out 7)
 
@@ -90,7 +91,7 @@ Tested with `probes/transcript-cost.mjs`, which uses the test version's own flag
 
 - **Gemini:** the only official export is Google Takeout ("My Activity" → "Gemini Apps"), a zip of all chats, uploads and media ([support.google.com/gemini/answer/16920332](https://support.google.com/gemini/answer/16920332)). It is a batch archive, not per chat on demand. There's no documented per-chat API, and the internal `batchexecute` RPC is undocumented.
 - **AI Studio:** the quickstart says only "save your prompt to work on later and share with others" ([aistudio.google.com/docs/ai-studio-quickstart](https://aistudio.google.com/docs/ai-studio-quickstart)). Nothing official says where prompts are stored or covers Build mode. This matches the ticket-12 session's Drive check: no AI Studio files.
-- **Verdict:** page text plus pictures. If a long Gemini chat hasn't loaded its older turns, the extension can scroll to the top before capturing (not tested). An internal API isn't worth it: no test doubt needed more than the page.
+- **Proposed starting point:** page text plus pictures. If a long Gemini chat hasn't loaded its older turns, the extension could scroll to the top before capturing (untested). Decide whether more is needed from real study use.
 
 ## 8. Google Docs (to-find-out 4)
 
@@ -111,7 +112,7 @@ Tested with `probes/transcript-cost.mjs`, which uses the test version's own flag
 
 ## 10. GitHub
 
-claude.ai's GitHub integration only adds repo files to a chat or Project, and doesn't reach the CLI (from the ticket-12 session). `gh` is logged in on the laptop. If ever needed, the helper (not the tutor) can run fixed read-only commands (`gh api repos/<o>/<r>/contents/<path>`, or a shallow clone into the Lesson folder) and let the tutor read files. No test doubt needed it.
+claude.ai's GitHub integration only adds repo files to a chat or Project, and doesn't reach the CLI (from the ticket-12 session). `gh` is logged in on the laptop. If needed, the helper can run fixed read-only commands (`gh api repos/<o>/<r>/contents/<path>`, or a shallow clone into the Lesson folder) and let the tutor read files. The test prompts did not measure demand for this integration.
 
 ## 11. Safety notes
 

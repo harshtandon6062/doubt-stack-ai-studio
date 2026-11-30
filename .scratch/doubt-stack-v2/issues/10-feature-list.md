@@ -29,13 +29,13 @@ Ideas so far:
 - asking about content beyond Claude's answers (from [Which platform?](09-platform.md)): screenshot-box and paste capture for canvas apps like Google Docs, the extension's own PDF viewer for web and local PDFs, and a shortcut that works outside Chrome
 - the tutor searching earlier Lessons in `~/DoubtStack/` (same source; the v1 FastAPI gap)
 - "New Lesson on this Source": start a fresh Lesson on a Source that already has one (same source)
-- context from beyond the page: full chat transcripts, uploaded files, connectors such as Gmail and Drive, T3 Code threads. [Context beyond the page](14-context-beyond-the-page.md) recommends for v2: the whole page sent with every doubt, pictures, T3 threads read from T3, and Google Docs text through the export link. A "Load the full chat" button for claude.ai and ChatGPT, connectors and GitHub wait until a doubt needs them
+- context from beyond the page: full chat transcripts, uploaded files, connectors such as Gmail and Drive, T3 Code threads. [Context beyond the page](14-context-beyond-the-page.md) recommends the saved page snapshot for questions that use Source context, pictures, T3 threads read from T3, and Google Docs text through the export link. A "Load the full chat" button for claude.ai and ChatGPT, connectors, and GitHub are further options
 - picking a picture as the anchor: an image, flowchart, chart or video frame, through an element picker or a snip box (same source)
 - a "What I did" trace on each answer: what the tutor was given, its thinking, each tool call and what came back, and your Allow/Deny decisions (asked for by Harsh while testing [the first test version](12-first-test-version.md))
 - handing context to the chat, one mechanism with three uses, always edited and sent by Harsh himself: "Ask in the original chat" (the quote, the doubt chain and the question, when only the chat has the context; from [Context beyond the page](14-context-beyond-the-page.md)), "Tell the chat" (a digest of chosen doubts and their takeaways), and "Copy for a deep dive", which copies the package to start a deep dive in any AI app, so it works on articles and PDFs too; Doubt Stack never hosts the deep dive itself (Harsh, 29 Nov) (from [What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md), which also decides how far this goes)
 - the tutor flags a claim that looks wrong, only with evidence you can check, shown as "Tutor disagrees" rather than a correction (same source)
 - the tutor reuses the passage's own terms, and talks about the chat rather than as its author (same source; the second part is from ticket 14's finding that it answered as ChatGPT)
-- asking about a whole answer, not just one sentence (same source; about 9 of 34 test doubts were about the page or chat as a whole)
+- asking about a whole answer, not just one sentence. The test prompts included this case. Its priority in real study is still open (same source)
 - tools the tutor can use when asked (Harsh, 29 Nov: keep every ability `claude -p` has, trim later): read-only connectors (Gmail, Drive, Calendar) behind an on/off switch per Lesson or question, each call shown with Allow/Deny, never the send, write or delete tools. Ticket 14 measured about 15k extra tokens a request with the 8 read tools loaded (cached after the first). While connectors are on, WebFetch also asks first, so a page or email can't make the tutor send your data out
 - a folder as context: point a Lesson at a local folder or a cloned GitHub repo, and the tutor can read it with Read, Grep and Glob confined to that folder (no Bash, no GitHub connector), so a doubt on a chat or T3 thread about your code can check the actual file
 - a Lesson tab: a full browser tab, a reader like v1, for reading saved Lessons during revision. Doubt Stack is not a chat app: Lessons and deep dives start in any AI app, tools and several sources included, with Doubt Stack on top (Harsh, 29 Nov; fits ticket 15's proposed role)
@@ -43,3 +43,12 @@ Ideas so far:
 - the side panel's three layouts for doubts that aren't on the page: References (default), Copy, and One chain at a time. Harsh wants all three as a Setting; whether all three ship in v2 is for this ticket (from [Where do doubts appear on other sites?](13-where-doubts-appear-on-other-sites.md))
 
 Graduate any fog on the map that this decision makes specifiable.
+
+## Comments
+
+### Follow-up from the project review
+
+- The 34 prompts in [ticket 14](14-context-beyond-the-page.md) were written to test the extension. Use those results to understand capture and context behavior. Decide which Source integrations to ship from study needs and implementation cost.
+- In the v2 spec, spell out what each mode may include from the Source and earlier Turns, how it handles a partial capture or a long Lesson, and what changes when a Follow-up reuses a tutor process. Make the [No context decision](06-context-model-in-a-lesson.md) apply to both what is sent and what the tutor can read.
+- Before a tutor can use private Source context, include approval for both WebSearch and WebFetch in the implementation criteria.
+- For the first implementation milestone, verify that a doubt and a nested doubt reopen with their original passage and answers after switching tabs. See [Lesson reliability](17-lesson-reliability.md) and [inline-card implementation](18-inline-card-isolation-and-fallback.md).

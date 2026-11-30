@@ -151,3 +151,7 @@ Harsh tried two more pages himself:
 - **The vanished draft:** switching tabs clears the panel's draft (`setTab()` sets `S.draft = null`).
 
 Not checked: a doubt asked while claude.ai or Gemini is still writing, and ChatGPT's version switching in a saved chat.
+
+### Implementation follow-up
+
+[Ticket 18](18-inline-card-isolation-and-fallback.md) tracks the live version of this design. It covers keeping real tutor content in extension-owned UI and preserving the same draft or answer when the card moves to the panel.
