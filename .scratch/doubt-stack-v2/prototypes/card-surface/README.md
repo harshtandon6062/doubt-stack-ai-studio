@@ -1,0 +1,84 @@
+# Prototype 22: Shadow DOM or extension frame?
+
+Throwaway comparison for [ticket 22](../../issues/22-card-surface.md). Reuses ticket 13's sentence finder, card tree, markdown libraries and page theme detection. The layout is deliberately identical on both surfaces: this question is about browser behaviour, not choosing a new design.
+
+**Everything is canned.** No helper, tutor request, actual tool call, disk storage or real permission decision. State lives in a content script's isolated world until the Source reloads. The working extension and ticket 13's prototype are unchanged.
+
+## Load it in Chrome
+
+1. Disable the test version and the older placement prototype so only one extension handles Alt+click.
+2. Open `chrome://extensions`, enable Developer mode if necessary, and choose **Load unpacked**. Paste this directory into the file picker's location field:
+
+   `/home/harsh-tandon/doubt-stack-ai-studio/.scratch/doubt-stack-v2/prototypes/card-surface/extension`
+
+3. Reload an ordinary web page. **Alt+click a sentence** to open a frame card underneath it. Alternatively select text and use the **Compare card surfaces** context menu. That menu targets the frame where the selection originated. The toolbar action adds a card at the first visible paragraph of the top-level page.
+4. In the card, switch between **Use extension frame** and **Use Shadow DOM**. The current answers and draft follow the switch. Each new card starts in a frame.
+
+The same extension runs in child frames, including `srcdoc`, `about:blank` and matching-origin fallback frames. For a claude.ai artifact, Alt+click text *inside the artifact*, not the chat around it.
+
+When finished, remove this prototype and re-enable the extension you normally use.
+
+## Try the awkward cases
+
+- Type a draft, move the caret into the middle, switch surfaces, and keep typing. Try Tab and Shift+Tab into and out of the card. Esc cancels a draft; otherwise it folds the deepest open doubt and returns focus to the host.
+- Ask a doubt, then Alt+click a sentence in its answer for a nested doubt. The old context-mode controls are inherited from ticket 13 and are not a new proposal for v2.
+- Press **Stream long answer**. Read the page's paragraph below the growing card. Its position should stay stable. Stop the stream with the normal Stop button.
+- Select and copy part of an answer. A continuous selection from page text across an iframe boundary is unavailable; compare whether that matters in practice.
+- Press **Remove and put back**, then resume typing. This demonstrates state recovery. For the harder case, have the page remove the card while you are already typing: the recorded probe does that without waiting for recovery. The frame really reloads.
+- Press **Show mock approval**, then Allow or Deny. No tool runs. Both surfaces require trusted input events. A page can still read and change the Shadow DOM's text and input values; those event checks do not make it private. The frame's content stays behind a different origin. The surrounding page can still remove, hide or reposition either host.
+
+The strip at the top shows document loads, resize messages, removals and focus restorations. The reported drift is the last measured page paragraph displacement after compensation. Numbers refresh on the next full card render, rather than repainting the diagnostics on every size message.
+
+## Evidence gathered, 30 Nov 2026
+
+Recorder: [`probe.mjs`](probe.mjs). Raw results: [`observations.json`](observations.json). Chrome 158.0.8127.88, disposable profile, real unpacked extension. The recorder drives trusted keyboard and mouse input, with page-side JavaScript used for the explicit hostile-page probes. It never opens the user's Chrome profile.
+
+| Check | Observed |
+|---|---|
+| Read a frame's draft from the page | `iframe.contentDocument` was null. Only the public loading/fallback notice was readable in the surrounding shadow root. |
+| Type in a mounted frame | Draft text intact; zero keydown events reached the page's capture listener. |
+| Forged page `postMessage` to the frame | Mock decision stayed waiting. No window-message action bridge exists. |
+| Allow/Deny | Trusted clicks worked on both surfaces. A scripted Shadow DOM button click was rejected. |
+| Read Shadow DOM draft from the page | Succeeded. Trusted-event checks do not close the read gap. |
+| Remove frame while typing | Previously typed draft survived; `_during_reload` became `ring_reload`. Three keystrokes reached the page before frame focus recovered. **Immediate reinsertion does not prevent lost or misdirected input.** |
+| Switch frame → Shadow DOM | Last draft retained, including the post-reload suffix. |
+| Long streamed answer | Height updates arrived asynchronously; final frame height matched content. The paragraph below stayed at the same viewport position in this fixture. |
+| Nested doubt and Esc | Nested label 1.1 appeared. Esc removed its unsent draft. |
+| Tab | Advanced to the expected next button inside the frame. Entry/exit feel still needs a human check. |
+| Copy | A trusted Ctrl+C generated a copy event containing the selected answer text. Clipboard delivery and pasting elsewhere still need a human check. |
+| Answer after another frame removal | Answer text unchanged after the frame document reloaded. |
+| Strict CSP fixture | Frame loaded despite `default-src 'none'`, `frame-src 'none'`, and `require-trusted-types-for 'script'`. This is an observation on this Chrome build, not a guarantee about every site. |
+| Nested `srcdoc` fixture | Alt+click inside the child frame opened a working extension frame card. |
+| Live Wikipedia, Hash table | Frame card loaded and its draft was visible. |
+
+The browser access host offered no signed-in Chrome session (`The browser access host is unavailable`). These checks are therefore **pending**, not inferred from the fixtures:
+
+| Site | Live check still needed |
+|---|---|
+| claude.ai | Alt+click an answer, type while the answer streams, switch chats and back. |
+| ChatGPT | Short and virtualized long chats; type while the site removes/recreates rows. |
+| Gmail | Plain email and HTML newsletter; keyboard focus and copying. Do not send mail. |
+| claude.ai artifact | Alt+click inside the artifact's real sandboxed frame. The local `srcdoc` fixture is only a partial substitute. |
+
+## Provisional recommendation, awaiting Harsh's comparison
+
+Use an **extension-owned frame for drafts, answers and approval controls**. The browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
+
+Resizing and ordinary keyboard work look viable. Reinsertion is the unresolved cost: the model survives but the frame document and focus do not survive continuously. Ticket 18 must not claim that putting it back in the same microtask guarantees uninterrupted typing. Prefer the panel on pages that repeatedly remove cards; how quickly to fall back and how to preserve focus during the change must be proved during implementation. The existing five-removals rule deserves revisiting after the live comparison.
+
+This is a recommendation, **not a resolved decision**. Ticket 22 stays claimed until the live-site checks and Harsh's feel comparison settle whether the frame's extra isolation is worth this cost.
+
+## Re-run the recorder
+
+From the repository root:
+
+```bash
+npm --prefix first-test-version/test install
+node .scratch/doubt-stack-v2/prototypes/card-surface/probe.mjs
+```
+
+Requires `/usr/bin/google-chrome`. Chrome and a local fixture server run only for the recorder and are closed afterward. Results overwrite `observations.json`. This is a focused evidence recorder, not a production regression suite.
+
+## Deliberate limits
+
+No panel fallback, saved Lessons, real tutor, page-reload recovery, SPA Source routing or complete code-editor/table/Gmail placement handling is built here. Those belong to ticket 18 or the spec. Multiple doubts inside one experiment share its model; separate cards are independent. Hold uses the same canned answer path as Ask. Do not judge v2's feature behaviour from this prototype. The experiment only answers the card-surface question.

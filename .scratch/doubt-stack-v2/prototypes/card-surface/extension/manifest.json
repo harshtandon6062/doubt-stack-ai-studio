@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Doubt Stack PROTOTYPE: card surface (ticket 22)",
+  "version": "0.0.1",
+  "description": "Throwaway Shadow DOM / extension frame comparison. Canned answers; no helper or real tool approvals.",
+  "minimum_chrome_version": "128",
+  "permissions": ["contextMenus", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Add a demo doubt at the first visible paragraph"},
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "all_frames": true,
+    "match_origin_as_fallback": true,
+    "js": ["vendor/marked.min.js", "vendor/purify.min.js", "sentence.js", "unit.js", "tree.js", "card-view.js", "content.js"],
+    "css": ["content.css"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{"resources": ["card.html"], "matches": ["<all_urls>"], "use_dynamic_url": true}]
+}
