@@ -78,3 +78,6 @@ Recorded as each one settled, so other sessions don't build from the discussion 
   - **Copy for a deep dive** on any page. On AI-chat pages it can also open a new chat on the same site.
   - Use Send to chat for what Doubt Stack can't fetch: Gemini and AI Studio uploads, the chat's working state (ChatGPT's code session, Project knowledge, memory), and answers you want in the chat's own thread.
 - **The tutor's own answers are checked too (Q10).** Notice and Check apply to any passage a doubt is anchored on, including a tutor answer. Watch also scans the tutor's answers: they come from the weaker model and are short, so the scan is cheap. A flag on tutor text uses the same "Tutor disagrees" block, with the quote labelled as the tutor's earlier answer (for example "doubt 2"). Send to chat is hidden on these flags, since the chat didn't write that text.
+- **How the tutor talks (Q11), two standing prompt rules:**
+  1. It names the author and never speaks as them: "the chat says…", "this answer…", "the article…". "I" is only for its own earlier answers ("in doubt 2 I said…").
+  2. It reuses the passage's terms. If the chat says "memo table", so does the tutor. When a more common name helps, it adds it once in brackets: "the memo table (often called a cache)".
