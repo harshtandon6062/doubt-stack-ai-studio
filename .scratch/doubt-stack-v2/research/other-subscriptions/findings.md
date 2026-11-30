@@ -80,7 +80,7 @@ Tested by adding a temporary T3 project for a scratch folder, then `t3 thread st
 
 **Tools.**
 - *Web search:* yes (`search_web`), with cited links.
-- *Images:* no. Stream-json input accepts only text blocks, and `-p` has no image flag. `view_file` on a saved capture might work, but wasn't tested.
+- *Images:* not in print mode. Stream-json input accepts only text blocks, and `-p` has no image flag. Over ACP (next section) they work.
 - *Approvals the helper can answer:* no. There's no permission protocol; the docs say a `control_request` line "ends the session" with an error. Something is either allowed in advance or denied.
 
 **Terms: the weakest of the three.**
@@ -89,6 +89,18 @@ Tested by adding a temporary T3 project for a scratch folder, then `t3 thread st
 - Data: Google uses "Interactions" to improve its products, and "Google employees and contractors may access, view, review and use" them, unless you opt out in settings.
 
 **Plan use:** not visible. The stream carries token counts but no quota meter. Google publishes no numbers for Antigravity: AI Pro has "a high, generous quota, refreshed every five hours until the weekly limit is reached", and the free tier "a meaningful quota, refreshed weekly" ([plans](https://antigravity.google/docs/plans)). The logs don't show which tier the signed-in Google account is on. Check that it's the account that pays for Gemini.
+
+## Gemini directly over ACP (`agy acp`)
+
+Added after Harsh pointed out that he can attach images to agy in T3. T3 doesn't use `agy -p`. It drives `agy acp`, the Agent Client Protocol server (JSON-RPC over stdio), and the helper can do the same without T3. Tested with `probes/acp-probe.mjs`, `--agent harness` (the obeying test agent), Gemini 4 Hydrogen, and a canary folder under home that was deleted afterwards.
+
+- **Images: yes.** `initialize` reports `promptCapabilities: {image: true}`. A PNG sent as an `image` content block was quoted exactly.
+- **Our own prompt:** `--agent` works here too: the agent file's body and tools list apply, and the shell step came back "NO TOOL". `initialize` also advertises `_meta.antigravity.systemPrompt.append`, which adds to the system prompt rather than replacing it. About 3.4k input tokens for a short doubt.
+- **Streaming and speed:** text streams as `session/update` → `agent_message_chunk`. The session is ready in 4.5–5.5 s. First text comes about 4 s after each prompt, for the first doubt and for warm Follow-ups alike (3.9–4.2 s on Hydrogen low). The default model is Hydrogen *high*; `session/set_model` switches it, and the slower 15 s Follow-up in the first run came on the high model.
+- **Approvals the helper answers: partly.** A read outside the folder (an absolute path or the outward symlink) arrives as `session/request_permission` with `allow_once`/`reject_once`, and `reject_once` held. But reads *inside* the folder never ask, and **`.env` was read and printed**. Deny rules didn't apply in this mode: I tried a settings file in a separate `--app-data-dir`, the same with `--cli_dir_name`, and an absolute-path rule. I didn't test the global `~/.gemini/antigravity-cli/settings.json`, because that file also governs Harsh's agy threads in T3. Lesson folders are Doubt Stack's own and shouldn't hold secrets, but an attached repo would be exposed.
+- **A rejection still blanks the answer.** Every turn where the helper rejected a read ended with `stopReason: end_turn` and no text. The session itself survives, and the next prompt answered normally.
+- agy didn't use the client file-system methods (`fs/read_text_file`), even when the client offered them, so the helper can't confine reads the way Codex's `dynamicTools` can.
+- **Terms:** unchanged. A helper driving `agy acp` is still "wrapping `agy` inside ... applications", and T3 does exactly that.
 
 ## Gemini through T3
 
