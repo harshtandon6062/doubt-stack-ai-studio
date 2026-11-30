@@ -38,6 +38,14 @@ _Avoid_: Main chat, original chat, main AI
 The AI that answers doubts in Doubt Stack, separate from whatever wrote the Source.
 _Avoid_: Assistant, Claude (the tutor may run on another provider)
 
+**Flag**:
+The tutor's warning that a passage looks wrong, shown as "Tutor disagrees" with evidence the student can check. It is never a correction: the tutor may be the one that's wrong.
+_Avoid_: Correction, error
+
+**Fact-check level**:
+How closely the tutor checks what the student reads: Off, Notice, Check or Watch. Watch also checks the Source and the tutor's answers without waiting for a doubt. The level names are capitalised.
+_Avoid_: Strictness, verify mode
+
 **Context model**:
 What the tutor is sent for each kind of question, including anything carried over from other Lessons.
 _Avoid_: Using it for where a question appears on the page
