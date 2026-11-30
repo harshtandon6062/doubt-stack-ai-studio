@@ -11,6 +11,7 @@ Map: [Doubt Stack v2](../map.md)
 Run a throwaway scanner over the Sources Harsh already saved in `~/DoubtStack/` (11 Lessons from the test version, each with a `source.txt`). Use the rules ticket 15 settled:
 - A quick model lists the claims worth checking: facts, numbers, API names, complexities.
 - The strong model (Opus 5.5) decides whether each claim gets a flag.
+- Include the tutor's own saved answers (in `lesson.json`) as well as `source.txt`.
 - A flag needs evidence Harsh can check: a quoted line from a source with its link, two places where the page contradicts itself (both quoted), or code or a calculation shown in full. With no evidence there's no flag. Watch drops "not sure" findings.
 - At most 2–3 flags per response or page.
 

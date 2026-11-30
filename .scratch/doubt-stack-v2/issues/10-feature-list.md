@@ -56,7 +56,7 @@ Graduate any fog on the map that this decision makes specifiable.
 ### From the ticket 15 grilling, 30 Nov 2026
 
 - **The hand-off item above is now two buttons.** "Send to chat" merges Ask in the original chat and Tell the chat, and drafts from a flag, one doubt, or several ticked doubts. "Copy for a deep dive" stays separate. See [ticket 15](15-job-next-to-the-main-chat.md).
-- **Fact-check levels as a Setting:** Off, Notice (default), Check and Watch. This replaces the "tutor flags a claim" item above. Watch waits on [the Watch test](19-watch-test.md).
+- **Fact-check levels as a Setting:** Off, Notice (default), Check and Watch. They cover the tutor's own answers as well as the Source. This replaces the "tutor flags a claim" item above. Watch waits on [the Watch test](19-watch-test.md).
 - **GPT as Watch's checker,** after the Codex backend from [ticket 16](16-other-subscriptions.md) lands. It's more independent when checking a chat that Claude wrote. Public pages only, because Codex's web search opens pages without asking, which breaks the approval rule for private Source context. Sol uses a large share of the Plus limit, while Luna uses only a few percent.
 - **Sidebar order is open; Harsh hasn't chosen.** The test version shows the newest doubt first (`first-test-version/extension/panel.js:299`). v1 used page order.
   - Newest first: the doubt you just asked is at the top. But the panel runs backwards against the page, the labels and revision.
