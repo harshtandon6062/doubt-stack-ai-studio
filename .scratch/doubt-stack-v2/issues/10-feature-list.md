@@ -97,3 +97,6 @@ For the spec: suppress repeat warnings and prioritize material mistakes. A stric
     2. *Opposite jobs.* The lister should be generous (miss nothing) and the judge strict (flag only with evidence). One prompt asking for both pulls both ways and tends to nitpick or skim.
     3. *Focus.* A judge with a short list checks each item properly; one told to "find anything wrong" skims.
     - *Cost of the split:* a claim the lister misses never reaches the judge. Ticket 19 capped the list at 12 and didn't measure misses. Making the lister's model and its claim count Settings is the remedy: raise them when you want fewer misses and accept the cost.
+- **Tools (Q7, in progress):**
+  - **Subagents (the Agent tool) are in**, as a Setting, off by default. They let "Check this whole answer or page" check many claims at once, at a real cost to the Pro limit. The spec must show subagent tool calls nested in the "What I did" trace and check that `--restricted` and the deny rules hold inside a subagent.
+  - **The sandbox setup is its own task:** [ticket 20](20-bash-sandbox-setup.md) (AppArmor profile for bubblewrap, plus checking reads, writes and network). It doesn't block anything on the map.
