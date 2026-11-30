@@ -16,7 +16,6 @@ The review found these problems (checked against the code on 30 Nov):
 - Answer events update a doubt's latest Turn. Pressing Enter in a Follow-up skips the disabled Send button, so a second question during streaming takes over the running answer. Double-submitting the first doubt on a new page creates two Lesson objects with the same ID.
 - Same-tab navigation keeps the previous page's draft.
 - If loading a Lesson fails (over Chrome's 1 MB reply limit, or a corrupt `lesson.json`), the panel treats the page as having no Lesson. The next ask that day gets the same Lesson ID and overwrites `lesson.json`.
-
 - Panels in two windows each save the whole Lesson, so the last save wipes out the other window's doubts.
 - The store strips all URL fragments and replaces the saved page text on recapture, which can move a doubt away from its original Source.
 
