@@ -61,3 +61,7 @@ The answer should be a table of provider × route → each point above, plus a r
 - Codex's web search opens pages without asking. Either accept that, or try `web_search = "cached"`.
 
 **Not verified:** Gemini CLI with an AI Pro login (personal logins moved to `agy` on 18 Jun 2026), deny rules from the global agy settings file under ACP (not tried, because T3 uses that file), Codex's sandbox after the AppArmor fix, which Google tier the `agy` login is on, and OpenAI's data-use setting. The plan-use figures are rough.
+
+### Amended 30 Nov 2026 (ticket 15 session)
+
+- The answer quotes ticket 15's discussion, "confirm a flag with a web search or a stronger model". The grilling dropped that step. A flag needs evidence Harsh can check, with no separate confirmation (see ticket 15's "Settled so far"). A second provider is still useful as Watch's checker: see [ticket 10](10-feature-list.md) and [the Watch test](19-watch-test.md).

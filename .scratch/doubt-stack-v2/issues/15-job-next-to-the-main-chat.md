@@ -53,3 +53,27 @@ Whether each hand-off feature makes the v2 cut is for [Which features are in v2?
 - If the button opens the new chat tab itself, that tab's Lesson can link back to the doubt it came from.
 
 **Cheap test:** the test version's tutor prompt (`first-test-version/helper/prompt.mjs`) has neither the flag rule nor the reuse-the-passage's-terms rule. Adding both would let Harsh try them while studying, before this is settled.
+
+### Settled so far in the grilling, 29–30 Nov 2026 (ticket still open)
+
+Recorded as each one settled, so other sessions don't build from the discussion above. The last open points are Q10 onward.
+
+- **Role (Q1, reworded after "Doubt Stack is not a chat app"):** "Doubt Stack makes sure you understand what you're reading, and checks whether to trust it as closely as you choose. Whatever you're reading (a chat, an article, a PDF) stays the main thread, and Doubt Stack answers your doubts about it without taking over." Follow-ups that move the topic on get a brief answer, but Doubt Stack doesn't become where the topic carries on.
+- **Trust is part of the job, set by a fact-check level (Q2–Q3):**
+  - **Off:** explains only.
+  - **Notice (default):** flags the passage, or something the doubt depends on, only when it spots a problem while answering.
+  - **Check:** every doubt checks its passage and opens with a verdict: Holds, Tutor disagrees, or Couldn't check.
+  - **Watch:** see the next point.
+  - Checking a whole page or answer is an action you start, not a level.
+- **Watch (Q4–Q5):**
+  - Opt-in per Lesson, on any Source. For an AI chat it scans each new response once it finishes. For an article, one scan when the Lesson starts. For a long PDF, the parts you scroll to.
+  - A quick model lists the checkable claims, and the strong model (Opus 5.5) decides whether a flag is shown.
+  - At most 2–3 flags per response, as marks in the margin.
+  - Whether it ships waits on [Does Watch catch real mistakes without burying them in noise?](19-watch-test.md).
+  - "Watch everything I browse" (no Lesson) is out of scope: a different job, with every page sent to Claude.
+- **Evidence (Q6):** a flag needs evidence you can check: a quoted line from a source the tutor found, with its link; two places where the page contradicts itself, both quoted; or code or a calculation shown in full, run when sandboxed Bash is on. The tutor reads the whole saved page before showing a flag. Without evidence, the tutor adds at most "I'm not sure this holds, because X" inside the answer, and Watch shows nothing. **There is no separate confirmation step.** This replaces "confirm a flag with a web search or a stronger model" in the discussion above. In No context the tutor sees no passage, so there's nothing on the page to check (Harsh, 30 Nov).
+- **How a flag shows (Q7):** a "Tutor disagrees" block at the top of the answer, never "Correction", with the quoted claim, the evidence and one line on what the tutor thinks is right. Watch shows a margin mark that opens the same block. The passage keeps a small mark afterwards. Dismiss removes it and stops further flags on that passage in the Lesson.
+- **Hand-off: two buttons, both always edited and sent by Harsh (Q8–Q9):**
+  - **Send to chat**, on AI-chat pages. It drafts from what you picked. A flag gives "You said X, but [source] says Y. Which is right?" One doubt gives the passage, the questions of the doubts above it, and your question. Several ticked doubts give each question plus a one-line takeaway, ending "No need to re-explain these." Afterwards the doubt shows "Asked in the chat", and the reply isn't read back.
+  - **Copy for a deep dive** on any page. On AI-chat pages it can also open a new chat on the same site.
+  - Use Send to chat for what Doubt Stack can't fetch: Gemini and AI Studio uploads, the chat's working state (ChatGPT's code session, Project knowledge, memory), and answers you want in the chat's own thread.

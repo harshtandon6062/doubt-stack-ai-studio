@@ -52,3 +52,14 @@ Graduate any fog on the map that this decision makes specifiable.
 - In the v2 spec, spell out what each mode may include from the Source and earlier Turns, how it handles a partial capture or a long Lesson, and what changes when a Follow-up reuses a tutor process. Make the [No context decision](06-context-model-in-a-lesson.md) apply to both what is sent and what the tutor can read.
 - Before a tutor can use private Source context, include approval for both WebSearch and WebFetch in the implementation criteria.
 - For the first implementation milestone, verify that a doubt and a nested doubt reopen with their original passage and answers after switching tabs. See [Lesson reliability](17-lesson-reliability.md) and [inline-card implementation](18-inline-card-isolation-and-fallback.md).
+
+### From the ticket 15 grilling, 30 Nov 2026
+
+- **The hand-off item above is now two buttons.** "Send to chat" merges Ask in the original chat and Tell the chat, and drafts from a flag, one doubt, or several ticked doubts. "Copy for a deep dive" stays separate. See [ticket 15](15-job-next-to-the-main-chat.md).
+- **Fact-check levels as a Setting:** Off, Notice (default), Check and Watch. This replaces the "tutor flags a claim" item above. Watch waits on [the Watch test](19-watch-test.md).
+- **GPT as Watch's checker,** after the Codex backend from [ticket 16](16-other-subscriptions.md) lands. It's more independent when checking a chat that Claude wrote. Public pages only, because Codex's web search opens pages without asking, which breaks the approval rule for private Source context. Sol uses a large share of the Plus limit, while Luna uses only a few percent.
+- **Sidebar order is open; Harsh hasn't chosen.** The test version shows the newest doubt first (`first-test-version/extension/panel.js:299`). v1 used page order.
+  - Newest first: the doubt you just asked is at the top. But the panel runs backwards against the page, the labels and revision.
+  - Page order: it matches the page, the labels and how the Path and the index count "earlier". But a doubt asked later about an earlier section lands mid-list, so the panel has to scroll to it.
+  - In v2 most doubts sit in cards on the page, so this only matters for doubts in the panel.
+- **For the spec, caching when a mode sends part of the Source:** a cache read lands only where an earlier request saved a breakpoint, at a boundary between blocks. A Source cut at each passage in one block therefore never reuses the cache. If the spec cuts at the passage, send the Source in fixed sections (by heading or about 2k tokens) up to the section holding the passage. If it sends the whole snapshot, this doesn't apply.

@@ -56,4 +56,5 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
 
 - Ideas inspired by the teach skill: dropped by Harsh.
 - v1 bug fixes (reload loses your place, etc.): v2 is coming soon, so they aren't worth fixing in v1.
+- Watch on everything you browse: a background fact checker outside any Lesson. It's a different job from Doubt Stack's, and it would send every page you visit to Claude, your email and bank included. It could reuse the extension and helper as a separate tool later (Harsh, 30 Nov, in [What is Doubt Stack's job next to the main chat?](issues/15-job-next-to-the-main-chat.md)). Watch inside a Lesson stays in scope.
 - A free service for students paid by Harsh or a sponsor, or a paid product: ruled out in [Personal tool, product, or personal first?](issues/08-audience.md); either would be a fresh effort.
