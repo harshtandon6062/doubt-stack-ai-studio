@@ -1,7 +1,7 @@
 # What is Doubt Stack's job next to the main chat?
 
 Type: grilling
-Status: claimed
+Status: resolved
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
@@ -17,6 +17,43 @@ Settle:
 - vocabulary: in a Lesson on someone else's chat, the chat is the Source. Is there still a Main line inside Doubt Stack, and what does GLOSSARY.md call "the main chat"?
 
 Whether each hand-off feature makes the v2 cut is for [Which features are in v2?](10-feature-list.md). Which outside sources the tutor can read (connectors, full transcripts, files) is for [Context beyond the page](14-context-beyond-the-page.md).
+
+## Answer
+
+Resolved 29–30 Nov 2026 in a grilling with Harsh. Each point was recorded as it settled under "Settled so far" in the Comments (Q1–Q16). This is the decision.
+
+**Role** (for the tutor prompt and the spec): "Doubt Stack makes sure you understand what you're reading, and checks whether to trust it as closely as you choose. Whatever you're reading (a chat, an article, a PDF) stays the main thread, and Doubt Stack answers your doubts about it without taking over."
+
+**Trust is part of the job, set by a Fact-check level:**
+- **The levels:**
+  - **Off:** explains only.
+  - **Notice** (default): flags only when it spots a problem while answering.
+  - **Check:** checks every doubt's passage and opens with a verdict (Holds, Tutor disagrees, Couldn't check).
+  - **Watch:** opt-in. It scans the Source and the tutor's own answers without waiting for a doubt. A quick model lists claims, Opus 5.5 decides, and it shows at most 2–3 margin marks per response.
+- **Where it's set:** a default in Settings, plus an "Ask for a level on each new Lesson" toggle, on by default.
+- **Whether Watch ships** waits on [Does Watch catch real mistakes without burying them in noise?](19-watch-test.md).
+- **Evidence for a Flag:** a quoted line from a source with its link; two places where the page contradicts itself, both quoted; or code or a calculation shown in full. The tutor reads the saved page before showing one. There's no separate confirmation step. Without evidence there's no flag, only at most an "I'm not sure this holds, because X" line, and Watch shows nothing. In No context there's no passage, so nothing is checked against the page.
+- **How a Flag shows:** a "Tutor disagrees" block, never "Correction", with the quoted claim, the evidence and one line on what the tutor thinks is right. Watch shows a margin mark that opens the same block. The passage keeps a mark, and Dismiss stops further flags on it. The same rules apply to the tutor's own answers, but without Send to chat.
+- **Out of scope:** "Watch everything I browse" (on the map).
+
+**Hand-off: as far as two buttons, both always edited and sent by Harsh:**
+- **Send to chat**, on AI-chat pages. It drafts from a flag ("You said X, but [source] says Y. Which is right?"), from one doubt (the passage, the questions above it, and the question), or from several ticked doubts (each question with a one-line takeaway, ending "No need to re-explain these"). Afterwards the doubt shows "Asked in the chat", and the reply isn't read back.
+- **Copy for a deep dive**, on any page. On AI-chat pages it can also open a new chat on the same site.
+- **Out of scope:** sending on its own, syncing every doubt, sending full answers, and summaries after every Turn.
+
+**How the tutor talks:** it names the author ("the chat says…", "the article…") and never speaks as them, using "I" only for its own answers. It reuses the passage's terms, adding a more common name once in brackets when that helps.
+
+**Vocabulary (`GLOSSARY.md` updated):**
+- Main line is removed. Every Lesson sits on a Source, every question is a Doubt, and an Anchor can be a whole answer or the whole Source.
+- "The main chat" is now **Chat**: the live AI conversation a Source came from. Only AI-answer Sources have one, and hand-offs go to it.
+- Also added: **Tutor**, **Flag**, and **Fact-check level**.
+- [Ticket 6](06-context-model-in-a-lesson.md) has an amendment: read "main line" there as "the Source".
+
+**Handed on:**
+- [Which features are in v2?](10-feature-list.md): the two buttons, the levels Setting, GPT as Watch's checker after [ticket 16](16-other-subscriptions.md), sidebar order (open, no recommendation), and a caching note for the spec.
+- [Does Watch catch real mistakes without burying them in noise?](19-watch-test.md): the Watch test.
+- The map's deep-dive fog: whether a deep-dive Lesson links back to the doubt it came from.
+- **Cheap test, done:** the test version's tutor prompt has the Notice flag rule and the rules on how the tutor talks, and the helper is reinstalled.
 
 ## Comments
 
