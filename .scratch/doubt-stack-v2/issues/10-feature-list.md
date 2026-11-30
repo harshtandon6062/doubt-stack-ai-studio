@@ -1,7 +1,7 @@
 # Which features are in v2?
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 09, 15
 Map: [Doubt Stack v2](../map.md)
 
