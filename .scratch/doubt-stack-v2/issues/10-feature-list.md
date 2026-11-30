@@ -144,3 +144,4 @@ For the spec: suppress repeat warnings and prioritize material mistakes. A stric
   - **Out:** flashcards or a quiz from doubts (later; doubts do mark weak spots).
   - **When a Lesson gets its Topic:** see Q14.
 - **When a Lesson gets its Topic (Q14):** on the new-Lesson card (the one that asks for the Fact-check level), pre-filled with a guess: the Topic of earlier Lessons on the same site or chat, else one quick Haiku match of the Source's title against Topic names, else "No Topic". It never invents a Topic. The card can be skipped and never blocks the first doubt. "New Lesson on this Source" and deep-dive Lessons inherit the Topic of the Lesson they came from. The Topic can be changed any time from the Lesson list or the Lesson tab, and a new Topic can be created from the card.
+- **Side panel layouts (Q15):** References (default) and Copy are in; Copy reuses the Lesson tab's reader at panel width. **One chain at a time is out.** Panel order is settled in Q16.
