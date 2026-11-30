@@ -2,7 +2,7 @@
 
 Type: task
 Status: out of scope (build ticket for after the spec)
-Blocked by: 10, 17
+Blocked by: 10, 17, 22
 Map: [Doubt Stack v2](../map.md)
 
 ## Task
@@ -21,4 +21,4 @@ Implement the in-page placement and side-panel fallback from [ticket 13](13-wher
 
 ### Ruled out of the map's route, 30 Nov 2026
 
-This is implementation work, and the map is planning only: a task belongs on it only when it unblocks a decision, and this one doesn't. It moves to the map's Out of scope as the first build ticket after `/to-spec`. Whether live cards use a Shadow DOM block (ticket 13's prototype) or an extension-owned frame (this ticket's suggestion, to keep real answers and the Allow/Deny controls away from page scripts) is decided in the spec.
+This is implementation work, and the map is planning only: a task belongs on it only when it unblocks a decision, and this one doesn't. It moves to the map's Out of scope as the first build ticket after `/to-spec`. Whether live cards use a Shadow DOM block (ticket 13's prototype) or an extension-owned frame (this ticket's suggestion, to keep real answers and the Allow/Deny controls away from page scripts) is a decision, so it's [ticket 22](22-card-surface.md) on the map's route, not something to leave to the spec.
