@@ -10,7 +10,7 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
 
 ## Notes
 
-- **Domain:** a study reader on top of Claude. Vocabulary lives in [GLOSSARY.md](../../GLOSSARY.md) (Lesson, Topic, Main line, Turn, Doubt, Follow-up, Anchor, Source, Context model). How v1 works is in [CLAUDE.md](../../CLAUDE.md) and `src/doubt-stack.html`.
+- **Domain:** a study reader on top of Claude. Vocabulary lives in [GLOSSARY.md](../../GLOSSARY.md) (Lesson, Topic, Turn, Doubt, Follow-up, Anchor, Source, Context model). How v1 works is in [CLAUDE.md](../../CLAUDE.md) and `src/doubt-stack.html`.
 - **Skills:** grilling tickets call `grilling` and `domain-modeling`; update `GLOSSARY.md` as terms settle. Prototype tickets call `prototype`; research tickets call `research`.
 - **Planning only.** No v2 code on this map. Prototypes are throwaway and live in their own folders on `main` (one branch for the whole project). One exception: [First test version: does the platform work end to end?](issues/12-first-test-version.md) builds a small working version in `first-test-version/`, so Harsh can study with it before the spec.
 - **First implementation milestone.** Ask a doubt and a nested doubt, then reopen them with their original passages and answers after switching tabs. Track storage and Turn handling in [ticket 17](issues/17-lesson-reliability.md), then wire up [inline-card isolation and panel fallback](issues/18-inline-card-isolation-and-fallback.md) once [ticket 10](issues/10-feature-list.md) settles the first release.

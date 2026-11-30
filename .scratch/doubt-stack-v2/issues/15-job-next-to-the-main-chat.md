@@ -81,3 +81,4 @@ Recorded as each one settled, so other sessions don't build from the discussion 
 - **How the tutor talks (Q11), two standing prompt rules:**
   1. It names the author and never speaks as them: "the chat says…", "this answer…", "the article…". "I" is only for its own earlier answers ("in doubt 2 I said…").
   2. It reuses the passage's terms. If the chat says "memo table", so does the tutor. When a more common name helps, it adds it once in brackets: "the memo table (often called a cache)".
+- **No main line (Q12).** Every Lesson sits on a Source, and every question asked in Doubt Stack is a doubt. A question about a whole answer or the whole page ("summarise this answer") is a doubt anchored to all of it. `GLOSSARY.md` is updated: Lesson, Doubt, Anchor, Source, Path, Full context and Deep dive changed, and Main line was removed. [Ticket 6](06-context-model-in-a-lesson.md) has an amendment.

@@ -115,3 +115,7 @@ Resolved 10 Nov in a grilling with Harsh, checked against his v1 data (6 Lessons
 - [Which features are in v2?](10-feature-list.md): held doubts, the context-mode selector, deep dives.
 - [Where questions appear](07-where-questions-appear.md): mode selector and tag, a second doubt on an already-anchored line, asking again as a Follow-up, where deep dives and /btw show, held doubts.
 - Map fog: Topics (two real cross-Lesson misses), Long Lessons (summarised Path), Forking a Lesson (deep dives settle its context), Anchors that survive a new renderer (prompts are built from saved Turns).
+
+### Amended 30 Nov 2026 (ticket 15)
+
+Doubt Stack has no main line any more. Every Lesson sits on a Source, Doubt Stack doesn't teach on its own, and a question about a whole answer or the whole page is a doubt anchored to all of it ([What is Doubt Stack's job next to the main chat?](15-job-next-to-the-main-chat.md), Q12). In this ticket, read "main line" as "the Source". The main-line rows (the default of Path + index, and "Main-line Turn") now apply to doubts asked on the Source. What each mode includes from the Source is for the v2 spec (see [ticket 10](10-feature-list.md)).
