@@ -1,0 +1,16 @@
+# Arguments for `codex app-server` (codex 0.172.0) that gave the locked-down tutor in ticket 16.
+# Tools left: hosted web search, view_image, apply_patch (asks for approval), a clock, plus any
+# helper-defined dynamicTools. About 6.3k input tokens per turn.
+--disable shell_tool
+-c mcp_servers.node_repl.enabled=false     # Harsh's config adds this Node REPL; it runs outside any sandbox
+-c web_search="live"
+--disable multi_agent --disable multi_agent_v2 -c agents.enabled=false
+--disable computer_use --disable apps --disable plugins --disable skill_search
+--disable goals --disable sleep_tool --disable browser_use --disable image_generation
+-c include_environment_context=false
+-c skills.include_instructions=false
+
+# thread/start params:
+# {model, cwd: <Lesson folder>, sandbox: "read-only", approvalPolicy: "on-request", ephemeral: true,
+#  baseInstructions: <tutor prompt>, dynamicTools: [read_lesson_file]}   (dynamicTools needs initialize
+#  capabilities.experimentalApi = true)

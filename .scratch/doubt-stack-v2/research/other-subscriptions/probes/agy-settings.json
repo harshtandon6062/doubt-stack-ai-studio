@@ -1,0 +1,1 @@
+{"permissions":{"deny":["command(*)","write_file(*)","mcp(*)","execute_url(*)","download_url(*)","read_url(*)","read_file(.env)","read_file(.env.*)","unsandboxed(*)"]}}
