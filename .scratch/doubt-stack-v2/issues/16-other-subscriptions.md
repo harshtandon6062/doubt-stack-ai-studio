@@ -1,7 +1,7 @@
 # Can Doubt Stack use Harsh's ChatGPT and Gemini subscriptions, directly or through T3?
 
 Type: research
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
