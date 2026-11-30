@@ -1,7 +1,7 @@
 # Live cards: a Shadow DOM block or an extension-owned frame?
 
 Type: prototype
-Status: open
+Status: claimed
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
