@@ -138,6 +138,756 @@
         "Private_CleanKiB": 88792,
         "Private_DirtyKiB": 96516
       }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 540442,
+      "memory": {
+        "RssKiB": 187492,
+        "PssKiB": 184873,
+        "Private_CleanKiB": 88792,
+        "Private_DirtyKiB": 96040
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 600503,
+      "memory": {
+        "RssKiB": 187288,
+        "PssKiB": 184669,
+        "Private_CleanKiB": 88792,
+        "Private_DirtyKiB": 95836
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 660564,
+      "memory": {
+        "RssKiB": 188276,
+        "PssKiB": 185658,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94220
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 720573,
+      "memory": {
+        "RssKiB": 188684,
+        "PssKiB": 186066,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94628
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 780587,
+      "memory": {
+        "RssKiB": 189360,
+        "PssKiB": 186742,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 95304
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 840647,
+      "memory": {
+        "RssKiB": 188908,
+        "PssKiB": 186290,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94852
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 900708,
+      "memory": {
+        "RssKiB": 188788,
+        "PssKiB": 186170,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94732
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 960768,
+      "memory": {
+        "RssKiB": 188144,
+        "PssKiB": 185526,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94088
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1020785,
+      "memory": {
+        "RssKiB": 188204,
+        "PssKiB": 185586,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94148
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1080845,
+      "memory": {
+        "RssKiB": 188208,
+        "PssKiB": 185590,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94152
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1140892,
+      "memory": {
+        "RssKiB": 188216,
+        "PssKiB": 185598,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94160
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1200944,
+      "memory": {
+        "RssKiB": 188148,
+        "PssKiB": 185530,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94092
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1261004,
+      "memory": {
+        "RssKiB": 188172,
+        "PssKiB": 185554,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94116
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1321013,
+      "memory": {
+        "RssKiB": 188172,
+        "PssKiB": 185554,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94116
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1381029,
+      "memory": {
+        "RssKiB": 188236,
+        "PssKiB": 185618,
+        "Private_CleanKiB": 91396,
+        "Private_DirtyKiB": 94180
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1441089,
+      "memory": {
+        "RssKiB": 188720,
+        "PssKiB": 186102,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94472
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1501111,
+      "memory": {
+        "RssKiB": 188740,
+        "PssKiB": 186122,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94492
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1561163,
+      "memory": {
+        "RssKiB": 188724,
+        "PssKiB": 186106,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94476
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1621185,
+      "memory": {
+        "RssKiB": 188704,
+        "PssKiB": 186086,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94456
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1681196,
+      "memory": {
+        "RssKiB": 188704,
+        "PssKiB": 186086,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94456
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1741200,
+      "memory": {
+        "RssKiB": 188704,
+        "PssKiB": 186086,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94456
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1801210,
+      "memory": {
+        "RssKiB": 188716,
+        "PssKiB": 186098,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94468
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1861271,
+      "memory": {
+        "RssKiB": 188724,
+        "PssKiB": 186106,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94476
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1921332,
+      "memory": {
+        "RssKiB": 188740,
+        "PssKiB": 186122,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94492
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 1981345,
+      "memory": {
+        "RssKiB": 188740,
+        "PssKiB": 186122,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94492
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2041357,
+      "memory": {
+        "RssKiB": 188748,
+        "PssKiB": 186130,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94500
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2101410,
+      "memory": {
+        "RssKiB": 188768,
+        "PssKiB": 186150,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94520
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2161471,
+      "memory": {
+        "RssKiB": 188768,
+        "PssKiB": 186150,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94520
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2221521,
+      "memory": {
+        "RssKiB": 188768,
+        "PssKiB": 186150,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94520
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2281554,
+      "memory": {
+        "RssKiB": 188684,
+        "PssKiB": 186066,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94436
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2341588,
+      "memory": {
+        "RssKiB": 188760,
+        "PssKiB": 186142,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94512
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2401649,
+      "memory": {
+        "RssKiB": 188760,
+        "PssKiB": 186142,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94512
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2461709,
+      "memory": {
+        "RssKiB": 188780,
+        "PssKiB": 186162,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94532
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2521763,
+      "memory": {
+        "RssKiB": 188780,
+        "PssKiB": 186162,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94532
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2581822,
+      "memory": {
+        "RssKiB": 188784,
+        "PssKiB": 186166,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94536
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2641869,
+      "memory": {
+        "RssKiB": 188792,
+        "PssKiB": 186174,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2701910,
+      "memory": {
+        "RssKiB": 188792,
+        "PssKiB": 186174,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2761935,
+      "memory": {
+        "RssKiB": 188792,
+        "PssKiB": 186174,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2821972,
+      "memory": {
+        "RssKiB": 188792,
+        "PssKiB": 186174,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2882019,
+      "memory": {
+        "RssKiB": 188800,
+        "PssKiB": 186182,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94552
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 2942029,
+      "memory": {
+        "RssKiB": 188776,
+        "PssKiB": 186158,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94528
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3002085,
+      "memory": {
+        "RssKiB": 188776,
+        "PssKiB": 186158,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94528
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3062146,
+      "memory": {
+        "RssKiB": 188796,
+        "PssKiB": 186178,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94548
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3122206,
+      "memory": {
+        "RssKiB": 188796,
+        "PssKiB": 186178,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94548
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3182267,
+      "memory": {
+        "RssKiB": 188776,
+        "PssKiB": 186157,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94528
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3242323,
+      "memory": {
+        "RssKiB": 188736,
+        "PssKiB": 186117,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94488
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3302349,
+      "memory": {
+        "RssKiB": 188736,
+        "PssKiB": 186118,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94488
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3362364,
+      "memory": {
+        "RssKiB": 188224,
+        "PssKiB": 185605,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 93976
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3422392,
+      "memory": {
+        "RssKiB": 188284,
+        "PssKiB": 185666,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94036
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3482448,
+      "memory": {
+        "RssKiB": 188280,
+        "PssKiB": 185662,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94032
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3542502,
+      "memory": {
+        "RssKiB": 188756,
+        "PssKiB": 186138,
+        "Private_CleanKiB": 91588,
+        "Private_DirtyKiB": 94508
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3602555,
+      "memory": {
+        "RssKiB": 188276,
+        "PssKiB": 185658,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 93964
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3662614,
+      "memory": {
+        "RssKiB": 188276,
+        "PssKiB": 185658,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 93964
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3722675,
+      "memory": {
+        "RssKiB": 188276,
+        "PssKiB": 185658,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 93964
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3782708,
+      "memory": {
+        "RssKiB": 188848,
+        "PssKiB": 186230,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 94536
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3842725,
+      "memory": {
+        "RssKiB": 188812,
+        "PssKiB": 186194,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 94500
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3902733,
+      "memory": {
+        "RssKiB": 188852,
+        "PssKiB": 186234,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 94540
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 3962767,
+      "memory": {
+        "RssKiB": 188832,
+        "PssKiB": 186214,
+        "Private_CleanKiB": 91652,
+        "Private_DirtyKiB": 94520
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4022797,
+      "memory": {
+        "RssKiB": 188920,
+        "PssKiB": 186302,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4082817,
+      "memory": {
+        "RssKiB": 188920,
+        "PssKiB": 186302,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94544
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4142822,
+      "memory": {
+        "RssKiB": 188940,
+        "PssKiB": 186322,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94564
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4202883,
+      "memory": {
+        "RssKiB": 188940,
+        "PssKiB": 186322,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94564
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4262941,
+      "memory": {
+        "RssKiB": 188940,
+        "PssKiB": 186322,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94564
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4322988,
+      "memory": {
+        "RssKiB": 188896,
+        "PssKiB": 186278,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94520
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4383038,
+      "memory": {
+        "RssKiB": 188368,
+        "PssKiB": 185750,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 93992
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4443084,
+      "memory": {
+        "RssKiB": 188388,
+        "PssKiB": 185770,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94012
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4503088,
+      "memory": {
+        "RssKiB": 188368,
+        "PssKiB": 185750,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 93992
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4563113,
+      "memory": {
+        "RssKiB": 188368,
+        "PssKiB": 185750,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 93992
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4623171,
+      "memory": {
+        "RssKiB": 188368,
+        "PssKiB": 185750,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 93992
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4683223,
+      "memory": {
+        "RssKiB": 190184,
+        "PssKiB": 187566,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 95808
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4743283,
+      "memory": {
+        "RssKiB": 189212,
+        "PssKiB": 186594,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94836
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4803337,
+      "memory": {
+        "RssKiB": 188620,
+        "PssKiB": 186002,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94244
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4863384,
+      "memory": {
+        "RssKiB": 188624,
+        "PssKiB": 186006,
+        "Private_CleanKiB": 91716,
+        "Private_DirtyKiB": 94248
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4925212,
+      "memory": {
+        "RssKiB": 188872,
+        "PssKiB": 186254,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 94304
+      }
+    },
+    {
+      "phase": "idle-sample",
+      "elapsedMs": 4985221,
+      "memory": {
+        "RssKiB": 189740,
+        "PssKiB": 187122,
+        "Private_CleanKiB": 91908,
+        "Private_DirtyKiB": 95172
+      }
     }
   ],
   "state": "idling"
