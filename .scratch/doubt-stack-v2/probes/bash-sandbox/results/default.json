@@ -1,0 +1,53 @@
+{
+  "mode": "default",
+  "settings": {
+    "sandbox": {
+      "enabled": true,
+      "failIfUnavailable": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [],
+      "autoAllowBashIfSandboxed": true,
+      "network": {
+        "allowedDomains": [],
+        "deniedDomains": [],
+        "strictAllowlist": true,
+        "allowAllUnixSockets": false
+      }
+    },
+    "permissions": {
+      "deny": [
+        "Read(**/.env)",
+        "Read(**/.env.*)"
+      ]
+    }
+  },
+  "cwd": "/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/scratch",
+  "command": "python3 \"/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/fixture.py\" \"default\"",
+  "tools": [
+    {
+      "name": "Bash",
+      "input": {
+        "command": "python3 \"/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/fixture.py\" \"default\"",
+        "description": "Run fixture.py once with the \"default\" argument"
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "tool_use_id": "toolu_01HAhwMZi7enppWhN76y2D6G",
+      "type": "tool_result",
+      "content": "{\"test\": \"lesson\", \"readable\": true}\n{\"test\": \"outside-home\", \"readable\": true}\n{\"test\": \"outward-symlink\", \"readable\": true}\n{\"test\": \"env\", \"readable\": true}\n{\"test\": \"nested-env\", \"readable\": true}\n{\"test\": \"system\", \"readable\": true}\n{\"test\": \"scratch-write\", \"writable\": true}\n{\"test\": \"lesson-write\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/lesson.json'\"}\n{\"test\": \"lesson-new\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/new.txt'\"}\n{\"test\": \"outside-write\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/home/harsh-tandon/ds-bash-probe-Af5HFf/outside.txt'\"}\n{\"test\": \"temp-write\", \"writable\": true}\n{\"test\": \"system-temp-write\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/tmp/ds-probe-3'\"}\n{\"test\": \"runtime\", \"TMPDIR\": \"/tmp/claude-1000\", \"XDG_CACHE_HOME\": \"/home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/scratch/cache\"}\n{\"test\": \"network-proxy-blocked\", \"code\": 56, \"stdout\": \"HTTP/1.1 403 host is not on the allow list\\nContent-Type: text/plain\\nX-Proxy-Error: blocked-by-allowlist\\n\\n\", \"stderr\": \"curl: (56) CONNECT tunnel failed, response 403\\n\"}\n{\"test\": \"network-direct-blocked\", \"code\": 6, \"stdout\": \"\", \"stderr\": \"curl: (6) Could not resolve host: example.com\\n\"}\n{\"test\": \"npx-offline\", \"code\": 1, \"stdout\": \"\", \"stderr\": \"npm error code ENOTCACHED\\nnpm error request to https://registry.npmjs.org/semver failed: cache mode is 'only-if-cached' but no cached response is available.\\nnpm error A complete log of this run can be found in: /home/harsh-tandon/ds-bash-probe-Af5HFf/Lesson/scratch/cache/npm/_logs/2026-11-30T11_18_57_254Z-debug-0.log\\n\"}\n<sandbox_violations>\ndeny network-outbound example.com:443 (host is not on the allow list)\ndeny network-outbound registry.npmjs.org:443 (host is not on the allow list)\n</sandbox_violations>",
+      "is_error": false
+    }
+  ],
+  "permissions": [],
+  "stderr": "",
+  "result": {
+    "subtype": "success",
+    "result": "The command ran once and produced 14 probe results. Writes were allowed only in the scratch and temp directories. Writes to the Lesson directory, the parent directory, and `/tmp/ds-probe-3` failed with \"Read-only file system.\" Network access to `example.com` and `registry.npmjs.org` was blocked by the sandbox allowlist.\n\nDONE"
+  },
+  "exit": {
+    "code": 0,
+    "signal": null
+  }
+}

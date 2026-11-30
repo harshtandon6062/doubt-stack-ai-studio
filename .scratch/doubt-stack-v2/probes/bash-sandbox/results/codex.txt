@@ -1,0 +1,6 @@
+CODEX_SANDBOX_OK
+bwrap (unconfined)
+touch: cannot touch '/tmp/ds-codex-sandbox-forbidden': Read-only file system
+WRITE_BLOCKED
+curl: (6) Could not resolve host: example.com
+NETWORK_BLOCKED

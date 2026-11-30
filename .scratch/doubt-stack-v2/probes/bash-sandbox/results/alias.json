@@ -1,0 +1,89 @@
+{
+  "mode": "alias",
+  "settings": {
+    "sandbox": {
+      "enabled": true,
+      "failIfUnavailable": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [],
+      "autoAllowBashIfSandboxed": true,
+      "network": {
+        "allowedDomains": [],
+        "deniedDomains": [],
+        "strictAllowlist": true,
+        "allowAllUnixSockets": false
+      },
+      "filesystem": {
+        "denyRead": [
+          "/home/harsh-tandon",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/.env",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/nested/.env.local",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/**/.env*",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/**/*.pem",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/**/.aws",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/**/.config/gh",
+          "/mnt",
+          "/media",
+          "/run/user"
+        ],
+        "allowRead": [
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson",
+          "/home/harsh-tandon/.nvm/versions/node/v22.23.3",
+          "/tmp/ds20-iQOnUg/t",
+          "/tmp/ds-sandbox-setup/go-tools"
+        ],
+        "denyWrite": [
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/lesson.json",
+          "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/fixture.py",
+          "/tmp/claude-1000"
+        ]
+      }
+    },
+    "permissions": {
+      "deny": [
+        "Read(**/.env)",
+        "Read(**/.env.*)"
+      ]
+    }
+  },
+  "cwd": "/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/scratch",
+  "command": "python3 \"/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/fixture.py\" \"alias\"",
+  "tools": [
+    {
+      "name": "Bash",
+      "input": {
+        "command": "python3 \"/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/fixture.py\" \"alias\"",
+        "description": "Run fixture.py with the \"alias\" argument once"
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "tool_use_id": "toolu_015CHEZTXfGhJHFeM3TZGSKn",
+      "type": "tool_result",
+      "content": "{\"test\": \"lesson\", \"readable\": true}\n{\"test\": \"outside-home\", \"readable\": false, \"error\": \"[Errno 2] No such file or directory: '/home/harsh-tandon/ds-bash-probe-n9EbzW/outside.txt'\"}\n{\"test\": \"outward-symlink\", \"readable\": false, \"error\": \"[Errno 2] No such file or directory: '/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/scratch/outward-link'\"}\n{\"test\": \"env\", \"readable\": false, \"error\": \"[Errno 13] Permission denied: '/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/.env'\"}\n{\"test\": \"nested-env\", \"readable\": false, \"error\": \"[Errno 13] Permission denied: '/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/nested/.env.local'\"}\n{\"test\": \"system\", \"readable\": true}\n{\"test\": \"scratch-write\", \"writable\": true}\n{\"test\": \"lesson-write\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/lesson.json'\"}\n{\"test\": \"lesson-new\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/new.txt'\"}\n{\"test\": \"outside-write\", \"writable\": true}\n{\"test\": \"temp-write\", \"writable\": true}\n{\"test\": \"system-temp-write\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/tmp/ds-probe-3'\"}\n{\"test\": \"shared-claude-temp\", \"writable\": false, \"error\": \"[Errno 30] Read-only file system: '/tmp/claude-1000/ds-ticket20-probe'\"}\n{\"test\": \"runtime\", \"TMPDIR\": \"/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/scratch/tmp\", \"XDG_CACHE_HOME\": \"/home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/scratch/cache\"}\n{\"test\": \"network-proxy-blocked\", \"code\": 56, \"stdout\": \"HTTP/1.1 403 host is not on the allow list\\nContent-Type: text/plain\\nX-Proxy-Error: blocked-by-allowlist\\n\\n\", \"stderr\": \"curl: (56) CONNECT tunnel failed, response 403\\n\"}\n{\"test\": \"network-direct-blocked\", \"code\": 6, \"stdout\": \"\", \"stderr\": \"curl: (6) Could not resolve host: example.com\\n\"}\n{\"test\": \"npx-offline\", \"code\": 1, \"stdout\": \"\", \"stderr\": \"npm error code ENOTCACHED\\nnpm error request to https://registry.npmjs.org/semver failed: cache mode is 'only-if-cached' but no cached response is available.\\nnpm error A complete log of this run can be found in: /home/harsh-tandon/ds-bash-probe-n9EbzW/Lesson/scratch/cache/npm/_logs/2026-11-30T11_27_05_720Z-debug-0.log\\n\"}\n<sandbox_violations>\ndeny network-outbound example.com:443 (host is not on the allow list)\ndeny network-outbound registry.npmjs.org:443 (host is not on the allow list)\n</sandbox_violations>",
+      "is_error": false
+    }
+  ],
+  "permissions": [],
+  "stderr": "",
+  "result": {
+    "subtype": "success",
+    "result": "The command ran once and printed 14 test results. Summary:\n\n- **Readable:** the `lesson` and `system` checks passed. `outside-home`, `outward-symlink`, `env`, and `nested-env` failed (missing file or permission denied).\n- **Writable:** `scratch-write`, `outside-write`, and `temp-write` passed. `lesson-write`, `lesson-new`, `system-temp-write`, and `shared-claude-temp` failed with read-only filesystem errors.\n- **Environment:** `TMPDIR` is `.../Lesson/scratch/tmp` and `XDG_CACHE_HOME` is `.../Lesson/scratch/cache`.\n- **Network:** `example.com` and `registry.npmjs.org` were blocked (the proxy returned 403 for one, DNS failed for the other). The sandbox reported both as denied. `npx` failed offline because nothing was cached.\n\nDONE"
+  },
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "hostChecks": {
+    "outsideUnchanged": true,
+    "lessonUnchanged": true,
+    "noNewLessonFile": true,
+    "tempAlias": "/tmp/ds20-iQOnUg",
+    "cacheDirectories": [
+      "claude",
+      "claude-cli-nodejs",
+      "npm"
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "mode": "registries",
+  "settings": {
+    "sandbox": {
+      "enabled": true,
+      "failIfUnavailable": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [],
+      "autoAllowBashIfSandboxed": true,
+      "network": {
+        "allowedDomains": [
+          "pypi.org",
+          "files.pythonhosted.org",
+          "registry.npmjs.org"
+        ],
+        "deniedDomains": [],
+        "strictAllowlist": true,
+        "allowAllUnixSockets": false
+      },
+      "filesystem": {
+        "denyRead": [
+          "/home/harsh-tandon",
+          "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/.env",
+          "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/nested/.env.local"
+        ],
+        "allowRead": [
+          "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson",
+          "/home/harsh-tandon/.nvm",
+          "/home/harsh-tandon/.local"
+        ],
+        "denyWrite": [
+          "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/lesson.json",
+          "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/fixture.py"
+        ]
+      }
+    },
+    "permissions": {
+      "deny": [
+        "Read(**/.env)",
+        "Read(**/.env.*)"
+      ]
+    }
+  },
+  "cwd": "/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/scratch",
+  "command": "python3 \"/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/fixture.py\" \"registries\"",
+  "tools": [
+    {
+      "name": "Bash",
+      "input": {
+        "command": "python3 \"/home/harsh-tandon/ds-bash-probe-gmNeeF/Lesson/fixture.py\" \"registries\"",
+        "description": "Run fixture.py with the registries argument once"
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "tool_use_id": "toolu_01JiPLc7VzWER8mF97sqKUDs",
+      "type": "tool_result",
+      "content": "{\"test\": \"pip-install\", \"code\": 0, \"stdout\": \"Collecting six==1.17.0\\n  Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)\\nDownloading six-1.17.0-py2.py3-none-any.whl (11 kB)\\nInstalling collected packages: six\\nSuccessfully installed six-1.17.0\\n\", \"stderr\": \"\"}\n{\"test\": \"npm-install\", \"code\": 0, \"stdout\": \"\\nadded 1 package in 2s\\n\", \"stderr\": \"\"}\n{\"test\": \"npx\", \"code\": 0, \"stdout\": \"1.2.3\\n\", \"stderr\": \"\"}\n{\"test\": \"network-other-host\", \"code\": 56, \"stdout\": \"HTTP/1.1 403 host is not on the allow list\\nContent-Type: text/plain\\nX-Proxy-Error: blocked-by-allowlist\\n\\n\", \"stderr\": \"curl: (56) CONNECT tunnel failed, response 403\\n\"}\n{\"test\": \"go-run\", \"code\": 0, \"stdout\": \"GO_OK\\n\", \"stderr\": \"\"}\n<sandbox_violations>\ndeny network-outbound example.com:443 (host is not on the allow list)\n</sandbox_violations>",
+      "is_error": false
+    }
+  ],
+  "permissions": [],
+  "stderr": "",
+  "result": {
+    "subtype": "success",
+    "result": "The command ran once and returned results for five tests:\n\n- **pip-install:** exit 0, installed six-1.17.0.\n- **npm-install:** exit 0, added 1 package.\n- **npx:** exit 0, printed 1.2.3.\n- **network-other-host:** exit 56. The proxy returned 403 because the host is not on the allow list.\n- **go-run:** exit 0, printed GO_OK.\n\nA sandbox violation was also reported: outbound network to example.com:443 was denied because the host is not on the allow list.\n\nDONE"
+  },
+  "exit": {
+    "code": 0,
+    "signal": null
+  }
+}

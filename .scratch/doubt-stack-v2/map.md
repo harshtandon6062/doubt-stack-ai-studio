@@ -48,6 +48,8 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
 
 - [Does Watch catch real mistakes without burying them in noise?](issues/19-watch-test.md): Harsh graded Sonnet’s flags as 5 real / 3 trivial / 0 false, versus Opus’s 0 real / 1 trivial / 0 false. Sonnet passes the starting bar on 11 saved Lessons; keep opt-in Watch eligible with Haiku → Sonnet, with release scope left to ticket 10. The five useful flags cover four distinct issues; missed errors were not measured.
 
+- [Set up and check the Bash sandbox on Harsh's laptop](issues/20-bash-sandbox-setup.md): installed the scoped AppArmor profile; Claude and Codex sandboxes start. Claude can deny all reads except explicit Lesson/system/tool paths, preserve saved files with cwd and caches in scratch, restrict package registries, and send domain approvals to the helper. The helper must retain denied as well as allowed domains and redirect runtime temp files. Setup and 35 passing evidence checks in `probes/bash-sandbox/`.
+
 ## Not yet specified
 
 - **Topics and what carries across Lessons.** How a Topic groups Lessons (can a Lesson stand alone, can it move between Topics), and what one Lesson's tutor knows about the others (summaries, earlier doubts). Depends on whether Topics make the v2 feature cut. Evidence from v1: the two cases where the tutor said it couldn't see something both referred to an earlier FastAPI Lesson; no in-Lesson context mode fixes that.

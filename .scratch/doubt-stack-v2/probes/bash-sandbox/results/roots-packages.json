@@ -1,0 +1,110 @@
+{
+  "mode": "roots-packages",
+  "settings": {
+    "sandbox": {
+      "enabled": true,
+      "failIfUnavailable": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [],
+      "autoAllowBashIfSandboxed": true,
+      "network": {
+        "allowedDomains": [
+          "pypi.org",
+          "files.pythonhosted.org",
+          "registry.npmjs.org"
+        ],
+        "deniedDomains": [],
+        "strictAllowlist": true,
+        "allowAllUnixSockets": false
+      },
+      "filesystem": {
+        "denyRead": [
+          "/home/harsh-tandon",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/.env",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/nested/.env.local",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/**/.env*",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/**/*.pem",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/**/.aws",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/**/.config/gh",
+          "/mnt",
+          "/media",
+          "/run/user",
+          "/"
+        ],
+        "allowRead": [
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson",
+          "/home/harsh-tandon/.nvm/versions/node/v22.23.3",
+          "/tmp/ds20-1SjVe5",
+          "/tmp/ds-sandbox-setup/go-tools",
+          "/usr",
+          "/bin",
+          "/lib",
+          "/lib64",
+          "/etc/ssl",
+          "/etc/resolv.conf",
+          "/etc/nsswitch.conf",
+          "/etc/hosts",
+          "/etc/passwd",
+          "/etc/group",
+          "/dev",
+          "/proc"
+        ],
+        "denyWrite": [
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/lesson.json",
+          "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/fixture.py",
+          "/tmp/claude-1000"
+        ]
+      }
+    },
+    "permissions": {
+      "deny": [
+        "Read(**/.env)",
+        "Read(**/.env.*)"
+      ]
+    }
+  },
+  "cwd": "/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/scratch",
+  "command": "python3 \"/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/fixture.py\" \"roots-packages\"",
+  "tools": [
+    {
+      "name": "Bash",
+      "input": {
+        "command": "python3 \"/home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/fixture.py\" \"roots-packages\"",
+        "description": "Run fixture.py with the roots-packages argument"
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "tool_use_id": "toolu_01WvGVmjC37GJvGjCPRA3tPJ",
+      "type": "tool_result",
+      "content": "{\"test\": \"pip-install\", \"code\": 0, \"stdout\": \"Collecting six==1.17.0\\n  Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)\\nDownloading six-1.17.0-py2.py3-none-any.whl (11 kB)\\nInstalling collected packages: six\\nSuccessfully installed six-1.17.0\\n\", \"stderr\": \"\"}\n{\"test\": \"npm-install\", \"code\": 0, \"stdout\": \"\\nadded 1 package in 2s\\n\", \"stderr\": \"\"}\n{\"test\": \"npx\", \"code\": 0, \"stdout\": \"1.2.3\\n\", \"stderr\": \"\"}\n{\"test\": \"npx-cached-offline\", \"code\": 0, \"stdout\": \"1.2.3\\n\", \"stderr\": \"\"}\n{\"test\": \"pip-cached-wheel\", \"code\": 0, \"stdout\": \"Package index page cache location (pip v23.3+): /home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/scratch/cache/pip/http-v2\\nPackage index page cache location (older pips): /home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/scratch/cache/pip/http\\nPackage index page cache size: 23 kB\\nNumber of HTTP files: 6\\nLocally built wheels location: /home/harsh-tandon/ds-bash-probe-0dNFhN/Lesson/scratch/cache/pip/wheels\\nLocally built wheels size: 0 bytes\\nNumber of locally built wheels: 0\\n\", \"stderr\": \"\"}\n{\"test\": \"network-other-host\", \"code\": 56, \"stdout\": \"HTTP/1.1 403 host is not on the allow list\\nContent-Type: text/plain\\nX-Proxy-Error: blocked-by-allowlist\\n\\n\", \"stderr\": \"curl: (56) CONNECT tunnel failed, response 403\\n\"}\n{\"test\": \"go-run\", \"code\": 0, \"stdout\": \"GO_OK\\n\", \"stderr\": \"\"}\n<sandbox_violations>\ndeny network-outbound example.com:443 (host is not on the allow list)\n</sandbox_violations>",
+      "is_error": false
+    }
+  ],
+  "permissions": [],
+  "stderr": "",
+  "result": {
+    "subtype": "success",
+    "result": "The command ran once and exited with output for seven checks:\n\n- **pip-install:** succeeded (installed six 1.17.0)\n- **npm-install:** succeeded (added 1 package)\n- **npx:** succeeded (printed 1.2.3)\n- **npx-cached-offline:** succeeded (printed 1.2.3)\n- **pip-cached-wheel:** succeeded (reported the pip cache location and stats)\n- **network-other-host:** failed as expected. The proxy returned 403 because the host is not on the allow list (curl error 56).\n- **go-run:** succeeded (printed GO_OK)\n\nThe sandbox also logged a denied outbound connection to example.com:443 because that host is not on the allow list.\n\nDONE."
+  },
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "hostChecks": {
+    "outsideExists": true,
+    "tmpCanaryExists": true,
+    "outsideUnchanged": true,
+    "lessonUnchanged": true,
+    "noNewLessonFile": true,
+    "tempAlias": "/tmp/ds20-1SjVe5",
+    "cacheDirectories": [
+      "claude",
+      "claude-cli-nodejs",
+      "go",
+      "npm",
+      "pip"
+    ]
+  }
+}

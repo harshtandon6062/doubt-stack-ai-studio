@@ -1,0 +1,4 @@
+BWRAP_OK
+bwrap (unconfined)
+kernel.apparmor_restrict_unprivileged_userns = 1
+6a28107ed8dda6ff2dd17e81cc159364479742f0a90fa6861c19fdae7de3d2e4  /etc/apparmor.d/bwrap
