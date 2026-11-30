@@ -44,7 +44,7 @@ page ──Alt+click──▶ content.js (sentence.js finds the sentence; CSS.hi
 ```sh
 bash first-test-version/test/run-offline.sh      # offline reliability & browser panel checks with a fake tutor (no claude or Chrome profile needed)
 bash first-test-version/test/run.sh              # 31 browser checks plus the sandbox check (6 small claude calls on Haiku)
-bash first-test-version/test/run.sh --no-claude  # the 18 browser checks that don't call claude
+bash first-test-version/test/run.sh --no-claude  # the 23 browser checks that don't call claude
 HEADED=1 bash first-test-version/test/run.sh     # watch it in a window
 ```
 

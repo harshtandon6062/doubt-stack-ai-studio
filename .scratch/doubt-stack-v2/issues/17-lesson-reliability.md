@@ -1,7 +1,7 @@
 # Keep Lessons and Turns intact
 
 Type: task
-Status: open
+Status: resolved
 Map: [Doubt Stack v2](../map.md)
 
 ## Task
@@ -45,3 +45,13 @@ Fixes implemented in `first-test-version/`:
 - Run `bash first-test-version/helper/install.sh --keep-pin` and reload the unpacked extension.
 - Run `bash first-test-version/test/run.sh --no-claude` (and optionally a live sanity check of the first milestone: ask a doubt, ask a nested doubt, switch tabs, and reopen both).
 
+### Closing checks, 30 Nov 2026
+
+- The offline suite failed 5 of 11 on a fresh checkout because `test/fake-claude.mjs` was committed without its execute bit, and the helper runs it directly. Fixed in `3e185b2`. Now 11/11 reliability tests and 6/6 panel tests pass.
+- `helper/install.sh --keep-pin` reinstalled the helper and the extension and kept the pinned `claude` 2.1.332.
+- `test/run.sh --no-claude`: 23/23 browser checks pass in Chrome.
+- Harsh reloaded the extension and ran the live first-milestone check in his own Chrome. A doubt and a nested doubt both stayed through a tab switch and a reload, with their passages and answers.
+
+## Answer
+
+Done. Turns now route by an immutable `turnId` instead of the active Lesson, and a second ask can't take over a running answer. Drafts stay with their own tab and Source. Saves are locked, merged, atomic and backed up, and Lessons over 1 MB travel in chunks. Hash-routed Sources get separate Lessons, and every doubt keeps the snapshot it was asked against. Unfinished Turns come back as `interrupted`, with Retry. Every acceptance check passes offline with a fake tutor, and the first milestone passes live. v2 must pass the same acceptance checks. This unblocks [ticket 18](18-inline-card-isolation-and-fallback.md) on its ticket 17 side; it still waits on [ticket 10](10-feature-list.md).
