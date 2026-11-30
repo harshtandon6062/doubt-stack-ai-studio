@@ -1,7 +1,7 @@
 # Does Watch catch real mistakes without burying them in noise?
 
 Type: prototype
-Status: claimed
+Status: resolved
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
@@ -42,3 +42,16 @@ The throwaway [scanner and instructions](../prototypes/watch-test/README.md) ran
 All stages and the cached resume/report path ran successfully; both scripts pass `node --check`. One result put prose before its fenced JSON; parsing was fixed and that original response recovered without another inference. The resume reused completed calls. Unrecorded interrupted-call overhead is excluded from measurements. No extension or v2 code changed.
 
 This is a precision/noise trial on a small natural corpus, without a known-error baseline. Zero flags cannot establish recall, and the 12-candidate cap may miss mistakes. The evidence gate checks quotations, not the truth of the claimed contradiction; some model flags are inferential, making Harsh's grades necessary. Watch's inclusion and whether Sonnet works as well remain undecided. Ticket 10 stays unchanged, and ticket 19 stays claimed until the grades arrive.
+
+
+### Harsh's grades, 30 Nov 2026
+
+Harsh replied: “1,2,34-> real catch, 5,6,7,8 -> too trivial, 9->real catch”. “34” is read as F03 and F04. The durable [grades](../prototypes/watch-test/grades.json) feed the report generator, so regenerating the review sheet retains them. F01–F04 and F09 are real catches; F05–F08 are too trivial. There are no false flags.
+
+## Answer
+
+**Watch earned a place as an opt-in candidate; the tested split is Haiku → Sonnet, not a mandatory Opus checker.** Sonnet's 5 real catches out of 8 flags (62.5%) pass the starting bar, and no Lesson has a false flag. Three flags were too trivial. The 5 useful flag instances cover 4 distinct issues, because F02/F03 repeat the Claude-on-Mac issue in the Source and tutor text. Opus's only flag (F07, the WhatsApp attribution issue also raised by Sonnet as F08) was too trivial: 0 useful out of 1. On this corpus, the cheaper judge did better, while the stronger model held down volume by missing the useful catches found by Sonnet.
+
+The [graded review sheet](../prototypes/watch-test/review.md) contains every flag, its evidence, Harsh's grade, and per-Source tokens/time. Across 11 Lessons, the shared Haiku extraction used 58,198 input / 30,939 output tokens and 145.8 summed call seconds. Opus judging used 259,008 / 13,111 tokens and 207.4 seconds; Sonnet used 245,333 / 20,136 and 270.5 seconds. With extraction included, CLI API-equivalent estimates were $0.9774 for Opus's arm and $0.7216 for Sonnet's; these are not Pro-plan charges. Sonnet was cheaper but had more summed call time in this run. Interrupted-call overhead is unmeasured and excluded.
+
+This settles the experiment, not the final release scope: [ticket 10](10-feature-list.md) decides whether Watch ships in v2. Keep it eligible rather than dropping it for noise. The spec should handle repeated warnings and relevance, since 3/8 Sonnet flags were trivial. This is one run on 11 natural Lessons without a known-error baseline; missed errors and general model superiority are not established. No new scan or extension change was needed to record the grades.

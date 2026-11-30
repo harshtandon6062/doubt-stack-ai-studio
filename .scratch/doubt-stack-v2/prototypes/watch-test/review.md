@@ -1,8 +1,8 @@
 # Watch test — review sheet
 
-Status: awaiting Harsh’s grades. This is a throwaway experiment, not a v2 feature decision.
+Status: graded by Harsh, 30 Nov 2026. This is a throwaway experiment, not a v2 feature decision.
 
-Grade each flag **real catch**, **false flag**, or **too trivial**. You can reply here using the F IDs. Judge identity is recorded for the comparison; duplicate flags from the two judges can share a grade if they make the same claim with equivalent evidence. Zero flags does not prove a page correct.
+All nine grades are recorded in grades.json; the verdict follows the flags. Judge identity is recorded for the comparison; duplicate flags from the two judges can share a grade if they make the same claim with equivalent evidence. Zero flags does not prove a page correct.
 
 ## Method and limits
 
@@ -126,7 +126,7 @@ Saved 2026-11-29T12:16:26.489Z; 9 tutor answer(s).
 | Opus judge | 22810 / 1901 | 22.9 | 0 / 0 |
 | Sonnet judge | 10915 / 1809 | 15.2 | 1 / 0 |
 
-## Flags to grade
+## Graded flags
 
 ### F01: (57) YouTube
 
@@ -150,7 +150,7 @@ tutor:d1:turn1:
 
 > The title is truncated, so I can't tell more from the page.
 
-Harsh’s grade: **pending**
+Harsh’s grade: **real catch**
 
 ### F02: Computer use with AI agents - Claude
 
@@ -168,7 +168,7 @@ Evidence (external):
 
 [Evidence source](https://code.claude.com/docs/en/desktop)
 
-Harsh’s grade: **pending**
+Harsh’s grade: **real catch**
 
 ### F03: Computer use with AI agents - Claude
 
@@ -186,7 +186,7 @@ Evidence (external):
 
 [Evidence source](https://code.claude.com/docs/en/desktop)
 
-Harsh’s grade: **pending**
+Harsh’s grade: **real catch**
 
 ### F04: Computer use with AI agents - Claude
 
@@ -204,7 +204,7 @@ Evidence (external):
 
 [Evidence source](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/)
 
-Harsh’s grade: **pending**
+Harsh’s grade: **real catch**
 
 ### F05: No project / Use T3 Code in Chrome - T3 Code (Beta)
 
@@ -222,7 +222,7 @@ Evidence (external):
 
 [Evidence source](https://raw.githubusercontent.com/pingdotgg/t3code/main/docs/user/remote-access.md)
 
-Harsh’s grade: **pending**
+Harsh’s grade: **too trivial**
 
 ### F06: Strengths and weaknesses
 
@@ -240,7 +240,7 @@ Evidence (external):
 
 [Evidence source](https://openai.com/index/introducing-the-model-spec/)
 
-Harsh’s grade: **pending**
+Harsh’s grade: **too trivial**
 
 ### F07: whatapp usage in india - Google Search
 
@@ -263,7 +263,7 @@ page:
 > Families, housing societies, schools, and workplaces rely heavily on WhatsApp groups and calls for daily updates, notices, and scheduling. 
 > Business Standard
 
-Harsh’s grade: **pending**
+Harsh’s grade: **too trivial**
 
 ### F08: whatapp usage in india - Google Search
 
@@ -287,7 +287,7 @@ page:
 > Business Standard
 >  +1
 
-Harsh’s grade: **pending**
+Harsh’s grade: **too trivial**
 
 ### F09: Design an ATM Machine - LeetCode
 
@@ -309,7 +309,7 @@ tutor:d2:turn1:
 
 > The counts of notes can grow past that after many deposits
 
-Harsh’s grade: **pending**
+Harsh’s grade: **real catch**
 
 ## Arm totals (judge stages only)
 
@@ -319,4 +319,19 @@ Harsh’s grade: **pending**
 | Opus judge | 259008 / 13111 | 207.4 | 0.9503 | 1 |
 | Sonnet judge | 245333 / 20136 | 270.5 | 0.6945 | 8 |
 
-These are sums across calls, not wall-clock runtime or Pro charges. Each deployment arm also needs the shared Haiku extraction. Precision, false flags per Lesson and cheaper-arm equivalence remain **pending human grades**.
+These are sums across calls, not wall-clock runtime or Pro charges. Each deployment arm also needs the shared Haiku extraction. Grades and the interpretation of this comparison follow below when all flags have been graded.
+
+## Harsh’s grades and verdict
+
+Harsh graded F01, F02, F03, F04 and F09 as real catches; F05, F06, F07 and F08 as too trivial. No false flags. His “34” was interpreted as F03 and F04.
+
+| Judge | Real catches | Too trivial | False flags | Real / all flags |
+|---|---:|---:|---:|---:|
+| claude-opus-5-5 | 0 | 1 | 0 | 0/1 (0.0%) |
+| claude-sonnet-5-5 | 5 | 3 | 0 | 5/8 (62.5%) |
+
+Sonnet meets the starting bar: 5/8 flags are real catches, with no false flags on any Lesson. Opus does not: its only flag is too trivial. Sonnet’s five real flag instances cover four distinct issues: F02 and F03 repeat the same Claude-on-Mac issue in the Source and a tutor answer. Both judges’ WhatsApp flags (F07/F08) were too trivial. Overall: five real and four trivial flags, zero false flags.
+
+The cheaper split worked better on this corpus: Haiku → Sonnet found all the useful catches; Haiku → Opus found none. Keep Watch eligible as an opt-in v2 feature, using Haiku → Sonnet as the tested candidate. Ticket 10 still owns the release scope. Do not mandate Opus as the checker on the assumption that it will be better. This resolves ticket 19’s experiment, not the final release decision.
+
+The evidence is limited to one run on 11 saved Lessons: it does not establish missed-error rates, general model superiority or consistent performance on future Sources. Three of Sonnet’s eight flags were still trivial, so relevance and repeat suppression remain concerns for the spec.

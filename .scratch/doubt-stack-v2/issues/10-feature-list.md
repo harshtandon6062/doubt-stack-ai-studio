@@ -56,10 +56,17 @@ Graduate any fog on the map that this decision makes specifiable.
 ### From the ticket 15 grilling, 30 Nov 2026
 
 - **The hand-off item above is now two buttons.** "Send to chat" merges Ask in the original chat and Tell the chat, and drafts from a flag, one doubt, or several ticked doubts. "Copy for a deep dive" stays separate. See [ticket 15](15-job-next-to-the-main-chat.md).
-- **Fact-check levels as a Setting:** Off, Notice (default), Check and Watch. They cover the tutor's own answers as well as the Source. The Setting holds a default level (Notice) plus an "Ask for a level on each new Lesson" toggle, on by default. This replaces the "tutor flags a claim" item above. Watch waits on [the Watch test](19-watch-test.md).
+- **Fact-check levels as a Setting:** Off, Notice (default), Check and Watch. They cover the tutor's own answers as well as the Source. The Setting holds a default level (Notice) plus an "Ask for a level on each new Lesson" toggle, on by default. This replaces the "tutor flags a claim" item above. Watch’s [test is resolved](19-watch-test.md); see the graded result below.
 - **GPT as Watch's checker,** after the Codex backend from [ticket 16](16-other-subscriptions.md) lands. It's more independent when checking a chat that Claude wrote. Public pages only, because Codex's web search opens pages without asking, which breaks the approval rule for private Source context. Sol uses a large share of the Plus limit, while Luna uses only a few percent.
 - **Sidebar order is open; Harsh hasn't chosen.** The test version shows the newest doubt first (`first-test-version/extension/panel.js:299`). v1 used page order.
   - Newest first: the doubt you just asked is at the top. But the panel runs backwards against the page, the labels and revision.
   - Page order: it matches the page, the labels and how the Path and the index count "earlier". But a doubt asked later about an earlier section lands mid-list, so the panel has to scroll to it.
   - In v2 most doubts sit in cards on the page, so this only matters for doubts in the panel.
 - **For the spec, caching when a mode sends part of the Source:** a cache read lands only where an earlier request saved a breakpoint, at a boundary between blocks. A Source cut at each passage in one block therefore never reuses the cache. If the spec cuts at the passage, send the Source in fixed sections (by heading or about 2k tokens) up to the section holding the passage. If it sends the whole snapshot, this doesn't apply.
+
+
+### Watch test result from ticket 19, 30 Nov 2026
+
+Harsh graded all nine flags on the original 11 saved Lessons. Haiku → Sonnet produced 5 real catches and 3 trivial flags, with zero false flags; Haiku → Opus produced only 1 trivial flag. Sonnet meets ticket 19's starting bar. Its five useful flags cover four distinct issues, with one repeated across the page and a tutor answer. The cheaper split did better on this corpus; keep **opt-in Watch eligible for v2 with Haiku → Sonnet as the tested candidate**, rather than requiring Opus or dropping Watch for noise. This ticket still decides the release scope. [Full graded result, measurements and limits](../prototypes/watch-test/review.md).
+
+For the spec: suppress repeat warnings and prioritize material mistakes. A strict evidence requirement alone still allowed three trivial Sonnet flags. The trial did not measure missed errors and does not prove future performance or that Sonnet is always the better checker. Off / Notice (default) / Check stay as settled in ticket 15. No Watch implementation was added by this experiment.

@@ -1,0 +1,17 @@
+{
+  "gradedBy": "Harsh",
+  "date": "2026-11-30",
+  "originalReply": "1,2,34-> real catch, 5,6,7,8 -> too trivial, 9->real catch",
+  "interpretation": "34 means F03 and F04.",
+  "grades": {
+    "F01": "real catch",
+    "F02": "real catch",
+    "F03": "real catch",
+    "F04": "real catch",
+    "F05": "too trivial",
+    "F06": "too trivial",
+    "F07": "too trivial",
+    "F08": "too trivial",
+    "F09": "real catch"
+  }
+}
