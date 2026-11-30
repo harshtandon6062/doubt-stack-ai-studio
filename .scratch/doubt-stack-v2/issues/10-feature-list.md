@@ -1,7 +1,7 @@
 # Which features are in v2?
 
 Type: grilling
-Status: claimed
+Status: resolved
 Blocked by: 09, 15
 Map: [Doubt Stack v2](../map.md)
 
@@ -44,6 +44,32 @@ Ideas so far:
 
 Graduate any fog on the map that this decision makes specifiable.
 
+## Answer
+
+Resolved 30 Nov 2026 in a grilling with Harsh, Q1–Q17. Each point is recorded with its reasoning under "Settled in the grilling" in the Comments. The answer is a plain yes/no list (Q1); build order is for the spec.
+
+**In v2**
+- **Asking doubts:** an Anchor on a sentence, a selection, a whole answer, the whole Source or a picture (a snip box over any region of the page, or an element picker); several doubts on one passage (tabs plus "+ New doubt on this line"); held doubts and their tray; short question titles; reopening where you left off; Delete (subtree, Undo, labels keep their numbers); `/btw` (only the standing rules, deleted when closed, Undo, Keep).
+- **The Tutor's context:** Full context by default, "Only this thread" as an option, and `/btw`. Prompt order is rules, tools, Source, doubt log, tail, with nothing per-doubt above the Source. The doubt log is append-only in creation order; each entry is the question, answer, sources and Takeaway, never raw tool output. A token budget collapses the oldest doubts to question and Takeaway in batches. Huge Sources become a contents page plus the current part. One cache bookmark (see the ticket 21 correction). Automatic compaction is switched off. One `claude -p` process per open doubt.
+- **Fact-checking:** Off, Notice (default) and Check; Watch, opt-in per Lesson; "Check this whole answer or page".
+- **Models (all Settings):** the Tutor defaults to Sonnet 5.5; Watch's judge defaults to one level above the Tutor (Opus with a Sonnet or Opus Tutor, Sonnet with a Haiku Tutor) and its claim lister to Haiku. Watch's marks per response (3) and claims passed to the judge (12) are Settings too.
+- **Hand-off:** Send to chat; Copy for a deep dive, plus opening a new chat on the same site; a deep-dive Lesson links back to its doubt only when the button opened its tab; "New Lesson on this Source".
+- **Tools:** web search (never asks); WebFetch (opens freely for URLs from the question, search results or the Chat's citations, and in public Lessons; other URLs ask in private Lessons); read-only connectors (Gmail, Drive, Calendar, Sheets, Claude Docs, T3 threads), off by default with Allow/Deny on each call; GitHub through the helper; Bash in the sandbox, off by default, running without asking because reads are confined, writing only to `scratch/`; package installs from PyPI and npm (Setting, off, each install asks); Internet in Bash (Setting, off, each new domain asks); subagents (Setting, off, for speed); the "What I did" trace, blocked network calls included.
+- **The Lesson library and `@` references:** attached files and folders, pictures, other chats, other Lessons and connectors, read only when a doubt needs them. Reading other Lessons is a Setting, on by default. The Tutor writes only to the Lesson's `scratch/`, never to Harsh's folders. A Lesson becomes private when its Source or an attached item is private.
+- **Sources:** the saved snapshot; T3 threads read from T3; "Load the full chat" and "add another chat" buttons for claude.ai and ChatGPT; a PDF viewer built on PDF.js; Google Docs as a PDF export in that viewer, with an HTML reader copy as the alternative; Gemini and AI Studio as page text plus pictures.
+- **Organising and revising:** Topics (one or none per Lesson, chosen on the new-Lesson card with a guess); revision summaries from Takeaways, with an optional written summary and Markdown export; jumping between doubts and keyboard shortcuts; a preferences file; the Lesson tab; search across saved Lessons.
+- **The side panel:** References (default) and Copy layouts; page order that follows the page, with newest first as a Setting.
+- **Also:** the Tutor's rules on how it talks (ticket 15); math rendering with KaTeX; auto-fold on scroll as a Setting, on by default.
+
+**Out of v2:** anchoring between lines; editing a doubt; forking a Lesson as its own feature; Path + index; No context as a mode; GPT as Watch's checker; Gemini and AI Studio beyond page text and pictures; a shortcut outside Chrome; the Tutor writing to Harsh's folders; the One chain at a time layout; flashcards or a quiz; the bring-your-own-key and Codex backends (the dividing line is kept for later).
+
+**Handed on**
+- [Ticket 21](21-context-plumbing-checks.md) (research, in progress in another session): the facts the context design rests on. Its interim findings already changed the bookmark layout. Still to confirm there: that one bookmark at the end of the log reuses the previous request's prefix through lookback.
+- [Ticket 18](18-inline-card-isolation-and-fallback.md) is unblocked: it builds against this list.
+- `GLOSSARY.md`: Btw, Doubt log and Takeaway added; Path, Full context and Context mode reworded; Index removed. [Ticket 6](06-context-model-in-a-lesson.md) has two amendments.
+- The map's last fog (Topics, preferences, long Lessons, deep dives, revision summaries) is settled here.
+- Points marked "for the spec" in the Comments are design inputs for `/to-spec`.
+
 ## Comments
 
 ### Follow-up from the project review
@@ -71,7 +97,7 @@ Harsh graded all nine flags on the original 11 saved Lessons. Haiku → Sonnet p
 
 For the spec: suppress repeat warnings and prioritize material mistakes. A strict evidence requirement alone still allowed three trivial Sonnet flags. The trial did not measure missed errors and does not prove future performance or that Sonnet is always the better checker. Off / Notice (default) / Check stay as settled in ticket 15. No Watch implementation was added by this experiment.
 
-### Settled so far in the grilling, 30 Nov 2026 (ticket still open)
+### Settled in the grilling, 30 Nov 2026
 
 - **Shape of the answer (Q1):** a plain yes/no list: each idea is either in v2 or not. No release tiers. Build order inside v2 is left to the spec (and [ticket 18](18-inline-card-isolation-and-fallback.md) proceeds against the yes list).
 - **Asking doubts (Q2):**
@@ -146,3 +172,5 @@ For the spec: suppress repeat warnings and prioritize material mistakes. A stric
 - **When a Lesson gets its Topic (Q14):** on the new-Lesson card (the one that asks for the Fact-check level), pre-filled with a guess: the Topic of earlier Lessons on the same site or chat, else one quick Haiku match of the Source's title against Topic names, else "No Topic". It never invents a Topic. The card can be skipped and never blocks the first doubt. "New Lesson on this Source" and deep-dive Lessons inherit the Topic of the Lesson they came from. The Topic can be changed any time from the Lesson list or the Lesson tab, and a new Topic can be created from the card.
 - **Side panel layouts (Q15):** References (default) and Copy are in; Copy reuses the Lesson tab's reader at panel width. **One chain at a time is out.** Panel order is settled in Q16.
 - **Panel order (Q16):** page order by default. A new doubt scrolls into view, highlights briefly and takes the cursor. The panel follows the page as Harsh reads, showing the doubts on the passages in view; scrolling the panel pauses that, and "Follow page" resumes it. Newest first is a Setting.
+- **Loose ends (Q17):** in: the Tutor's rules on how it talks from ticket 15 (it names the author and reuses the passage's terms); math rendering with KaTeX, working while an answer streams and keeping anchors correct across formulas; **auto-fold on scroll, as a Setting, on by default** (Harsh, reversing the map's "optional extra for later"). Out: a bring-your-own-key backend and the Codex backend, with the dividing line around asking Claude kept so either can be added later.
+- **Correction from [ticket 21](21-context-plumbing-checks.md)'s interim findings (30 Nov):** on the Pro login Claude Code already places three cache markers, so only **one** caller bookmark fits (two gave HTTP 400 on Haiku and Sonnet). The two-bookmark layout in Q11–Q12 is replaced: one bookmark at the **end of the doubt log**, with each log entry its own content block, so the next doubt reuses the previous request's Source and log through the API's lookback over earlier block boundaries. If lookback doesn't hold on the pinned build, the bookmark goes at the end of the Source and the log is sent uncached. For huge Sources the order is contents page, current part, log, tail, under the same single bookmark; moving to another part rewrites that part and the log once. Also from ticket 21: launch the Tutor with `DISABLE_COMPACT=1`, and keep four warm processes with a ten-minute idle limit to start (four used about 736 MiB).

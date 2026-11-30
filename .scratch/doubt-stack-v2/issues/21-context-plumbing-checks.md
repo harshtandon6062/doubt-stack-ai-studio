@@ -21,3 +21,7 @@ Map: [Doubt Stack v2](../map.md)
 Claimed on `main`. [Pinned-build findings and evidence](../research/context-plumbing/findings.md) are recorded: compaction controls and manual dispatch checked; two explicit cache bookmarks fail on Haiku and Sonnet (one works through six Sonnet turns); child directory/deny/stdio restrictions and trace IDs checked; four-process memory measured. The Pro meter throttled both bounded trials, so an exact subscription discount remains unquantified.
 
 The original two-hour idle experiment was interrupted by a host reboot, not an observed Claude timeout. A replacement two-hour test is running under a background research task. Keep this ticket claimed until its actual result is reconciled into the findings and map.
+
+### From ticket 10, 30 Nov 2026
+
+Ticket 10 now uses one caller bookmark, placed at the end of the doubt log, with each log entry its own content block. Please also check that a following doubt in a fresh process (the same Source, one more log entry, a different tail) reads the previous request's Source and log from the cache through lookback, rather than rewriting them. If it doesn't, ticket 10 falls back to the bookmark at the end of the Source.
