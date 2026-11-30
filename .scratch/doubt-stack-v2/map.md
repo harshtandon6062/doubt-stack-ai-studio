@@ -14,7 +14,7 @@ Nothing is left to decide for v2: audience (personal tool or product), platform,
 - **Skills:** grilling tickets call `grilling` and `domain-modeling`; update `GLOSSARY.md` as terms settle. Prototype tickets call `prototype`; research tickets call `research`.
 - **Planning only.** No v2 code on this map. Prototypes are throwaway and live in their own folders on `main` (one branch for the whole project). One exception: [First test version: does the platform work end to end?](issues/12-first-test-version.md) builds a small working version in `first-test-version/`, so Harsh can study with it before the spec.
 - **Context plumbing research in progress ([ticket 21](issues/21-context-plumbing-checks.md)).** [Pinned-build evidence](research/context-plumbing/findings.md) rejects the proposed second cache bookmark: two caller markers produce five total and HTTP 400 on Haiku and Sonnet; one works through six Sonnet turns. Compaction controls, child restrictions and memory are checked. The replacement two-hour idle test is still running; Pro allowance weighting remains unquantified after usage-meter throttling.
-- **First implementation milestone.** Ask a doubt and a nested doubt, then reopen them with their original passages and answers after switching tabs. Track storage and Turn handling in [ticket 17](issues/17-lesson-reliability.md), then wire up [inline-card isolation and panel fallback](issues/18-inline-card-isolation-and-fallback.md) now that [ticket 10](issues/10-feature-list.md) has settled the feature list.
+- **First implementation milestone (after the spec).** Ask a doubt and a nested doubt, then reopen them with their original passages and answers after switching tabs. [Ticket 17](issues/17-lesson-reliability.md) fixed storage and Turn handling in the test version; [inline-card isolation and panel fallback](issues/18-inline-card-isolation-and-fallback.md) is the first build ticket once `/to-spec` has run (see Out of scope).
 - **v1 stays live as is.** No v1 bug fixes; v2 is coming soon. Behaviours worth keeping (like reopening where you left off) go on the v2 feature list instead.
 - **Standing preferences:**
   - No deadline. A few sessions a week.
@@ -58,6 +58,7 @@ Nothing. [Which features are in v2?](issues/10-feature-list.md) settled the last
 
 ## Out of scope
 
+- [Keep live inline cards isolated and preserve their state in the panel](issues/18-inline-card-isolation-and-fallback.md): implementation, not a decision, so it sits beyond this map's destination (the spec). It becomes the first build ticket after `/to-spec`. The one design question inside it, whether live cards are a Shadow DOM block or an extension-owned frame, goes into the spec (ruled out of the route 30 Nov, in a session after [ticket 10](issues/10-feature-list.md)).
 - Ideas inspired by the teach skill: dropped by Harsh.
 - v1 bug fixes (reload loses your place, etc.): v2 is coming soon, so they aren't worth fixing in v1.
 - Watch on everything you browse: a background fact checker outside any Lesson. It's a different job from Doubt Stack's, and it would send every page you visit to Claude, your email and bank included. It could reuse the extension and helper as a separate tool later (Harsh, 30 Nov, in [What is Doubt Stack's job next to the main chat?](issues/15-job-next-to-the-main-chat.md)). Watch inside a Lesson stays in scope.
