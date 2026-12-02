@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-02T16:44:45.582Z",
+  "browser": "158.0.8127.88",
+  "observations": [
+    {
+      "name": "fresh frame loading",
+      "result": {
+        "loaded": true,
+        "errors": []
+      }
+    },
+    {
+      "name": "shadow remove button then immediate typing",
+      "result": {
+        "attempt": 1,
+        "value": "Fresh draftxyz",
+        "focused": true
+      }
+    },
+    {
+      "name": "shadow remove button then immediate typing",
+      "result": {
+        "attempt": 2,
+        "value": "Fresh draftxyz",
+        "focused": true
+      }
+    },
+    {
+      "name": "shadow page-driven removal with caret in middle",
+      "result": {
+        "value": "Fxyzresh draft",
+        "focused": true
+      }
+    },
+    {
+      "name": "shadow follow-up field after removal",
+      "result": {
+        "value": "Follow-upxyz"
+      }
+    }
+  ],
+  "errors": []
+}

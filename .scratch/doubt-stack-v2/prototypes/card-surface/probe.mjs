@@ -129,6 +129,6 @@ try {
   results.errors.push(e.stack); console.error(e.message);
   for (const page of browser.contexts()[0].pages()) for (const frame of page.frames()) {console.log('FRAME', frame.url(), await frame.evaluate(() => document.body?.innerText.slice(0, 1000)).catch(() => 'unavailable'));}
 } finally {
-  await writeFile(here + 'observations.json', JSON.stringify(results, null, 2) + '\n');
+  await writeFile(here + (process.argv[2] || 'observations.json'), JSON.stringify(results, null, 2) + '\n');
   await browser.close(); chrome.kill(); server.close(); await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
 }

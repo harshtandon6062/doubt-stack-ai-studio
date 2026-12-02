@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-02T16:44:48.986Z",
+  "browser": "158.0.8127.88",
+  "observations": [
+    {
+      "name": "controlled schedule",
+      "result": {
+        "delayedHostMs": 200,
+        "originalWorkerUnchanged": true
+      }
+    },
+    {
+      "name": "fresh frame loading",
+      "result": {
+        "loaded": true,
+        "errors": []
+      }
+    }
+  ],
+  "errors": []
+}

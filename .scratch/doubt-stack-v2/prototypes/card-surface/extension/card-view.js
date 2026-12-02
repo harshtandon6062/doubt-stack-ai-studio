@@ -15,18 +15,28 @@ globalThis.DSCardView = {
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
     } else root.append(style);
     const wrap = doc.createElement('div'); wrap.className = 'ds'; root.append(wrap);
-    let state, lastKeep = {values: [], focus: null}, rendering = false;
+    let state, lastKeep = {values: [], focus: null}, lastEditorFocus = null, rendering = false;
     const snapshot = () => {
       const k = R.saveInputs(root);
       return {values: [...k.values], focus: k.focus};
     };
-    const emitAction = (action, payload = {}) => send({type: 'action', action, payload, keep: snapshot()});
+    const emitAction = (action, payload = {}) => {
+      const keep = snapshot();
+      // Clicking the probe's Remove button moves focus out of the textarea before
+      // click runs. Preserve the last editor's caret for this explicit recovery test.
+      if (action === 'remove' && !keep.focus && lastEditorFocus) keep.focus = {...lastEditorFocus};
+      send({type: 'action', action, payload, keep});
+    };
     // Trusted inputs are required on BOTH surfaces. This demonstrates the remaining read gap.
     for (const type of ['click', 'keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'submit', 'pointerdown', 'mousedown', 'change']) {
       root.addEventListener(type, e => { if (!e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     }
     for (const type of ['input', 'keyup', 'select', 'focusin']) root.addEventListener(type, () => {
-      if (!rendering) { lastKeep = snapshot(); send({type: 'inputs', keep: lastKeep}); }
+      if (!rendering) {
+        lastKeep = snapshot();
+        if (lastKeep.focus) lastEditorFocus = {...lastKeep.focus};
+        send({type: 'inputs', keep: lastKeep});
+      }
     });
     root.addEventListener('focusout', () => setTimeout(() => {
       const active = root instanceof ShadowRoot ? root.activeElement : doc.activeElement;
@@ -74,6 +84,8 @@ globalThis.DSCardView = {
         button('Allow', 'decision', {decision: 'Allow'}), button('Deny', 'decision', {decision: 'Deny'}),
         h('p', {class: 'probe-result', text: `Decision: ${state.decision || 'waiting'}`})));
       R.restoreInputs(root, {values: new Map(keep.values), focus: keep.focus});
+      if (keep.focus) lastEditorFocus = {...keep.focus};
+      else if (lastEditorFocus && ![...root.querySelectorAll('textarea[data-key]')].some(el => el.dataset.key === lastEditorFocus.key)) lastEditorFocus = null;
       rendering = false;
     }
     return {wrap, paint, text(msg) {

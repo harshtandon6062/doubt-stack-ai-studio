@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Doubt Stack PROTOTYPE: card surface (ticket 22)",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Throwaway Shadow DOM / extension frame comparison. Canned answers; no helper or real tool approvals.",
   "minimum_chrome_version": "128",
   "permissions": ["contextMenus", "scripting"],

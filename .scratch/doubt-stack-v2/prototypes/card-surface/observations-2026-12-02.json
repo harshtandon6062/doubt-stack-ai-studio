@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-02T16:44:51.197Z",
+  "browser": "158.0.8127.88",
+  "observations": [
+    {
+      "name": "frame typing and page keyboard capture",
+      "result": {
+        "value": "DRAFT_SECRET_22 typed",
+        "pageKeys": 0
+      }
+    },
+    {
+      "name": "page attempts to read frame",
+      "result": {
+        "contentDocument": null,
+        "exposedText": "Extension frame loading. Host connected: yes; frame load event: yes; card connected: no. Compare with Shadow DOM",
+        "hasRuntime": false
+      }
+    },
+    {
+      "name": "forged page postMessage",
+      "result": "Decision: waiting"
+    },
+    {
+      "name": "trusted frame approval",
+      "result": "Decision: Allow"
+    },
+    {
+      "name": "frame reinsertion during typing",
+      "result": {
+        "value": "DRAFT_SECRET_22 typedring_reload",
+        "pageKeys": 3,
+        "stats": "Ticket 22 · Extension frame · canned answers\n\nSame card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.\n\nUse extension frameUse Shadow DOMStream long answerRemove and put backShow mock approvalClose experiment\n\nFrame loads 2 · resizes 2 · page removals 1 · focus restores 1\n\nLast resize: 528px · reading-position drift: 0px · Frame connected through extension runtime"
+      }
+    },
+    {
+      "name": "draft across frame to shadow switch",
+      "result": "DRAFT_SECRET_22 typedring_reload"
+    },
+    {
+      "name": "page can read shadow draft",
+      "result": "DRAFT_SECRET_22 typedring_reload"
+    },
+    {
+      "name": "scripted shadow approval click",
+      "result": "Decision: Allow"
+    },
+    {
+      "name": "trusted shadow approval",
+      "result": "Decision: Deny"
+    },
+    {
+      "name": "streaming height and reading position",
+      "result": {
+        "frameHeight": 1982,
+        "contentHeight": 2037,
+        "readingDrift": 0
+      }
+    },
+    {
+      "name": "settled frame size",
+      "result": {
+        "frameHeight": 2535,
+        "contentHeight": 2535
+      }
+    },
+    {
+      "name": "nested doubt",
+      "result": "1.1\nNew doubt in 1\nCancel"
+    },
+    {
+      "name": "Esc cancels nested draft",
+      "result": 0
+    },
+    {
+      "name": "answer survives frame reload",
+      "result": {
+        "unchanged": true
+      }
+    },
+    {
+      "name": "Tab within frame",
+      "result": {
+        "tag": "BUTTON",
+        "text": "Ask"
+      }
+    },
+    {
+      "name": "copy event from frame answer",
+      "result": "A hash table maps a key to a bucket. A collision means two different keys reached the same bucket."
+    },
+    {
+      "name": "frame-src none plus Trusted Types",
+      "result": {
+        "url": "chrome-extension://mjmiplofjokodpdnbjfafjlgmigdagki/card.html",
+        "visible": true
+      }
+    },
+    {
+      "name": "all_frames srcdoc artifact-shaped page",
+      "result": {
+        "url": "chrome-extension://mjmiplofjokodpdnbjfafjlgmigdagki/card.html",
+        "visible": true
+      }
+    },
+    {
+      "name": "live Wikipedia",
+      "result": {
+        "title": "Hash table - Wikipedia",
+        "frameLoaded": true
+      }
+    }
+  ],
+  "errors": []
+}

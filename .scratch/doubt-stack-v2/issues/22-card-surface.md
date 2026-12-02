@@ -37,3 +37,15 @@ The [recorded browser probes](../prototypes/card-surface/observations.json) on C
 **Provisional recommendation:** extension frames for private drafts, answers and tool controls, with a runtime-only bridge. Use panel fallback for pages that remove cards; revisit the five-removals threshold in ticket 18. Do not promise continuous focus from reinsertion.
 
 **Still needed:** Harsh's comparison on claude.ai, ChatGPT, Gmail and a real claude.ai artifact, especially typing during page redraws, Tab across the frame boundary and copying/pasting. Browser access reported `The browser access host is unavailable`, so no signed-in checks were attempted. The ticket remains claimed, not resolved; the recommendation has not been accepted as the spec decision.
+
+### Live report and prototype fixes, 2 Dec 2026
+
+Harsh supplied the [Codex browser-agent report](../prototypes/card-surface/live-browser-report-2026-12-02.md). Frames stayed loading on Wikipedia, an existing Claude conversation, Gmail plain email, an HTML newsletter and inside a Claude artifact. Shadow DOM loaded on all five. ChatGPT was inaccessible to that browser, not tested. Shadow DOM editing worked; Wikipedia nested/long streaming and scroll recovery worked. Copying was inconclusive because the browser session clipboard was empty. The newsletter attached after its containing table, an existing placement limitation. The browser agent recommended Shadow DOM first; Harsh has not separately chosen that as the v2 decision.
+
+The reported Shadow DOM Remove-button focus bug was reproduced exactly: `Fresh draft` plus immediate `xyz` remained `Fresh draft`, unfocused. The button took focus before the snapshot. Fixed by remembering the prior editor and caret for that probe action, and restoring the correct input instead of always focusing the first draft. Targeted checks now pass twice for immediate typing, plus page-driven removal with a middle caret and removal in a Follow-up input.
+
+Fresh local frames loaded. A controlled browser probe delayed only the host's connection registration: the card arrived first, and the old worker never signalled ready. Fixed the worker to signal ready in either connection order. Both orders pass locally. **This reproduces the same loading symptom, but no live trace proves it caused the browser agent's failures.** The prototype now displays connection-stage diagnostics and a frame startup message for the narrow retry.
+
+The [2 Dec full recorder results](../prototypes/card-surface/observations-2026-12-02.json) still show the frame's privacy boundary, working local CSP/nested-frame fixtures and live Wikipedia, and stable reading position. The frame's separate reload typing gap remains: three keys went to the page during recovery. That gap is not fixed by these changes.
+
+**Next check:** reload the extension and Wikipedia, check whether the frame now connects, and confirm `Fresh draftxyz` stays focused after Shadow DOM's Remove button. If frames still stall, copy the new status before continuing. Keep this ticket claimed pending the corrected live comparison and Harsh's surface decision.

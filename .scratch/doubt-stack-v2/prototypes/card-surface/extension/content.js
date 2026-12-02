@@ -61,10 +61,22 @@
       return;
     }
     const token = crypto.randomUUID();
+    let hostConnected = false, documentLoaded = false;
+    const notice = card.notice = document.createElement('div'); notice.className = 'loading';
+    const noticeText = document.createElement('span');
+    function loadingStatus(reason = 'Extension frame loading') {
+      notice.hidden = false;
+      noticeText.textContent = `${reason}. Host connected: ${hostConnected ? 'yes' : 'no'}; frame load event: ${documentLoaded ? 'yes' : 'no'}; card connected: ${card.ready ? 'yes' : 'no'}. Compare with `;
+    }
+    const button = document.createElement('button'); button.textContent = 'Shadow DOM';
+    button.addEventListener('click', e => { if (e.isTrusted) { card.state.surface = 'shadow'; mount(card); } });
+    notice.append(noticeText, button); card.root.append(notice);
+    loadingStatus();
     const port = card.port = chrome.runtime.connect({name: `host:${token}`});
     port.onMessage.addListener(msg => {
       if (card.port !== port) return;
-      if (msg.type === 'ready') {
+      if (msg.type === 'host-connected') { hostConnected = true; if (!card.ready) loadingStatus(); }
+      else if (msg.type === 'ready') {
         card.ready = true; card.state.stats.loads++;
         card.state.stats.note = 'Frame connected through extension runtime';
         card.notice.hidden = true; paint(card);
@@ -74,15 +86,20 @@
         }
       } else if (msg.type === 'unloaded') {
         card.ready = false; card.state.stats.note = 'Frame document unloaded; waiting for reconnect';
+        loadingStatus('Card disconnected; waiting for reconnect');
       } else receive(card, msg);
     });
-    const notice = card.notice = document.createElement('div'); notice.className = 'loading';
-    notice.textContent = 'Extension frame loading. If it stays blank, compare with ';
-    const button = document.createElement('button'); button.textContent = 'Shadow DOM';
-    button.addEventListener('click', e => { if (e.isTrusted) { card.state.surface = 'shadow'; mount(card); } });
-    notice.append(button); card.root.append(notice);
+    port.onDisconnect.addListener(() => {
+      const reason = chrome.runtime.lastError?.message || 'Runtime port disconnected';
+      if (card.port !== port) return;
+      card.ready = false; hostConnected = false; loadingStatus(reason);
+    });
+    setTimeout(() => {
+      if (card.port === port && card.host.isConnected && !card.ready) loadingStatus('Frame not connected after 5 seconds; reload the extension and page, then retry');
+    }, 5000);
     const frame = card.frame = document.createElement('iframe');
     frame.title = 'Doubt Stack card surface prototype';
+    frame.addEventListener('load', () => { documentLoaded = true; if (!card.ready) loadingStatus(); });
     frame.src = chrome.runtime.getURL('card.html') + '#' + token;
     card.root.append(frame);
   }
@@ -176,9 +193,9 @@
         if (!card.block) continue;
       }
       place(card); card.missing = false;
-      // Shadow DOM keeps the actual inputs; a frame gets a new document and runtime port.
+      // Shadow DOM restores inputs synchronously; a frame gets a new document and runtime port.
       if (card.state.surface === 'shadow') {
-        paint(card); if (card.keep.focus) { card.view.focus(); card.state.stats.focusRestores++; }
+        paint(card); if (card.keep.focus) card.state.stats.focusRestores++;
       }
     }
   }).observe(document.documentElement, {childList: true, subtree: true});

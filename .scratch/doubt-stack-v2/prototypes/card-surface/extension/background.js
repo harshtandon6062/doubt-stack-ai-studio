@@ -15,7 +15,9 @@ chrome.runtime.onConnect.addListener(port => {
   pairs.set(key, pair);
   if (pair[role]) pair[role].disconnect();
   pair[role] = port;
-  if (role === 'card' && pair.host) pair.host.postMessage({type: 'ready'});
+  if (role === 'host') port.postMessage({type: 'host-connected'});
+  // Accept either arrival order, including a host whose card is already present.
+  if (pair.host && pair.card) pair.host.postMessage({type: 'ready'});
   port.onMessage.addListener(msg => {
     const other = pair[role === 'host' ? 'card' : 'host'];
     if (other) other.postMessage(msg);

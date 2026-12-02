@@ -51,6 +51,8 @@ Recorder: [`probe.mjs`](probe.mjs). Raw results: [`observations.json`](observati
 | Nested `srcdoc` fixture | Alt+click inside the child frame opened a working extension frame card. |
 | Live Wikipedia, Hash table | Frame card loaded and its draft was visible. |
 
+These are the original 30 Nov observations. Harsh supplied a later [live browser-agent report and follow-up diagnosis](live-browser-report-2026-12-02.md) on 2 Dec: frames stalled on the accessible sites, while Shadow DOM worked with a focus bug. That report supersedes the original pending-check list below for the interactions it actually covered.
+
 The browser access host offered no signed-in Chrome session (`The browser access host is unavailable`). These checks are therefore **pending**, not inferred from the fixtures:
 
 | Site | Live check still needed |
@@ -60,13 +62,19 @@ The browser access host offered no signed-in Chrome session (`The browser access
 | Gmail | Plain email and HTML newsletter; keyboard focus and copying. Do not send mail. |
 | claude.ai artifact | Alt+click inside the artifact's real sandboxed frame. The local `srcdoc` fixture is only a partial substitute. |
 
-## Provisional recommendation, awaiting Harsh's comparison
+## Decision still pending after the live report
 
-Use an **extension-owned frame for drafts, answers and approval controls**. The browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
+An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed, but the live stall needs a retry to establish whether that was its cause. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
 
 Resizing and ordinary keyboard work look viable. Reinsertion is the unresolved cost: the model survives but the frame document and focus do not survive continuously. Ticket 18 must not claim that putting it back in the same microtask guarantees uninterrupted typing. Prefer the panel on pages that repeatedly remove cards; how quickly to fall back and how to preserve focus during the change must be proved during implementation. The existing five-removals rule deserves revisiting after the live comparison.
 
-This is a recommendation, **not a resolved decision**. Ticket 22 stays claimed until the live-site checks and Harsh's feel comparison settle whether the frame's extra isolation is worth this cost.
+This is **not a resolved decision**. Ticket 22 stays claimed pending a corrected live-frame comparison and Harsh's choice. The 2 Dec Shadow DOM fix restores the previous editor and caret after the probe's Remove button takes focus; it does not remove the frame reload gap.
+
+## Retry the corrected prototype
+
+In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Try Wikipedia's frame first, then Shadow DOM's **Remove and put back** with `Fresh draft` followed immediately by `xyz`.
+
+A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 
 ## Re-run the recorder
 
@@ -77,7 +85,16 @@ npm --prefix first-test-version/test install
 node .scratch/doubt-stack-v2/prototypes/card-surface/probe.mjs
 ```
 
-Requires `/usr/bin/google-chrome`. Chrome and a local fixture server run only for the recorder and are closed afterward. Results overwrite `observations.json`. This is a focused evidence recorder, not a production regression suite.
+Requires `/usr/bin/google-chrome`. Chrome and a local fixture server run only for the recorder and are closed afterward. Results overwrite `observations.json`. This is a focused evidence recorder, not a production regression suite. An optional output filename preserves earlier evidence:
+
+```bash
+node .scratch/doubt-stack-v2/prototypes/card-surface/probe.mjs observations-2026-12-02.json
+node .scratch/doubt-stack-v2/prototypes/card-surface/recheck.mjs
+node .scratch/doubt-stack-v2/prototypes/card-surface/recheck.mjs --card-first
+node .scratch/doubt-stack-v2/prototypes/card-surface/bridge-recheck.mjs
+```
+
+The recheck scripts assert on the reported failures; the card-first browser variant delays only host registration in a temporary extension copy, then deletes it. See the [diagnosis and before/after results](live-browser-report-2026-12-02.md).
 
 ## Deliberate limits
 
