@@ -62,17 +62,27 @@ The browser access host offered no signed-in Chrome session (`The browser access
 | Gmail | Plain email and HTML newsletter; keyboard focus and copying. Do not send mail. |
 | claude.ai artifact | Alt+click inside the artifact's real sandboxed frame. The local `srcdoc` fixture is only a partial substitute. |
 
+## Latest manual check, 3 Dec 2026
+
+Harsh's [manual Wikipedia screenshot](screens/manual-frame-wikipedia-2026-12-03.png) shows a working **Extension frame** with the correct sentence quote and a draft. The browser agent's 0.0.2 retry still showed blank frames, with host connected / frame load event received / card not connected, and later a disconnected runtime port. Its Shadow DOM focus checks passed, including a middle caret. Chrome was reported as 158.0.8127.88, matching the local recorder.
+
+The failure is therefore an **unexplained discrepancy between the reported automated and manual runs**, not established incompatibility with Wikipedia or this Chrome version. Do not select Shadow DOM solely because the agent could not load the frame. Manual frame typing, streaming, copying and recovery still need comparison; the screenshot proves loading only.
+
+**No source highlight is drawn in this prototype.** The sentence is captured and shown as the card's quote, but the content script does not register a painted page highlight. This omission is independent of frame isolation; the source marks from ticket 13 still belong in v2.
+
+The [startup recorder](startup-recheck.mjs) checks a fresh DevTools installation, extension `runtime.reload`, and the strict-CSP fixture. All loaded locally ([results](startup-observations.json)). An attempted restart without reloading the DevTools-installed extension produced no injected shell, a different setup failure, so it is not evidence for the reported blank-frame bug.
+
 ## Decision still pending after the live report
 
-An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed, but the live stall needs a retry to establish whether that was its cause. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
+An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed. The browser agent still saw loading stalls, while Harsh subsequently demonstrated a working frame manually; the discrepancy between runs remains unexplained. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
 
 Resizing and ordinary keyboard work look viable. Reinsertion is the unresolved cost: the model survives but the frame document and focus do not survive continuously. Ticket 18 must not claim that putting it back in the same microtask guarantees uninterrupted typing. Prefer the panel on pages that repeatedly remove cards; how quickly to fall back and how to preserve focus during the change must be proved during implementation. The existing five-removals rule deserves revisiting after the live comparison.
 
-This is **not a resolved decision**. Ticket 22 stays claimed pending a corrected live-frame comparison and Harsh's choice. The 2 Dec Shadow DOM fix restores the previous editor and caret after the probe's Remove button takes focus; it does not remove the frame reload gap.
+This is **not a resolved decision**. Ticket 22 stays claimed pending the remaining frame interaction comparison and Harsh's choice. The 2 Dec Shadow DOM fix restores the previous editor and caret after the probe's Remove button takes focus; it does not remove the frame reload gap.
 
 ## Retry the corrected prototype
 
-In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Try Wikipedia's frame first, then Shadow DOM's **Remove and put back** with `Fresh draft` followed immediately by `xyz`.
+In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. The remaining checks are the frame's typing, streaming, copying and recovery on the real sites.
 
 A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 

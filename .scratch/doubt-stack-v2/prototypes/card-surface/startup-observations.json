@@ -1,0 +1,47 @@
+[
+  {
+    "label": "fresh DevTools install",
+    "browser": "158.0.8127.88",
+    "loaded": true,
+    "shell": "Extension frame loading. Host connected: yes; frame load event: no; card connected: no. Compare with Shadow DOM",
+    "frameSrc": "chrome-extension://99226fbf-ec15-4255-ab18-a905581993db/card.html#b18ab0e7-3452-468c-9a21-78f62d327b8b",
+    "frames": [
+      {
+        "url": "chrome-extension://mjmiplofjokodpdnbjfafjlgmigdagki/card.html#b18ab0e7-3452-468c-9a21-78f62d327b8b",
+        "text": "Ticket 22 · Extension frame · canned answers\n\nSame card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.\n\nUse extension frameUse Shadow DOMStream long answerRemove and put backShow mock approvalClose experiment\n\nFrame loads 1 · resizes 0 · page removals 0 · focus restores 0\n\nLast resize: 0px · reading-position drift: 0px · Frame connected through extension runtime\n\n"
+      }
+    ],
+    "errors": [],
+    "requests": []
+  },
+  {
+    "label": "after runtime.reload",
+    "browser": "158.0.8127.88",
+    "loaded": true,
+    "shell": "Extension frame loading. Host connected: yes; frame load event: no; card connected: no. Compare with Shadow DOM",
+    "frameSrc": "chrome-extension://99226fbf-ec15-4255-ab18-a905581993db/card.html#32e4c87b-33ea-406f-b77e-abc1a74fe306",
+    "frames": [
+      {
+        "url": "chrome-extension://mjmiplofjokodpdnbjfafjlgmigdagki/card.html#32e4c87b-33ea-406f-b77e-abc1a74fe306",
+        "text": "Ticket 22 · Extension frame · canned answers\n\nSame card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.\n\nUse extension frameUse Shadow DOMStream long answerRemove and put backShow mock approvalClose experiment\n\nFrame loads 1 · resizes 0 · page removals 0 · focus restores 0\n\nLast resize: 0px · reading-position drift: 0px · Frame connected through extension runtime\n\n"
+      }
+    ],
+    "errors": [],
+    "requests": []
+  },
+  {
+    "label": "after reload with strict CSP",
+    "browser": "158.0.8127.88",
+    "loaded": true,
+    "shell": "Extension frame loading. Host connected: yes; frame load event: no; card connected: no. Compare with Shadow DOM",
+    "frameSrc": "chrome-extension://99226fbf-ec15-4255-ab18-a905581993db/card.html#e2d9aabf-c377-4a88-abf4-4d0ddffa5d44",
+    "frames": [
+      {
+        "url": "chrome-extension://mjmiplofjokodpdnbjfafjlgmigdagki/card.html#e2d9aabf-c377-4a88-abf4-4d0ddffa5d44",
+        "text": "Ticket 22 · Extension frame · canned answers\n\nSame card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.\n\nUse extension frameUse Shadow DOMStream long answerRemove and put backShow mock approvalClose experiment\n\nFrame loads 1 · resizes 0 · page removals 0 · focus restores 0\n\nLast resize: 0px · reading-position drift: 0px · Frame connected through extension runtime\n\n"
+      }
+    ],
+    "errors": [],
+    "requests": []
+  }
+]

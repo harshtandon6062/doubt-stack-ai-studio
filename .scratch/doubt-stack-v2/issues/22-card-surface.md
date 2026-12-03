@@ -49,3 +49,15 @@ Fresh local frames loaded. A controlled browser probe delayed only the host's co
 The [2 Dec full recorder results](../prototypes/card-surface/observations-2026-12-02.json) still show the frame's privacy boundary, working local CSP/nested-frame fixtures and live Wikipedia, and stable reading position. The frame's separate reload typing gap remains: three keys went to the page during recovery. That gap is not fixed by these changes.
 
 **Next check:** reload the extension and Wikipedia, check whether the frame now connects, and confirm `Fresh draftxyz` stays focused after Shadow DOM's Remove button. If frames still stall, copy the new status before continuing. Keep this ticket claimed pending the corrected live comparison and Harsh's surface decision.
+
+### Version 0.0.2 retry and manual check, 3 Dec 2026
+
+Harsh supplied a second browser-agent report: Wikipedia frames still timed out on two fresh paragraphs. Both reported `Host connected: yes; frame load event: yes; card connected: no`, followed by `Runtime port disconnected` and `Host connected: no`. The interiors stayed blank and the browser agent could not access the extension Errors panel. Shadow DOM recovery passed three times with `Fresh draftxyz` and once with the caret before `draft` (`Fresh xyzdraft`), all focused. Chrome was reported as **158.0.8127.88**, the same version used locally.
+
+Then Harsh tried Alt+click himself. His [screenshot](../prototypes/card-surface/screens/manual-frame-wikipedia-2026-12-03.png) shows a working **Extension frame** on Wikipedia, with `Frame loads 1`, runtime connected, the captured sentence in a quote, and the draft/controls rendered. This establishes manual loading, not the remaining typing/streaming/copying/recovery checks. The browser-agent failure remains an unexplained discrepancy between runs; it does not establish a general frame, Wikipedia or Chrome incompatibility.
+
+The [startup recorder](../prototypes/card-surface/startup-recheck.mjs) also loaded the frame after fresh DevTools install, `runtime.reload` and with strict page CSP ([results](../prototypes/card-surface/startup-observations.json)). No further frame fix is claimed. An ordinary browser-restart attempt without reinstalling the DevTools-loaded extension had no injected shell, so that result was a different setup failure and was ruled out.
+
+Harsh noticed that his original sentence was not highlighted. That is expected in this reduced prototype: it stores/captures the Anchor and displays its quote, but does not register a source highlight. It is not a consequence of extension-frame isolation or a change to the v2 source-mark decision.
+
+**Remaining:** compare the working frame's interactions on the real sites and choose the surface. Do not repeat Shadow DOM's now-confirmed focus check or treat the browser-agent loading failure as a reason to ship Shadow DOM by itself.
