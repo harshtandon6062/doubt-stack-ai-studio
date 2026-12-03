@@ -72,9 +72,17 @@ The failure is therefore an **unexplained discrepancy between the reported autom
 
 The [startup recorder](startup-recheck.mjs) checks a fresh DevTools installation, extension `runtime.reload`, and the strict-CSP fixture. All loaded locally ([results](startup-observations.json)). An attempted restart without reloading the DevTools-installed extension produced no injected shell, a different setup failure, so it is not evidence for the reported blank-frame bug.
 
+## Latest built-in-browser test, 3 Dec 2026
+
+The desktop agent's [built-in-browser report](inbuilt-browser-report-2026-12-03.md) now provides a concrete denial: `Page.navigationBlocked` / `Blocked browser navigation by Browser Use URL policy` for extension-origin `card.html`, followed by `net::ERR_ABORTED`. Frames stayed `about:blank` on Wikipedia, Claude, ChatGPT and inside an artifact. This is a restriction of the tested `@Browser` session, not demonstrated site CSP or extension startup failure. Full CDP mode did not remove the navigation restriction. It does not retroactively establish the cause of the earlier Chrome-connector failures.
+
+Shadow DOM loaded on all four accessible surfaces and passed all eight forced-removal text/caret/focus checks. Copying remains inconclusive because the virtual clipboard was empty; Gmail message-body checks were rejected by automatic approval review and remain untested. Streaming grew the card, but stable reading position below it is not proved: ChatGPT's following paragraph moved 291 px with fixed scroll offset.
+
+Use the report's Shadow DOM recommendation **for testing inside `@Browser`**. The v2 decision still needs the ordinary-browser frame interaction comparison. Harsh's manual screenshot proves frame loading there; local probes verify its privacy boundary and also show the reload typing gap. No further frame patch is indicated by the built-in browser's policy denial, and the test should not bypass that policy or put private answers/approvals into the page just to satisfy the tool.
+
 ## Decision still pending after the live report
 
-An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed. The browser agent still saw loading stalls, while Harsh subsequently demonstrated a working frame manually; the discrepancy between runs remains unexplained. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
+An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed. Harsh demonstrated a working frame manually. The latest built-in-browser CDP trace identifies a Browser Use URL-policy denial there; the earlier external Chrome connector failures remain unexplained. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
 
 Resizing and ordinary keyboard work look viable. Reinsertion is the unresolved cost: the model survives but the frame document and focus do not survive continuously. Ticket 18 must not claim that putting it back in the same microtask guarantees uninterrupted typing. Prefer the panel on pages that repeatedly remove cards; how quickly to fall back and how to preserve focus during the change must be proved during implementation. The existing five-removals rule deserves revisiting after the live comparison.
 
@@ -82,7 +90,7 @@ This is **not a resolved decision**. Ticket 22 stays claimed pending the remaini
 
 ## Retry the corrected prototype
 
-In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. The remaining checks are the frame's typing, streaming, copying and recovery on the real sites.
+In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. The remaining checks are the frame's typing, streaming, copying and recovery on the real sites in ordinary Chrome. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
 
 A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 
