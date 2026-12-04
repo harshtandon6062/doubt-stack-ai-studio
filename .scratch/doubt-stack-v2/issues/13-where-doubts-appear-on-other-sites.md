@@ -154,7 +154,7 @@ Not checked: a doubt asked while claude.ai or Gemini is still writing, and ChatG
 
 ### Implementation follow-up
 
-[Ticket 18](18-inline-card-isolation-and-fallback.md) tracks the live version of this design. It covers keeping real tutor content in extension-owned UI and preserving the same draft or answer when the card moves to the panel.
+[Ticket 18](18-inline-card-isolation-and-fallback.md) tracks the live version of this design. Following ticket 22's decision below, it covers live Shadow DOM cards, extension-owned tool approvals and preserving the same draft or answer when the card moves to the panel.
 
 ### Amended 30 Nov 2026 (project review)
 
@@ -162,5 +162,7 @@ Not checked: a doubt asked while claude.ai or Gemini is still writing, and ChatG
 - **No prototype variant matches this decision exactly.** B keeps cards in the page but falls back to the panel only after repeated removals. D falls back on overflow but also sends chat sites to the panel. The decision is B's placement with D's overflow and missing-passage triggers.
 
 ### Surface requirement amended by ticket 22, 4 Dec 2026
+
+**Site scope confirmed by Harsh:** support any site where Chrome permits extension access, without a Doubt Stack site allowlist. Make the functionality work first; further security hardening is deferred. Keep the existing panel fallback for unsupported surfaces. No separate allowlist/trust ticket is required before the spec.
 
 [Ticket 22](22-card-surface.md) settles the surface choice as **Shadow DOM for inline questions, answers and drafts**, favoring fewer likely browser integration issues under Harsh's delegated choice. This supersedes the 30 Nov blanket requirement that all real card text be unreadable by the page. Inline text is page-readable and changeable; trusted-event checks do not make it private. Keep authoritative state in the extension/helper and retain the existing panel option for content that should stay out of the page. **Real tool requests and Allow/Deny controls remain in extension-owned panel UI.** The prototype's inline mock approval is not the production approval flow. [Ticket 18](18-inline-card-isolation-and-fallback.md) now reflects this boundary and still owns placement/state recovery and panel fallback after the spec.

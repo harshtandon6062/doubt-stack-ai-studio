@@ -110,9 +110,15 @@ Harsh corrected the previous confirmation: the streaming flicker **is not solved
 
 He reports that everything else works the same on the other sites, is comfortable with either surface, and delegates the choice: choose Shadow DOM if extension frames are likely to cause more issues; otherwise choose frames. This is broad manual feedback, not a new per-site automated test matrix. No further prototype flicker fix or comparison is required to make this decision.
 
+### Explicit all-sites decision, 4 Dec 2026
+
+Harsh: "i am going with showdow dom but i am keeping it working on any site because securiy is not  my priorigty right now, i want to make it work first then i will make it secure". Record Shadow DOM without a site allowlist as the v2 requirement. Security hardening is deferred rather than another prerequisite for the spec. The existing tool-approval flow and helper/tool restrictions are not changed by this card-surface and site-scope decision.
+
 ## Answer
 
 **Use Shadow DOM for v2's inline questions, answers and drafts. Keep real tool approvals in the extension panel.**
+
+**Site scope, explicitly confirmed by Harsh on 4 Dec 2026:** keep Doubt Stack available on any site where Chrome permits extension access, with no Doubt Stack site allowlist or starter-site restriction. Harsh chooses working functionality first and defers further security hardening; he accepts the page-readable inline-content tradeoff described below. This is his direct choice, superseding the earlier proposal to make Shadow DOM conditional on an allowlist. No separate allowlist/trust ticket or further frame comparison blocks the spec. Browser permission requirements, unsupported surfaces and the existing panel fallback still apply; supporting any site is not a claim that every page can host an inline card.
 
 For this application, extension frames are likely to require more work to keep browser interactions reliable. The prototype needed a ready handshake in either connection order, port recovery after worker shutdown, asynchronous height reporting and scroll compensation. Actual frame document replacement also exposed a typing gap. Shadow DOM avoids the separate card document, frame-height bridge and frame-specific focus recovery. It still needs state recovery, event containment and panel fallback when the host page redraws or removes the card. This is an engineering judgment from the prototype, not a measured prediction of future bug counts.
 

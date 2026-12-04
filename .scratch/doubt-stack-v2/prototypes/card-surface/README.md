@@ -92,6 +92,8 @@ Harsh's [manual Wikipedia report](manual-idle-report-2026-12-04.md) confirms rea
 
 ## Final decision, 4 Dec 2026
 
+**Explicit site scope:** Harsh chooses Shadow DOM on any site where Chrome permits extension access, without a Doubt Stack allowlist or starter-site restriction. Working functionality comes first; further security hardening is deferred. No additional allowlist ticket or frame comparison is a prerequisite for the spec. This does not change the existing tool-approval flow or panel fallback.
+
 **Choose Shadow DOM for inline questions, answers and drafts.** Harsh is comfortable with either surface and asks for the choice likely to produce fewer issues. The frame prototype has more integration failure points: startup pairing, worker/port recovery, streamed height reporting, scroll compensation and document-reload focus recovery. Shadow DOM avoids the separate card document and height bridge. Both surfaces still need state preservation and panel fallback. This is a project-specific maintenance judgment, not a guarantee about future bug counts.
 
 The frame's privacy advantage remains real: the probe could read the Shadow DOM draft from the page, but not the frame draft. The choice deliberately accepts that inline text is page-readable and changeable, superseding the earlier blanket real-content-isolation requirement. Keep authoritative Lesson/Turn/draft state in extension/helper code and the existing panel option for content that should stay out of the page. **Real tool requests and Allow/Deny controls stay in extension-owned panel UI.** Trusted events do not turn Shadow DOM into a privacy boundary, and the prototype's inline mock approvals are not the production flow.
