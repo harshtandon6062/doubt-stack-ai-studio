@@ -1,0 +1,22 @@
+{
+  "name": "doubt-stack-local-chatgpt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Ubuntu Doubt Stack with Sign in with ChatGPT, streaming replies, and saved lesson files.",
+  "scripts": {
+    "start": "bash start.sh",
+    "dev": "bash start.sh",
+    "build": "bash -n start.sh && node --check src/server.mjs && node --check src/auth.mjs && node --check src/files.mjs && node --check src/render.mjs && node --check src/storage.mjs && node --check src/stream.mjs && node --check src/client.js",
+    "lint": "bash -n start.sh && node --check src/server.mjs && node --check src/auth.mjs && node --check src/files.mjs && node --check src/render.mjs && node --check src/storage.mjs && node --check src/stream.mjs && node --check src/client.js",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "python3 tests/test_flows.py"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "jose": "6.2.19",
+    "marked": "12.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

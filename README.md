@@ -16,3 +16,6 @@ This repository includes three minimal, zero-dependency files solely so it boots
 These files do not affect `src/doubt-stack.html`, `tests/run.sh`, or artifact publishing, and can be deleted or replaced once v2 implementation begins.
 
 
+## Local ChatGPT app
+
+The separate [local-chatgpt/](local-chatgpt/README.md) project runs Doubt Stack on Ubuntu with Sign in with ChatGPT. It has its own dependencies, launcher, and tests. From the repository root, run `cd local-chatgpt && npm start`. The root Node project keeps its original commands.

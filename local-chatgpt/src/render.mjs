@@ -1,0 +1,29 @@
+import fs from 'node:fs';
+const source = new URL('../../src/doubt-stack.html', import.meta.url);
+function replaceOnce(text, from, to) {
+  if (text.split(from).length !== 2) throw new Error('The shared reader changed; update the local adapter: ' + from.slice(0, 60));
+  return text.replace(from, to);
+}
+export function renderPage() {
+  let html = fs.readFileSync(source, 'utf8');
+  html = html.replace('https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js', '/vendor/marked.js')
+    .replace('https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js', '/vendor/purify.js');
+  html = replaceOnce(html, 'Tap any sentence to ask Claude about it.', 'Tap any sentence to ask GPT about it.');
+  html = replaceOnce(html, 'const c = window.claude;', 'const c = window.doubtStackLocal;');
+  // Keep artifact settings in a separate namespace from this local installation.
+  html = html.replaceAll("'ds.'", "'ds.local.'");
+  html = replaceOnce(html, "    p.append(seg('Doubt answers'", "    /* Local model controls replace the artifact tier controls.\n    p.append(seg('Doubt answers'");
+  html = replaceOnce(html, '    const notes = h(\'textarea\'', "    */\n    window.doubtStackLocal.settings(p, h);\n    const notes = h('textarea'");
+  html = replaceOnce(html, "modelTier: n.parent ? settings.doubtTier : settings.mainTier,", "kind: n.parent ? 'doubt' : 'lesson', sessionId: sess.example ? null : sess.id,");
+  html = replaceOnce(html, "  S = sess; mode = 'session';", "  S = sess; mode = 'session'; window.doubtStackLocal.enterSession(sess);");
+  html = replaceOnce(html, "  S = makeExample(); mode = 'start';", "  S = makeExample(); mode = 'start'; window.doubtStackLocal.home();");
+  html = replaceOnce(html, '\ngoStart();', '\nwindow.doubtStackLocal.setStableScroll(withStableScroll);\ngoStart();');
+  html = replaceOnce(html, "t.err = code === 'cancelled' ? null : code;", "t.err = code === 'cancelled' ? null : window.doubtStackLocal.describeError(e);");
+  html = replaceOnce(html, 'ERR[t.err] || ERR.upstream_error', 't.err || ERR.upstream_error');
+  html = replaceOnce(html, "if (RETRYABLE.has(t.err) && canRetry(n, i))", "if (canRetry(n, i))");
+  html = html.replace(/<link rel="stylesheet" href="https:\/\/fonts.googleapis.com[^>]+>/, '');
+  html = html.replace('<main id="main">', '<main id="main"><section id="local-account" class="notice" aria-label="ChatGPT account"></section>');
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+    '<style>body{margin:0}[hidden]{display:none!important}#local-account{margin:14px 0;display:grid;gap:10px;overflow-wrap:anywhere}.local-actions{display:flex;flex-wrap:wrap;gap:8px}.local-select{width:100%;max-width:100%;padding:9px;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:8px}.chatgpt-signin{background:#000!important;color:#fff!important;border-color:#000!important;min-height:40px}#local-error{white-space:pre-wrap;color:var(--danger);font-size:.85rem}.local-dialog{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:12px;max-width:min(90vw,30rem)}.local-dialog::backdrop{background:var(--scrim)}</style>' +
+    '<script src="/local/client.js"></script></head><body>' + html + '</body></html>';
+}

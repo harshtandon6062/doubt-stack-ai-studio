@@ -1,0 +1,6 @@
+!package-lock.json
+node_modules/
+__pycache__/
+.local-data/
+test-output/
+.venv/
