@@ -721,7 +721,7 @@
     try {
       if (chrome.tabs?.query) {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (tab) {
+        if (tab && !tab.url?.startsWith(`${location.origin}/panel.html`)) {
           activeTabId = tab.id;
           tabInfo = { url: tab.url, title: tab.title, windowId: tab.windowId };
         }
@@ -736,8 +736,14 @@
 
   if (chrome.tabs?.onActivated) {
     chrome.tabs.onActivated.addListener(({ tabId }) => {
-      activeTabId = tabId;
-      void refreshState();
+      chrome.tabs.get?.(tabId).then((t) => {
+        if (t?.url?.startsWith(`${location.origin}/panel.html`)) return;
+        activeTabId = tabId;
+        void refreshState();
+      }).catch(() => {
+        activeTabId = tabId;
+        void refreshState();
+      });
     });
   }
   if (chrome.tabs?.onUpdated) {

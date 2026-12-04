@@ -29,7 +29,7 @@ else
   bash "$V2_ROOT/helper/install.sh"
 fi
 
-if [[ ! -d "$HERE/node_modules/playwright" ]]; then
+if [[ ! -d "$HERE/node_modules/playwright" && ! -d "$HERE/node_modules/playwright-core" ]]; then
   echo "==> Installing playwright in $HERE (first run only)..."
   npm --prefix "$HERE" install --no-audit --no-fund
 fi

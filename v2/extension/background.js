@@ -58,13 +58,15 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.tabs.onActivated.addListener(({ tabId }) => {
-  activeTabId = tabId;
   chrome.tabs.get(tabId).then((t) => {
+    if (t.url?.startsWith(PANEL_URL_PREFIX)) return;
+    activeTabId = tabId;
     coordinator.setTabInfo(t.id, { url: t.url, title: t.title, windowId: t.windowId });
   }).catch(() => {});
 });
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (tab.url?.startsWith(PANEL_URL_PREFIX)) return;
   if (info.url || info.title) {
     coordinator.setTabInfo(tabId, { url: tab.url, title: tab.title, windowId: tab.windowId });
   }

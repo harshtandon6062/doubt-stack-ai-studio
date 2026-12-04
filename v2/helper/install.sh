@@ -26,7 +26,21 @@ rm -rf "$DATA/extension" && cp -r "$SRC/../extension" "$DATA/extension"
 
 CONFIG="$DATA/config.json"
 if [ -n "${DOUBTSTACK_CLAUDE_BIN:-}" ]; then
-  CLAUDE_PIN="$(readlink -f "$DOUBTSTACK_CLAUDE_BIN")"
+  CLAUDE_SRC="$(readlink -f "$DOUBTSTACK_CLAUDE_BIN")"
+  case "$CLAUDE_SRC" in
+    *.mjs|*.js)
+      CLAUDE_PIN="$DATA/claude-test-shim"
+      cat > "$CLAUDE_PIN" <<SHIM
+#!/bin/sh
+exec "$NODE" "$CLAUDE_SRC" "\$@"
+SHIM
+      chmod +x "$CLAUDE_PIN"
+      ;;
+    *)
+      CLAUDE_PIN="$CLAUDE_SRC"
+      [ -x "$CLAUDE_PIN" ] || chmod +x "$CLAUDE_PIN" 2>/dev/null || true
+      ;;
+  esac
   CLAUDE_VER="$("$CLAUDE_PIN" --version | awk '{print $1}')"
 elif [ "$KEEP_PIN" = 1 ] && [ -f "$CONFIG" ]; then
   CLAUDE_PIN="$("$NODE" -e 'console.log(require(process.argv[1]).claudePath)' "$CONFIG")"
