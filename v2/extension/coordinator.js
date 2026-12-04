@@ -58,6 +58,15 @@
   const isTerminalState = (st) => st === 'done' || st === 'stopped' || st === 'error' || st === 'interrupted';
   const now = () => new Date().toISOString();
 
+  const normalizeMode = (m) => (m === 'thread' ? 'thread' : 'full');
+  const defaultModeForDoubt = (d) => {
+    const turns = d?.turns || [];
+    for (let i = turns.length - 1; i >= 0; i--) {
+      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+    }
+    return 'full';
+  };
+
   function createCoordinator(env) {
     const S = env.sourceUrl || globalThis.DSSourceUrl;
     const normUrl = (u) => (S ? S.normalizeSourceUrl(u) : String(u || ''));
@@ -67,7 +76,9 @@
       helper: null,
       helperError: null,
       limits: null,
-      settings: { model: 'sonnet', effort: '', alwaysSidePanel: false },
+      preferences: '',
+      preferencesPath: '',
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000 },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -171,6 +182,12 @@
       call('hello').then((h) => {
         state.helper = h;
         state.helperError = null;
+        if (h.preferencesPath) state.preferencesPath = h.preferencesPath;
+        void call('preferences.get').then((p) => {
+          state.preferences = String(p.content || '');
+          if (p.path) state.preferencesPath = p.path;
+          broadcastPanels();
+        }).catch(() => {});
         if (wasDown) {
           for (const [tabId, tab] of tabs.entries()) {
             void loadLessonForTab(tabId, tab.url, { force: true });
@@ -266,6 +283,12 @@
     function applyMergedLesson(target, merged, idRemap = {}) {
       if (!target || !merged) return target;
       target.counter = Math.max(Number(target.counter || 0), Number(merged.counter || 0));
+      if (merged.logSeqCounter != null || target.logSeqCounter != null) {
+        target.logSeqCounter = Math.max(Number(target.logSeqCounter || 0), Number(merged.logSeqCounter || 0));
+      }
+      if (Array.isArray(merged.collapsedLogEntries)) {
+        target.collapsedLogEntries = [...new Set([...(target.collapsedLogEntries || []), ...merged.collapsedLogEntries])];
+      }
       target.updated = merged.updated || target.updated;
       if (Array.isArray(merged.snapshots)) target.snapshots = merged.snapshots;
 
@@ -518,6 +541,8 @@
       };
       if (forPanel) {
         base.approvals = buildApprovalsForPanel(lesson?.id);
+        base.preferences = state.preferences;
+        base.preferencesPath = state.preferencesPath;
       } else {
         // Redacted: no requestId ever sent to page content scripts.
         base.approvalNotices = buildApprovalNoticesForContent(lesson?.id);
@@ -548,6 +573,7 @@
         tab: null, lesson: null, draft: null, surfaces: {}, followupDrafts: {}, openState: {},
         missing: [], settings: { ...state.settings }, helper: state.helper, helperError: state.helperError,
         limits: state.limits, loadError: null, recoveredFromBackup: false, approvals: [],
+        preferences: state.preferences, preferencesPath: state.preferencesPath,
       };
       env.sendToPanels({ type: 'ds.panelState', tabId, payload });
     }
@@ -566,7 +592,7 @@
     }
 
     // ---------- Asking & Turn lifecycle ----------
-    async function askDraft(tabId, question) {
+    async function askDraft(tabId, question, explicitMode = null) {
       const draft = draftsByTab.get(tabId);
       if (!draft || draft.submitting) return { ok: false, busy: true };
       const sk = draft.sourceKey;
@@ -621,7 +647,9 @@
       broadcastForLesson(lesson.id);
 
       const qText = String(question || draft.text || '').trim() || 'Explain this passage.';
+      const mode = normalizeMode(explicitMode || draft.mode || (parent ? defaultModeForDoubt(parent) : 'full'));
       await askTurn(lesson, d, qText, {
+        mode,
         sourceText: !parent ? draft.sourceText : null,
         snapshotUrl: draft.source?.url || lesson.source?.url,
         snapshotTitle: draft.source?.title || lesson.source?.title,
@@ -645,8 +673,11 @@
         turn = retryTurn;
         turn.id = turn.id || ('t_' + crypto.randomUUID());
         turn.attempt = Number(turn.attempt || 1) + 1;
+        turn.mode = normalizeMode(opts.mode || turn.mode || defaultModeForDoubt(d));
         turn.st = 'pending';
         turn.a = '';
+        turn.takeaway = undefined;
+        turn.sources = undefined;
         turn.err = undefined;
         turn.tools = [];
         turn.toolErrors = undefined;
@@ -658,11 +689,16 @@
         turn.at = now();
         turn.updatedAt = now();
       } else {
+        lesson.logSeqCounter = Number(lesson.logSeqCounter || 0) + 1;
         turn = {
           id: 't_' + crypto.randomUUID(),
           attempt: 1,
+          logSeq: lesson.logSeqCounter,
+          mode: normalizeMode(opts.mode || defaultModeForDoubt(d)),
+          factCheckLevel: opts.factCheckLevel || lesson.factCheckLevel || 'Notice',
           q: question,
           a: '',
+          takeaway: '',
           st: 'pending',
           at: now(),
           updatedAt: now(),
@@ -708,6 +744,9 @@
         doubtId: d.id,
         turnId: turn.id,
         attempt: turn.attempt,
+        mode: turn.mode,
+        factCheckLevel: turn.factCheckLevel || lesson.factCheckLevel || 'Notice',
+        doubtLogTokenBudget: Number(state.settings.doubtLogTokenBudget || 70000),
         question: turn.q,
         source: lesson.source,
         snapshotFile: d.snapshotFile || null,
@@ -774,6 +813,8 @@
         case 'done':
           Object.assign(turn, {
             a: m.text || turn.a,
+            takeaway: m.takeaway || turn.takeaway || '',
+            sources: Array.isArray(m.sources) && m.sources.length ? m.sources : turn.sources,
             st: m.stopped ? 'stopped' : 'done',
             timing: m.timing,
             usage: m.usage,
@@ -910,11 +951,29 @@
             broadcastPanels(tid);
             return { ok: true };
           }
+          case 'panel.getPreferences':
+            return call('preferences.get').then((r) => {
+              state.preferences = String(r.content || '');
+              if (r.path) state.preferencesPath = r.path;
+              return { ok: true, content: state.preferences, path: state.preferencesPath };
+            }, (e) => ({ ok: false, error: e.message }));
+          case 'panel.savePreferences':
+            return call('preferences.save', { content: String(msg.content ?? '') }).then((r) => {
+              state.preferences = String(r.content || '');
+              if (r.path) state.preferencesPath = r.path;
+              broadcastPanels();
+              return { ok: true, content: state.preferences, path: state.preferencesPath };
+            }, (e) => ({ ok: false, error: e.message }));
           case 'panel.draftUpdate': {
             const d = draftsByTab.get(msg.tabId);
             if (d && (!msg.draftId || d.id === msg.draftId)) {
               if (typeof msg.text === 'string') d.text = msg.text;
               if (msg.caret !== undefined) d.caret = msg.caret;
+              if (msg.mode !== undefined) {
+                d.mode = normalizeMode(msg.mode);
+                broadcastTab(msg.tabId);
+                broadcastPanels(msg.tabId);
+              }
             }
             return { ok: true };
           }
@@ -928,11 +987,12 @@
             return { ok: true };
           }
           case 'panel.askDraft':
-            return askDraft(msg.tabId, msg.question);
+            return askDraft(msg.tabId, msg.question, msg.mode);
           case 'panel.nestedDraft': {
             const lesson = cache.get(msg.lessonId);
             const tab = tabs.get(msg.tabId);
             if (!lesson || !tab) return { ok: false };
+            const parent = msg.parentId ? byId(lesson, msg.parentId) : null;
             const draft = {
               id: crypto.randomUUID(),
               tabId: msg.tabId,
@@ -945,6 +1005,7 @@
               sourceText: null,
               text: '',
               caret: null,
+              mode: parent ? defaultModeForDoubt(parent) : 'full',
               surface: 'panel',
               fallbackReason: null,
               submitting: false,
@@ -958,12 +1019,26 @@
             const lesson = cache.get(msg.lessonId);
             const d = byId(lesson, msg.doubtId);
             if (!lesson || !d) return { ok: false };
-            followupDrafts.delete(`${msg.tabId}:${lesson.id}:${d.id}`);
-            return askTurn(lesson, d, msg.question);
+            const fKey = `${msg.tabId}:${lesson.id}:${d.id}`;
+            const prevDraft = followupDrafts.get(fKey);
+            followupDrafts.delete(fKey);
+            const mode = normalizeMode(msg.mode || prevDraft?.mode || defaultModeForDoubt(d));
+            return askTurn(lesson, d, msg.question, { mode });
           }
           case 'panel.followupDraftUpdate': {
             if (msg.tabId != null && msg.lessonId && msg.doubtId) {
-              followupDrafts.set(`${msg.tabId}:${msg.lessonId}:${msg.doubtId}`, { text: msg.text || '', caret: msg.caret || null });
+              const fKey = `${msg.tabId}:${msg.lessonId}:${msg.doubtId}`;
+              const prev = followupDrafts.get(fKey) || {};
+              const next = {
+                text: typeof msg.text === 'string' ? msg.text : (prev.text || ''),
+                caret: msg.caret !== undefined ? msg.caret : (prev.caret || null),
+                mode: msg.mode !== undefined ? normalizeMode(msg.mode) : prev.mode,
+              };
+              followupDrafts.set(fKey, next);
+              if (msg.mode !== undefined) {
+                broadcastTab(msg.tabId);
+                broadcastPanels(msg.tabId);
+              }
             }
             return { ok: true };
           }
@@ -1018,6 +1093,11 @@
           setTabInfo(senderTabId, { url: canonicalPageUrl, title: canonicalTitle, windowId: sender.tab.windowId });
 
           const usePanel = state.settings.alwaysSidePanel || msg.surface === 'panel';
+          const parentLesson = msg.parentId ? (cache.get(msg.lessonId) || cacheBySource.get(sk)) : null;
+          const parentDoubt = (parentLesson && msg.parentId) ? byId(parentLesson, msg.parentId) : null;
+          const inheritedMode = msg.mode
+            ? normalizeMode(msg.mode)
+            : (parentDoubt ? defaultModeForDoubt(parentDoubt) : 'full');
           const draft = {
             id: crypto.randomUUID(),
             tabId: senderTabId,
@@ -1030,6 +1110,7 @@
             sourceText: msg.pageText || '',
             text: '',
             caret: null,
+            mode: inheritedMode,
             surface: usePanel ? 'panel' : 'inline',
             fallbackReason: state.settings.alwaysSidePanel ? 'setting' : (msg.fallbackReason || null),
             submitting: false,
@@ -1044,6 +1125,11 @@
           if (d && (!msg.draftId || d.id === msg.draftId)) {
             if (typeof msg.text === 'string') d.text = msg.text;
             if (msg.caret !== undefined) d.caret = msg.caret;
+            if (msg.mode !== undefined) {
+              d.mode = normalizeMode(msg.mode);
+              broadcastTab(senderTabId);
+              broadcastPanels(senderTabId);
+            }
           }
           return { ok: true };
         }
@@ -1059,14 +1145,22 @@
         case 'cs.askDraft': {
           const d = draftsByTab.get(senderTabId);
           if (d && typeof msg.text === 'string') d.text = msg.text;
-          return askDraft(senderTabId, msg.question ?? msg.text);
+          if (d && msg.mode !== undefined) d.mode = normalizeMode(msg.mode);
+          return askDraft(senderTabId, msg.question ?? msg.text, msg.mode);
         }
         case 'cs.followupDraftUpdate': {
           if (msg.lessonId && msg.doubtId) {
-            followupDrafts.set(`${senderTabId}:${msg.lessonId}:${msg.doubtId}`, {
-              text: String(msg.text || ''),
-              caret: msg.caret || null,
+            const fKey = `${senderTabId}:${msg.lessonId}:${msg.doubtId}`;
+            const prev = followupDrafts.get(fKey) || {};
+            followupDrafts.set(fKey, {
+              text: typeof msg.text === 'string' ? msg.text : (prev.text || ''),
+              caret: msg.caret !== undefined ? msg.caret : (prev.caret || null),
+              mode: msg.mode !== undefined ? normalizeMode(msg.mode) : prev.mode,
             });
+            if (msg.mode !== undefined) {
+              broadcastTab(senderTabId);
+              broadcastPanels(senderTabId);
+            }
           }
           return { ok: true };
         }
@@ -1074,8 +1168,11 @@
           const lesson = cache.get(msg.lessonId);
           const d = byId(lesson, msg.doubtId);
           if (!lesson || !d) return { ok: false };
-          followupDrafts.delete(`${senderTabId}:${lesson.id}:${d.id}`);
-          return askTurn(lesson, d, msg.question);
+          const fKey = `${senderTabId}:${lesson.id}:${d.id}`;
+          const prev = followupDrafts.get(fKey);
+          followupDrafts.delete(fKey);
+          const mode = normalizeMode(msg.mode || prev?.mode || defaultModeForDoubt(d));
+          return askTurn(lesson, d, msg.question, { mode });
         }
         case 'cs.retryTurn': {
           const lesson = cache.get(msg.lessonId);

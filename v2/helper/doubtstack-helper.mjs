@@ -12,8 +12,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore, reconcileInterruptedTurns } from './store.mjs';
-import { createTutorBackend } from './tutor-backend.mjs';
+import { createTutorBackend, DEFAULT_MODEL } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
+import {
+  DEFAULT_TOKEN_BUDGET,
+  buildSystemPrompt,
+  buildPromptPayload,
+  isWarmPrefixCompatible,
+  buildWarmFollowupBlocks,
+  stripCacheMarkers,
+} from './prompt.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = process.env.DOUBTSTACK_CONFIG || path.join(here, '..', 'config.json');
@@ -164,11 +172,26 @@ async function handle(msg) {
         nodePath: process.execPath,
         claudePath,
         claudeVersion: config.claudeVersion || null,
+        defaultModel: DEFAULT_MODEL,
+        defaultTokenBudget: DEFAULT_TOKEN_BUDGET,
+        preferencesPath: store.preferencesPath,
         root,
         configFound: !!config.claudePath,
         liveProcesses: backend.liveCount(),
         startedBy: process.env.DOUBTSTACK_STARTED_BY || 'chrome',
       });
+    case 'preferences.get':
+      return send({
+        type: 'preferences',
+        req: msg.req,
+        content: await store.readPreferences(),
+        path: store.preferencesPath,
+      });
+    case 'preferences.save': {
+      const content = String(msg.content ?? '');
+      const prefPath = await store.writePreferences(content);
+      return send({ type: 'preferences', req: msg.req, content, path: prefPath });
+    }
     case 'lesson.find': {
       const res = await store.findBySourceWithMeta(msg.url);
       const lesson = await reconcileAndSave(res.lesson);
@@ -217,7 +240,90 @@ async function handle(msg) {
       const cwd = store.dirOf(msg.lessonId);
       fs.mkdirSync(cwd, { recursive: true });
       const activeKey = `${msg.lessonId}/${msg.doubtId}/${msg.turnId || ''}`;
-      backend.ask({ ...msg, key, cwd }, (ev) => {
+
+      const preferences = await store.readPreferences().catch(() => '');
+      const systemPrompt = buildSystemPrompt({ preferences });
+      const lesson = await store.load(msg.lessonId).catch(() => null);
+      const doubt = lesson?.doubts?.find((d) => d.id === msg.doubtId) || null;
+      const snapshotFile = msg.snapshotFile || doubt?.snapshotFile || lesson?.snapshots?.[lesson.snapshots.length - 1]?.file || null;
+      const sourceText = await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
+      const mode = msg.mode === 'thread' ? 'thread' : 'full';
+      const factCheckLevel = msg.factCheckLevel || lesson?.factCheckLevel || 'Notice';
+      const tokenBudget = Number(msg.doubtLogTokenBudget || config.doubtLogTokenBudget || DEFAULT_TOKEN_BUDGET);
+
+      const coldPayload = buildPromptPayload({
+        lesson,
+        doubt,
+        source: msg.source || lesson?.source,
+        sourceText,
+        snapshotFile,
+        path: msg.path || [],
+        anchor: msg.anchor || doubt?.anchor,
+        history: msg.history || [],
+        question: msg.question,
+        mode,
+        factCheckLevel,
+        tokenBudget,
+        excludeTurnId: msg.turnId,
+        disableCacheMarkers: false,
+      });
+
+      if (coldPayload.collapseChanged && lesson) {
+        await store.setCollapsedLogEntries(msg.lessonId, coldPayload.collapsedIds).catch((e) => {
+          log(`failed to persist collapsed log entries: ${e.message}`);
+        });
+      }
+
+      const askReq = {
+        ...msg,
+        key,
+        cwd,
+        systemPrompt,
+        mode,
+        canReuseWarm: (warmMeta) => isWarmPrefixCompatible(warmMeta, coldPayload),
+        buildColdContent: ({ disableCacheMarkers = false } = {}) => ({
+          content: disableCacheMarkers ? stripCacheMarkers(coldPayload.contentBlocks) : coldPayload.contentBlocks,
+          nextWarmMeta: {
+            mode: coldPayload.mode,
+            sourceHash: coldPayload.sourceHash,
+            doubtId: msg.doubtId,
+            seenStates: coldPayload.entryStates.map((s) => ({ ...s })),
+            cacheMarkersDisabled: !!disableCacheMarkers,
+          },
+        }),
+        buildWarmContent: (warmMeta) => {
+          const seenIds = new Set((warmMeta?.seenStates || []).map((s) => s.entryId));
+          const warmRes = buildWarmFollowupBlocks({
+            lesson,
+            doubt,
+            question: msg.question,
+            mode,
+            factCheckLevel,
+            seenEntryIds: seenIds,
+            collapsedSet: coldPayload.collapsedSet,
+            excludeTurnId: msg.turnId,
+          });
+          return {
+            content: warmRes.contentBlocks,
+            nextWarmMeta: {
+              ...warmMeta,
+              seenStates: [...(warmMeta?.seenStates || []), ...warmRes.deltaEntryStates],
+            },
+          };
+        },
+        onWarmCommit: (warmMeta) => {
+          if (!warmMeta || !msg.turnId) return warmMeta;
+          const entryId = `${msg.doubtId}:${msg.turnId}`;
+          const already = (warmMeta.seenStates || []).some((s) => s.entryId === entryId);
+          if (already) return warmMeta;
+          return {
+            ...warmMeta,
+            seenStates: [...(warmMeta.seenStates || []), { entryId, collapsed: false }],
+          };
+        },
+      };
+
+      backend.ask(askReq, (ev) => {
         if (ev.ev === 'start') {
           activeState.set(activeKey, {
             lessonId: msg.lessonId,
@@ -242,7 +348,32 @@ async function handle(msg) {
             rec.tools.push({ name: ev.name, input: ev.input });
             rec.dirty = true;
           }
-        } else if (ev.ev === 'done' || ev.ev === 'error') {
+        } else if (ev.ev === 'done') {
+          activeState.delete(activeKey);
+          const doneTurnId = ev.turnId ?? msg.turnId;
+          const doneAttempt = ev.attempt ?? msg.attempt ?? 1;
+          const patch = {
+            st: ev.stopped ? 'stopped' : 'done',
+            a: ev.text,
+            tools: ev.tools || [],
+          };
+          if (ev.takeaway) patch.takeaway = ev.takeaway;
+          if (Array.isArray(ev.sources) && ev.sources.length) patch.sources = ev.sources;
+          checkpointChain = checkpointChain
+            .then(() => store.patchTurn(msg.lessonId, msg.doubtId, doneTurnId, patch, doneAttempt))
+            .catch((e) => log(`done turn patch failed: ${e.message}`));
+          checkpointChain.finally(() => {
+            send({
+              type: 'ev',
+              lessonId: msg.lessonId,
+              doubtId: msg.doubtId,
+              turnId: doneTurnId,
+              attempt: doneAttempt,
+              ...ev,
+            });
+          });
+          return;
+        } else if (ev.ev === 'error') {
           if (!ev.busy) activeState.delete(activeKey);
         }
         send({

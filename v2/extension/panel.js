@@ -11,7 +11,11 @@
   const settingsDrawer = $('settings-drawer');
   const modelSelect = $('model-select');
   const effortSelect = $('effort-select');
+  const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
+  const preferencesInput = $('preferences-input');
+  const preferencesSaveBtn = $('preferences-save');
+  const preferencesStatusEl = $('preferences-status');
   const bannersEl = $('banners');
   const approvalsEl = $('approvals-section');
   const draftEl = $('draft-section');
@@ -78,6 +82,33 @@
     return t.name || 'Tool';
   }
 
+  function normalizeMode(m) {
+    return m === 'thread' ? 'thread' : (m === 'btw' ? 'btw' : 'full');
+  }
+
+  function formatModeTag(mode) {
+    if (mode === 'thread') return 'This thread';
+    if (mode === 'btw') return 'btw';
+    return 'Full';
+  }
+
+  function defaultModeForDoubt(d) {
+    const turns = d?.turns || [];
+    for (let i = turns.length - 1; i >= 0; i--) {
+      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+    }
+    return 'full';
+  }
+
+  function buildModeTag(mode) {
+    const norm = normalizeMode(mode);
+    const tag = document.createElement('span');
+    tag.className = 'mode-tag';
+    tag.dataset.modeTag = norm;
+    tag.textContent = formatModeTag(norm);
+    return tag;
+  }
+
   function saveInputs() {
     const saved = { values: new Map(), focusedKey: null };
     const active = document.activeElement;
@@ -121,6 +152,28 @@
   function buildDraftComposer(draft, tabId) {
     const wrap = document.createElement('div');
     wrap.className = 'composer';
+    let draftMode = normalizeMode(draft.mode);
+
+    const modeBar = document.createElement('div');
+    modeBar.className = 'composer-mode-bar';
+    const modeTag = buildModeTag(draftMode);
+    const toggleLbl = document.createElement('label');
+    toggleLbl.className = 'mode-toggle';
+    const toggleCb = document.createElement('input');
+    toggleCb.type = 'checkbox';
+    toggleCb.dataset.action = 'toggle-mode';
+    toggleCb.checked = draftMode === 'thread';
+    toggleCb.disabled = !!draft.submitting;
+    toggleCb.addEventListener('change', () => {
+      draftMode = toggleCb.checked ? 'thread' : 'full';
+      modeTag.dataset.modeTag = draftMode;
+      modeTag.textContent = formatModeTag(draftMode);
+      void send({ type: 'panel.draftUpdate', tabId, draftId: draft.id, mode: draftMode });
+    });
+    const toggleTxt = document.createElement('span');
+    toggleTxt.textContent = 'Only this thread';
+    toggleLbl.append(toggleCb, toggleTxt);
+    modeBar.append(modeTag, toggleLbl);
 
     const ta = document.createElement('textarea');
     ta.dataset.inputKey = `draft:${draft.id}`;
@@ -141,7 +194,7 @@
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        if (!draft.submitting) void send({ type: 'panel.askDraft', tabId, question: ta.value });
+        if (!draft.submitting) void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode });
       } else if (e.key === 'Escape') {
         e.preventDefault();
         void send({ type: 'panel.draftCancel', tabId, draftId: draft.id });
@@ -169,11 +222,11 @@
     askBtn.className = 'btn-primary';
     askBtn.textContent = draft.submitting ? 'Asking…' : 'Ask';
     askBtn.disabled = !!draft.submitting;
-    askBtn.addEventListener('click', () => void send({ type: 'panel.askDraft', tabId, question: ta.value }));
+    askBtn.addEventListener('click', () => void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode }));
 
     btns.append(cancelBtn, askBtn);
     foot.append(hint, btns);
-    wrap.append(ta, foot);
+    wrap.append(modeBar, ta, foot);
     return wrap;
   }
 
@@ -271,10 +324,13 @@
       tEl.className = 'turn';
       tEl.dataset.turnId = turn.id;
 
+      const qRow = document.createElement('div');
+      qRow.className = 'turn-q-row';
       const qEl = document.createElement('div');
       qEl.className = 'turn-q';
       qEl.textContent = turn.q;
-      tEl.appendChild(qEl);
+      qRow.append(qEl, buildModeTag(turn.mode));
+      tEl.appendChild(qRow);
 
       const aEl = document.createElement('div');
       aEl.className = 'turn-a';
@@ -284,6 +340,16 @@
       aEl.dataset.turnId = turn.id;
       if (turn.a) renderMarkdownInto(aEl, turn.a);
       tEl.appendChild(aEl);
+
+      if (turn.takeaway) {
+        const tk = document.createElement('div');
+        tk.className = 'takeaway-line';
+        tk.dataset.takeaway = '1';
+        const strong = document.createElement('strong');
+        strong.textContent = 'Takeaway: ';
+        tk.append(strong, document.createTextNode(turn.takeaway));
+        tEl.appendChild(tk);
+      }
 
       if (Array.isArray(turn.tools) && turn.tools.length) {
         const meta = document.createElement('div');
@@ -386,6 +452,28 @@
     if (!busy) {
       const comp = document.createElement('div');
       comp.className = 'composer';
+      let fMode = normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
+
+      const fModeBar = document.createElement('div');
+      fModeBar.className = 'composer-mode-bar';
+      const fModeTag = buildModeTag(fMode);
+      const fToggleLbl = document.createElement('label');
+      fToggleLbl.className = 'mode-toggle';
+      const fToggleCb = document.createElement('input');
+      fToggleCb.type = 'checkbox';
+      fToggleCb.dataset.action = 'toggle-mode';
+      fToggleCb.checked = fMode === 'thread';
+      fToggleCb.addEventListener('change', () => {
+        fMode = fToggleCb.checked ? 'thread' : 'full';
+        fModeTag.dataset.modeTag = fMode;
+        fModeTag.textContent = formatModeTag(fMode);
+        void send({ type: 'panel.followupDraftUpdate', tabId, lessonId: lesson.id, doubtId: d.id, mode: fMode });
+      });
+      const fToggleTxt = document.createElement('span');
+      fToggleTxt.textContent = 'Only this thread';
+      fToggleLbl.append(fToggleCb, fToggleTxt);
+      fModeBar.append(fModeTag, fToggleLbl);
+
       const ta = document.createElement('textarea');
       ta.dataset.inputKey = `followup:${d.id}`;
       ta.placeholder = 'Ask a follow-up…';
@@ -404,7 +492,7 @@
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           const qText = ta.value.trim();
-          if (qText) void send({ type: 'panel.askFollowup', tabId, lessonId: lesson.id, doubtId: d.id, question: qText });
+          if (qText) void send({ type: 'panel.askFollowup', tabId, lessonId: lesson.id, doubtId: d.id, question: qText, mode: fMode });
         }
       });
 
@@ -419,10 +507,10 @@
       btn.textContent = 'Ask follow-up';
       btn.addEventListener('click', () => {
         const qText = ta.value.trim();
-        if (qText) void send({ type: 'panel.askFollowup', tabId, lessonId: lesson.id, doubtId: d.id, question: qText });
+        if (qText) void send({ type: 'panel.askFollowup', tabId, lessonId: lesson.id, doubtId: d.id, question: qText, mode: fMode });
       });
       foot.append(hint, btn);
-      comp.append(ta, foot);
+      comp.append(fModeBar, ta, foot);
       container.appendChild(comp);
     }
   }
@@ -441,9 +529,15 @@
 
     // Sync settings controls
     if (payload.settings) {
-      modelSelect.value = payload.settings.model || 'sonnet';
+      modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
+      if (tokenBudgetInput && document.activeElement !== tokenBudgetInput) {
+        tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
+      }
       alwaysPanelToggle.checked = !!payload.settings.alwaysSidePanel;
+    }
+    if (preferencesInput && typeof payload.preferences === 'string' && document.activeElement !== preferencesInput) {
+      preferencesInput.value = payload.preferences;
     }
 
     // Banners (helper errors, corrupt Lesson load error, backup recovery notice)
@@ -674,21 +768,41 @@
     const open = settingsDrawer.hidden;
     settingsDrawer.hidden = !open;
     settingsToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      void send({ type: 'panel.getPreferences' }).then((res) => {
+        if (res?.ok && preferencesInput && document.activeElement !== preferencesInput) {
+          preferencesInput.value = res.content || '';
+        }
+      });
+    }
   });
 
   function pushSettings() {
+    const budgetVal = Math.max(1000, Number(tokenBudgetInput?.value) || 70000);
     void send({
       type: 'panel.updateSettings',
       settings: {
         model: modelSelect.value,
         effort: effortSelect.value,
+        doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
       },
     });
   }
   modelSelect.addEventListener('change', pushSettings);
   effortSelect.addEventListener('change', pushSettings);
+  tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);
+
+  preferencesSaveBtn?.addEventListener('click', async () => {
+    preferencesSaveBtn.disabled = true;
+    if (preferencesStatusEl) preferencesStatusEl.textContent = 'Saving…';
+    const res = await send({ type: 'panel.savePreferences', content: preferencesInput?.value || '' });
+    preferencesSaveBtn.disabled = false;
+    if (preferencesStatusEl) {
+      preferencesStatusEl.textContent = res?.ok ? 'Saved to preferences.md' : (res?.error || 'Save failed');
+    }
+  });
 
   // Live updates from background coordinator
   chrome.runtime.onMessage.addListener((msg) => {

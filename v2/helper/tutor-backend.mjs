@@ -1,17 +1,25 @@
 // Single Tutor backend dividing line for Doubt Stack v2.
 // Callers hand over { key, lessonId, doubtId, turnId, attempt, cwd, question, source,
-// snapshotFile, path, anchor, history, model, effort, systemPrompt } and receive a typed
+// snapshotFile, path, anchor, history, model, effort, systemPrompt, contentBlocks,
+// canReuseWarm, buildColdContent, buildWarmContent, onWarmCommit } and receive a typed
 // event stream (start, first, text, thinking, tool, tool_result, tool_error, permission,
 // limits, done, error).
 //
 // This implementation runs the pinned `claude` binary on the student's Pro subscription with
 // DISABLE_AUTOUPDATER=1, DISABLE_COMPACT=1, and CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1,
-// capping warm processes at 4 with 10-minute idle eviction and rebuilding from saved Turns
-// after eviction or settings change. Other backends can implement the exact same shape.
+// defaulting to Sonnet 5.5, capping warm processes at 4 with 10-minute idle eviction,
+// rebuilding cleanly on settings/prefix invalidation or HTTP 400 cache-marker errors,
+// and parsing one-line Takeaways on Turn completion.
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
-import { TUTOR_PROMPT, buildFirstMessage } from './prompt.mjs';
+import {
+  TUTOR_PROMPT,
+  buildFirstMessage,
+  parseTakeaway,
+  extractSources,
+  stripCacheMarkers,
+} from './prompt.mjs';
 
 const TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
 const DEFAULT_SETTINGS = {
@@ -25,10 +33,29 @@ const DEFAULT_SETTINGS = {
     ],
   },
 };
-const MODELS = new Set(['haiku', 'sonnet', 'opus']);
+
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const MODEL_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const EFFORTS = new Set(['low', 'medium', 'high']);
 export const DEFAULT_MAX_LIVE = 4;
 export const DEFAULT_IDLE_MS = 10 * 60 * 1000;
+
+export function normalizeModel(model) {
+  const m = String(model || '').trim();
+  return MODEL_RE.test(m) ? m : DEFAULT_MODEL;
+}
+
+export function normalizeEffort(effort) {
+  const e = String(effort || '').trim().toLowerCase();
+  return EFFORTS.has(e) ? e : '';
+}
+
+export function isCacheMarker400Error(m) {
+  const isErr = !!m?.is_error || (m?.subtype && m.subtype !== 'success');
+  if (!isErr) return false;
+  const detail = [...(m?.errors || []), m?.result || ''].join(' ');
+  return /\b400\b/.test(detail) && /cache[_\s-]?control|cache\s*breakpoint|ephemeral/i.test(detail);
+}
 
 export function buildClaudeEnv(baseEnv = process.env) {
   return {
@@ -39,7 +66,9 @@ export function buildClaudeEnv(baseEnv = process.env) {
   };
 }
 
-export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = 'sonnet', effort, settings = DEFAULT_SETTINGS } = {}) {
+export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS } = {}) {
+  const resolvedModel = normalizeModel(model);
+  const resolvedEffort = normalizeEffort(effort);
   const args = [
     '-p',
     '--restricted',
@@ -54,9 +83,9 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = 'sonnet', effo
     '--settings', JSON.stringify(settings),
     '--no-session-persistence',
     '--disable-slash-commands',
-    '--model', MODELS.has(model) ? model : 'sonnet',
+    '--model', resolvedModel,
   ];
-  if (EFFORTS.has(effort)) args.push('--effort', effort);
+  if (resolvedEffort) args.push('--effort', resolvedEffort);
   return args;
 }
 
@@ -85,12 +114,13 @@ export function createTutorBackend({
     const spawnArgs = isJsScript ? [claudePath, ...args] : args;
     const child = spawn(bin, spawnArgs, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
-      key, child, cwd, model, effort,
+      key, child, cwd, model, effort, systemPrompt,
+      warmMeta: null,
       busy: false, turn: null, pending: new Map(),
       lastUsed: t0, spawnedAt: t0, emit, stderr: '',
     };
     live.set(key, rec);
-    log(`spawn ${key} pid=${child.pid} model=${model} cwd=${cwd}`);
+    log(`spawn ${key} pid=${child.pid} model=${model} effort=${effort || 'default'} cwd=${cwd}`);
 
     child.stderr.on('data', (d) => { rec.stderr = (rec.stderr + d).slice(-4000); });
     child.on('error', (e) => {
@@ -132,6 +162,57 @@ export function createTutorBackend({
       onMessage(rec, m);
     });
     return rec;
+  }
+
+  function rebuildWithoutCacheMarkers(oldRec, turn) {
+    const req = turn.req;
+    const emit = oldRec.emit;
+    const key = oldRec.key;
+    log(`cache-marker 400 on ${key}; restarting and rebuilding cleanly without caller markers`);
+    kill(key, 'cache-marker 400 rebuild');
+
+    evictIfNeeded();
+    const fresh = spawnFor(key, {
+      cwd: oldRec.cwd,
+      model: oldRec.model,
+      effort: oldRec.effort,
+      systemPrompt: oldRec.systemPrompt,
+    }, emit);
+
+    let content;
+    let nextWarmMeta = null;
+    if (typeof req.buildColdContent === 'function') {
+      const built = req.buildColdContent({ disableCacheMarkers: true });
+      content = stripCacheMarkers(built.content);
+      nextWarmMeta = { ...(built.nextWarmMeta || {}), cacheMarkersDisabled: true };
+    } else if (Array.isArray(req.contentBlocks)) {
+      content = stripCacheMarkers(req.contentBlocks);
+      nextWarmMeta = { cacheMarkersDisabled: true };
+    } else {
+      content = buildFirstMessage(req);
+      nextWarmMeta = { cacheMarkersDisabled: true };
+    }
+
+    fresh.busy = true;
+    fresh.turn = {
+      turnId: turn.turnId,
+      attempt: turn.attempt,
+      lessonId: turn.lessonId,
+      doubtId: turn.doubtId,
+      req,
+      pendingWarmMeta: nextWarmMeta,
+      sentAt: Date.now(),
+      warm: false,
+      text: '',
+      tools: [],
+      initAt: null,
+      firstDeltaAt: null,
+      firstTextAt: null,
+      retriedWithoutMarkers: true,
+      cacheMarkerFallback: true,
+    };
+
+    fresh.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
   }
 
   function onMessage(rec, m) {
@@ -218,6 +299,12 @@ export function createTutorBackend({
       return;
     }
     if (m.type === 'result') {
+      // Automatic cache-marker HTTP 400 recovery: restart & rebuild cleanly without caller markers.
+      if (!turn.stopped && !turn.retriedWithoutMarkers && isCacheMarker400Error(m)) {
+        rebuildWithoutCacheMarkers(rec, turn);
+        return;
+      }
+
       rec.busy = false;
       rec.lastUsed = now;
       rec.turn = null;
@@ -225,6 +312,7 @@ export function createTutorBackend({
       const u = m.usage || {};
       const timing = {
         warm: turn.warm,
+        cacheMarkerFallback: !!turn.cacheMarkerFallback,
         sentToInitMs: turn.initAt ? turn.initAt - turn.sentAt : null,
         firstDeltaMs: turn.firstDeltaAt ? turn.firstDeltaAt - turn.sentAt : null,
         firstTextMs: turn.firstTextAt ? turn.firstTextAt - turn.sentAt : null,
@@ -240,11 +328,21 @@ export function createTutorBackend({
       // Check both subtype and is_error: API errors can arrive with subtype: "success", is_error: true.
       const isApiError = !!m.is_error;
       if ((m.subtype === 'success' && !isApiError) || turn.stopped) {
+        if (turn.pendingWarmMeta) {
+          rec.warmMeta = turn.pendingWarmMeta;
+        }
+        if (typeof turn.req?.onWarmCommit === 'function' && rec.warmMeta) {
+          rec.warmMeta = turn.req.onWarmCommit(rec.warmMeta) || rec.warmMeta;
+        }
+        const rawText = turn.text || m.result || '';
+        const parsed = parseTakeaway(rawText);
         rec.emit({
           ev: 'done',
           turnId: turn.turnId,
           attempt: turn.attempt,
-          text: turn.text || m.result || '',
+          text: parsed.text,
+          takeaway: parsed.takeaway,
+          sources: extractSources({ tools: turn.tools }),
           stopped: !!turn.stopped,
           timing,
           usage,
@@ -294,6 +392,10 @@ export function createTutorBackend({
 
   return {
     ask(req, emit) {
+      const model = normalizeModel(req.model);
+      const effort = normalizeEffort(req.effort);
+      const systemPrompt = req.systemPrompt ?? TUTOR_PROMPT;
+
       let rec = live.get(req.key);
       if (rec?.busy) {
         return emit({
@@ -304,23 +406,44 @@ export function createTutorBackend({
           message: 'This doubt is still answering. Wait for it or press Stop.',
         });
       }
-      if (rec && (rec.model !== req.model || rec.effort !== req.effort)) {
-        kill(req.key, 'settings changed');
-        rec = null;
+      if (rec) {
+        const settingsChanged = rec.model !== model || rec.effort !== effort || rec.systemPrompt !== systemPrompt;
+        const prefixInvalidated = typeof req.canReuseWarm === 'function' && !req.canReuseWarm(rec.warmMeta);
+        if (settingsChanged || prefixInvalidated) {
+          kill(req.key, settingsChanged ? 'settings or preferences changed' : 'prefix changed');
+          rec = null;
+        }
       }
+
       const warm = !!rec;
       if (!rec) {
         evictIfNeeded();
-        rec = spawnFor(req.key, req, emit);
+        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt }, emit);
       }
       rec.emit = emit;
-      const content = req.contentBlocks || (warm ? req.question : buildFirstMessage(req));
+
+      let content;
+      let nextWarmMeta = rec.warmMeta;
+      if (warm && typeof req.buildWarmContent === 'function') {
+        const built = req.buildWarmContent(rec.warmMeta);
+        content = built.content;
+        nextWarmMeta = built.nextWarmMeta;
+      } else if (!warm && typeof req.buildColdContent === 'function') {
+        const built = req.buildColdContent({ disableCacheMarkers: !!req.disableCacheMarkers });
+        content = built.content;
+        nextWarmMeta = built.nextWarmMeta;
+      } else {
+        content = req.contentBlocks || (warm ? req.question : buildFirstMessage(req));
+      }
+
       rec.busy = true;
       rec.turn = {
         turnId: req.turnId || null,
         attempt: req.attempt || 1,
         lessonId: req.lessonId,
         doubtId: req.doubtId,
+        req,
+        pendingWarmMeta: nextWarmMeta,
         sentAt: Date.now(),
         warm,
         text: '',
@@ -328,6 +451,8 @@ export function createTutorBackend({
         initAt: null,
         firstDeltaAt: null,
         firstTextAt: null,
+        retriedWithoutMarkers: false,
+        cacheMarkerFallback: false,
       };
       emitTurn(rec, { ev: 'start', warm, pid: rec.child.pid });
       rec.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');

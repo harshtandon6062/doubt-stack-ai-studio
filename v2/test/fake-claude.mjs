@@ -11,17 +11,27 @@ if (args.includes('--version')) {
   process.exit(0);
 }
 
-const modelIdx = args.indexOf('--model');
-const model = modelIdx >= 0 ? args[modelIdx + 1] : 'sonnet';
-const settingsIdx = args.indexOf('--settings');
+const argValue = (flag, fallback = '') => {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : fallback;
+};
+
+const model = argValue('--model', 'claude-sonnet-5-5');
+const effort = argValue('--effort', '');
+const systemPrompt = argValue('--system-prompt', '');
+const toolsArg = argValue('--tools', '');
 let parsedSettings = {};
-try { parsedSettings = settingsIdx >= 0 ? JSON.parse(args[settingsIdx + 1]) : {}; } catch {}
+try {
+  const rawSettings = argValue('--settings', '');
+  parsedSettings = rawSettings ? JSON.parse(rawSettings) : {};
+} catch {}
 
 const defaultDelayMs = Number(process.env.FAKE_CLAUDE_CHUNK_MS || 15);
 const send = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let turnCount = 0;
+let lifetimeCacheMarkerCount = 0;
 let activeAbort = null;
 const permWaiters = new Map();
 
@@ -33,25 +43,66 @@ function emitInit() {
   });
 }
 
+function inspectContent(content) {
+  const isArray = Array.isArray(content);
+  const blocks = isArray
+    ? content.map((b, index) => ({
+        index,
+        type: b?.type || 'text',
+        text: typeof b?.text === 'string' ? b.text : '',
+        cache_control: b?.cache_control ? { ...b.cache_control } : null,
+      }))
+    : [{ index: 0, type: 'text', text: String(content ?? ''), cache_control: null }];
+  const cacheMarkers = blocks
+    .filter((b) => b.cache_control != null)
+    .map((b) => ({ index: b.index, cache_control: b.cache_control }));
+  return { isArray, blocks, cacheMarkers };
+}
+
+function extractTextFromContent(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map((b) => (typeof b?.text === 'string' ? b.text : JSON.stringify(b))).join('\n');
+  }
+  return JSON.stringify(content ?? '');
+}
+
 async function runTurn(content) {
   turnCount++;
-  const textIn = typeof content === 'string' ? content : JSON.stringify(content);
+  const inspected = inspectContent(content);
+  lifetimeCacheMarkerCount += inspected.cacheMarkers.length;
+  const textIn = extractTextFromContent(content);
+  const tailText = inspected.blocks.length ? inspected.blocks[inspected.blocks.length - 1].text : textIn;
   const aborted = { stopped: false };
   activeAbort = aborted;
 
   if (turnCount === 1) emitInit();
 
-  const slowMatch = /\[SLOW:(\d+)\]/.exec(textIn);
+  const slowMatch = /\[SLOW:(\d+)\]/.exec(tailText) || /\[SLOW:(\d+)\]/.exec(textIn);
   const chunkMs = slowMatch ? Number(slowMatch[1]) : defaultDelayMs;
 
-  if (/\[CRASH\]/.test(textIn)) {
+  if (/\[CRASH\]/.test(tailText)) {
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Partial before crash. ' } } });
     await sleep(Math.max(10, chunkMs));
     process.stderr.write('Simulated crash in fake-claude\n');
     process.exit(1);
   }
 
-  if (/\[API_ERROR\]/.test(textIn)) {
+  if (/\[CACHE_400\]/.test(tailText) && (inspected.cacheMarkers.length > 0 || lifetimeCacheMarkerCount > 0)) {
+    await sleep(Math.max(5, chunkMs));
+    send({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'API Error 400: A maximum of 4 blocks with cache_control may be provided.',
+      usage: { input_tokens: 50, output_tokens: 0 },
+      total_cost_usd: 0,
+    });
+    activeAbort = null;
+    return;
+  }
+
+  if (/\[API_ERROR\]/.test(tailText)) {
     await sleep(Math.max(5, chunkMs));
     send({
       type: 'result',
@@ -65,7 +116,7 @@ async function runTurn(content) {
     return;
   }
 
-  const wsMatch = /\[WEBSEARCH:([^\]]+)\]/.exec(textIn);
+  const wsMatch = /\[WEBSEARCH:([^\]]+)\]/.exec(tailText);
   if (wsMatch) {
     const query = wsMatch[1];
     const allowedInSettings = Array.isArray(parsedSettings?.permissions?.allow) &&
@@ -82,14 +133,14 @@ async function runTurn(content) {
       await waitDecision;
     }
     send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-ws', name: 'WebSearch', input: { query } }] } });
-    const out = `WebSearch ran automatically (${allowedInSettings ? 'allowed-by-settings' : 'allowed-by-stdio'}) for "${query}".`;
+    const out = `WebSearch ran automatically (${allowedInSettings ? 'allowed-by-settings' : 'allowed-by-stdio'}) for "${query}".\n\nTakeaway: WebSearch verified "${query}" automatically.`;
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
     send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 100, output_tokens: 25, server_tool_use: { web_search_requests: 1 } }, total_cost_usd: 0 });
     activeAbort = null;
     return;
   }
 
-  const permMatch = /\[PERM:([^\]]+)\]/.exec(textIn);
+  const permMatch = /\[PERM:([^\]]+)\]/.exec(tailText);
   if (permMatch) {
     const url = permMatch[1];
     const reqId = 'perm-' + crypto.randomUUID();
@@ -100,7 +151,9 @@ async function runTurn(content) {
       request: { subtype: 'can_use_tool', tool_name: 'WebFetch', input: { url }, description: `Fetch ${url}` },
     });
     const decision = await waitDecision;
-    const verdict = decision?.behavior === 'allow' ? `Allowed fetch of ${url}.` : `Denied fetch of ${url}.`;
+    const verdict = decision?.behavior === 'allow'
+      ? `Allowed fetch of ${url}.\n\nTakeaway: Fetched ${url} with approval.`
+      : `Denied fetch of ${url}.\n\nTakeaway: Fetch of ${url} was denied.`;
     send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-wf', name: 'WebFetch', input: { url } }] } });
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: verdict } } });
     send({ type: 'result', subtype: 'success', result: verdict, usage: { input_tokens: 120, output_tokens: 20 }, total_cost_usd: 0 });
@@ -109,26 +162,52 @@ async function runTurn(content) {
   }
 
   let chunks;
-  const largeMatch = /\[LARGE:(\d+)\]/.exec(textIn);
+  const largeMatch = /\[LARGE:(\d+)\]/.exec(tailText);
+  const padMatch = /\[PAD:(\d+)\]/.exec(tailText);
+  const takeawayMatch = /\[TAKEAWAY:([^\]]+)\]/.exec(tailText);
+
   if (largeMatch) {
     const size = Number(largeMatch[1]);
     const block = 'A'.repeat(4000) + '\n';
     const count = Math.ceil(size / block.length);
     chunks = Array.from({ length: count }, () => block);
-  } else if (/\[ECHO_ENV\]/.test(textIn)) {
+  } else if (/\[ECHO_BLOCKS\]/.test(tailText)) {
     const info = {
       pid: process.pid,
       turnCount,
       model,
+      effort,
+      tools: toolsArg,
+      systemPrompt,
+      env: {
+        DISABLE_AUTOUPDATER: process.env.DISABLE_AUTOUPDATER || '',
+        DISABLE_COMPACT: process.env.DISABLE_COMPACT || '',
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC || '',
+      },
+      contentIsArray: inspected.isArray,
+      blockCount: inspected.blocks.length,
+      blocks: inspected.blocks,
+      cacheMarkers: inspected.cacheMarkers,
+      cacheMarkerCount: inspected.cacheMarkers.length,
+      lifetimeCacheMarkerCount,
+    };
+    const body = JSON.stringify(info);
+    chunks = takeawayMatch ? [body, `\n\nTakeaway: ${takeawayMatch[1]}`] : [body];
+  } else if (/\[ECHO_ENV\]/.test(tailText)) {
+    const info = {
+      pid: process.pid,
+      turnCount,
+      model,
+      effort,
       DISABLE_AUTOUPDATER: process.env.DISABLE_AUTOUPDATER || '',
       DISABLE_COMPACT: process.env.DISABLE_COMPACT || '',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC || '',
       hasHistory: textIn.includes('Earlier in this same doubt:'),
     };
     chunks = [JSON.stringify(info)];
-  } else if (/\[ECHO_PROMPT\]/.test(textIn)) {
+  } else if (/\[ECHO_PROMPT\]/.test(tailText)) {
     const snap = (/Saved snapshot: ([^\n]+)/.exec(textIn) || [])[1] || 'none';
-    const passage = (/<passage>\n([\s\S]*?)\n<\/passage>/.exec(textIn) || [])[1] || 'none';
+    const passage = (/<passage>\n([\s\S]*?)\n<\/passage>/.exec(tailText) || [])[1] || 'none';
     const cwdName = path.basename(process.cwd());
     const hasHistory = textIn.includes('Earlier in this same doubt:');
     chunks = [
@@ -137,13 +216,18 @@ async function runTurn(content) {
       `Passage=${passage}.`,
     ];
   } else {
-    const qMatch = /Student's question:\s*([^\n]+)/.exec(textIn);
-    const q = (qMatch ? qMatch[1] : textIn).replace(/\[[A-Z_]+(?::[^\]]+)?\]/g, '').trim().slice(0, 80);
+    const qMatch = /Student's question:\s*([^\n]+)/.exec(tailText);
+    const q = (qMatch ? qMatch[1] : tailText).replace(/\[[A-Z0-9_]+(?::[^\]]+)?\]/g, '').trim().slice(0, 80);
     const cwdName = path.basename(process.cwd());
+    const padStr = padMatch ? (' ' + 'detail '.repeat(Math.max(1, Math.ceil(Number(padMatch[1]) / 7))).slice(0, Number(padMatch[1]))) : '';
+    const takeaway = takeawayMatch
+      ? takeawayMatch[1].trim()
+      : `Core point for "${q || 'this passage'}".`;
     chunks = [
       `Tutor answer (turn ${turnCount}, ${cwdName}): `,
       `regarding "${q}". `,
-      'This second sentence gives a clear anchor for nested doubts.',
+      `This second sentence gives a clear anchor for nested doubts.${padStr}`,
+      `\n\nTakeaway: ${takeaway}`,
     ];
   }
 

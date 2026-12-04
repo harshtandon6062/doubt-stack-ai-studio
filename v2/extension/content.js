@@ -143,13 +143,16 @@
       onDraftInput: (draftId, text, caret) => {
         void send({ type: 'cs.draftUpdate', draftId, text, caret });
       },
+      onDraftMode: (draftId, mode) => {
+        void send({ type: 'cs.draftUpdate', draftId, mode });
+      },
       onDraftCancel: (draftId) => {
         pendingRange = null;
         pendingBlock = null;
         void send({ type: 'cs.draftCancel', draftId });
       },
-      onDraftAsk: (draftId, text) => {
-        void send({ type: 'cs.askDraft', draftId, text, question: text });
+      onDraftAsk: (draftId, text, mode) => {
+        void send({ type: 'cs.askDraft', draftId, text, question: text, mode });
       },
       onMoveDraftToPanel: ({ draftId, draftText, caret }) => {
         void send({
@@ -181,8 +184,11 @@
       onFollowupInput: (lessonId, doubtId, text, caret) => {
         void send({ type: 'cs.followupDraftUpdate', lessonId, doubtId, text, caret });
       },
-      onAskFollowup: (lessonId, doubtId, question) => {
-        void send({ type: 'cs.askFollowup', lessonId, doubtId, question });
+      onFollowupMode: (lessonId, doubtId, mode) => {
+        void send({ type: 'cs.followupDraftUpdate', lessonId, doubtId, mode });
+      },
+      onAskFollowup: (lessonId, doubtId, question, mode) => {
+        void send({ type: 'cs.askFollowup', lessonId, doubtId, question, mode });
       },
       onRetryTurn: (lessonId, doubtId, turnId) => {
         void send({ type: 'cs.retryTurn', lessonId, doubtId, turnId });

@@ -134,7 +134,17 @@ export function mergeLessons(diskLesson, incomingLesson) {
   merged.snapshots = mergeSnapshots(merged.snapshots || [], incomingLesson.snapshots || []);
   if (!merged.title && incomingLesson.title) merged.title = incomingLesson.title;
   if (!merged.source && incomingLesson.source) merged.source = clone(incomingLesson.source);
+  if (incomingLesson.factCheckLevel) merged.factCheckLevel = incomingLesson.factCheckLevel;
   if (incomingLesson.created && (!merged.created || incomingLesson.created < merged.created)) merged.created = incomingLesson.created;
+  if (Array.isArray(merged.collapsedLogEntries) || Array.isArray(incomingLesson.collapsedLogEntries)) {
+    merged.collapsedLogEntries = [...new Set([
+      ...(Array.isArray(merged.collapsedLogEntries) ? merged.collapsedLogEntries : []),
+      ...(Array.isArray(incomingLesson.collapsedLogEntries) ? incomingLesson.collapsedLogEntries : []),
+    ])];
+  }
+  if (merged.logSeqCounter != null || incomingLesson.logSeqCounter != null) {
+    merged.logSeqCounter = Math.max(Number(merged.logSeqCounter || 0), Number(incomingLesson.logSeqCounter || 0));
+  }
 
   let counter = Math.max(
     Number(merged.counter || 0),
@@ -507,8 +517,68 @@ export function createStore(root) {
     return out.slice(0, limit);
   }
 
+  const preferencesPath = path.join(root, 'preferences.md');
+
+  async function readPreferences() {
+    try {
+      return await fs.readFile(preferencesPath, 'utf8');
+    } catch (e) {
+      if (e.code === 'ENOENT') return '';
+      throw e;
+    }
+  }
+
+  async function writePreferences(content) {
+    await fs.mkdir(root, { recursive: true });
+    await writeAtomic(preferencesPath, String(content ?? ''));
+    return preferencesPath;
+  }
+
+  async function readSourceSnapshot(lessonId, snapshotFile = null) {
+    const dir = dirOf(lessonId);
+    const candidates = [];
+    if (typeof snapshotFile === 'string' && snapshotFile.length) {
+      const resolved = path.resolve(dir, snapshotFile);
+      const rel = path.relative(dir, resolved);
+      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+        candidates.push(resolved);
+      }
+    }
+    candidates.push(path.join(dir, 'source.txt'));
+    for (const file of candidates) {
+      try {
+        return await fs.readFile(file, 'utf8');
+      } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+      }
+    }
+    return '';
+  }
+
+  async function setCollapsedLogEntries(lessonId, collapsedIds = []) {
+    const dir = dirOf(lessonId);
+    return withLock(dir, async () => {
+      const existing = await loadWithMeta(lessonId);
+      if (!existing.lesson) return null;
+      const lesson = existing.lesson;
+      const merged = [...new Set([...(lesson.collapsedLogEntries || []), ...collapsedIds])];
+      lesson.collapsedLogEntries = merged;
+      lesson.updated = new Date().toISOString();
+      const mainFile = path.join(dir, 'lesson.json');
+      const bakFile = path.join(dir, 'lesson.json.bak');
+      try {
+        const curRaw = await fs.readFile(mainFile, 'utf8');
+        if (isValidLesson(JSON.parse(curRaw))) await writeAtomic(bakFile, curRaw);
+      } catch {}
+      await writeAtomic(mainFile, JSON.stringify(lesson, null, 2));
+      return lesson;
+    });
+  }
+
   return {
-    root, dirOf, findBySource, findBySourceWithMeta, load, loadWithMeta,
+    root, dirOf, preferencesPath, readPreferences, writePreferences,
+    readSourceSnapshot, setCollapsedLogEntries,
+    findBySource, findBySourceWithMeta, load, loadWithMeta,
     save, saveWithResult, patchTurn, list, newId,
   };
 }

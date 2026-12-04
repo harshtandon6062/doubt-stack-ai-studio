@@ -385,6 +385,57 @@
       flex-direction: column;
       gap: 8px;
     }
+
+    .ds-q-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ds-mode-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ds-mode-tag[data-mode-tag="thread"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .ds-composer-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ds-mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .ds-takeaway {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      background: var(--surface-muted);
+      border-left: 2px solid var(--accent);
+      padding: 5px 8px;
+      border-radius: 0 5px 5px 0;
+    }
   `;
 
   let sharedSheet = null;
@@ -453,6 +504,33 @@
     if (t.name === 'WebSearch' && t.input?.query) return `Searched: ${t.input.query}`;
     if (t.name === 'WebFetch' && t.input?.url) return `Read: ${t.input.url}`;
     return t.name || 'Tool';
+  }
+
+  function normalizeMode(m) {
+    return m === 'thread' ? 'thread' : (m === 'btw' ? 'btw' : 'full');
+  }
+
+  function formatModeTag(mode) {
+    if (mode === 'thread') return 'This thread';
+    if (mode === 'btw') return 'btw';
+    return 'Full';
+  }
+
+  function defaultModeForDoubt(d) {
+    const turns = d?.turns || [];
+    for (let i = turns.length - 1; i >= 0; i--) {
+      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+    }
+    return 'full';
+  }
+
+  function buildModeTag(mode) {
+    const norm = normalizeMode(mode);
+    const tag = document.createElement('span');
+    tag.className = 'ds-mode-tag';
+    tag.dataset.modeTag = norm;
+    tag.textContent = formatModeTag(norm);
+    return tag;
   }
 
   function createCardHost(callbacks) {
@@ -582,6 +660,28 @@
     function buildDraftComposer(draft, { nested = false } = {}) {
       const wrap = document.createElement('div');
       wrap.className = 'ds-composer';
+      let draftMode = normalizeMode(draft.mode);
+
+      const modeBar = document.createElement('div');
+      modeBar.className = 'ds-composer-mode-bar';
+      const modeTag = buildModeTag(draftMode);
+      const toggleLbl = document.createElement('label');
+      toggleLbl.className = 'ds-mode-toggle';
+      const toggleCb = document.createElement('input');
+      toggleCb.type = 'checkbox';
+      toggleCb.dataset.action = 'toggle-mode';
+      toggleCb.checked = draftMode === 'thread';
+      toggleCb.disabled = !!draft.submitting;
+      toggleCb.addEventListener('change', () => {
+        draftMode = toggleCb.checked ? 'thread' : 'full';
+        modeTag.dataset.modeTag = draftMode;
+        modeTag.textContent = formatModeTag(draftMode);
+        callbacks.onDraftMode?.(draft.id, draftMode);
+      });
+      const toggleTxt = document.createElement('span');
+      toggleTxt.textContent = 'Only this thread';
+      toggleLbl.append(toggleCb, toggleTxt);
+      modeBar.append(modeTag, toggleLbl);
 
       const ta = document.createElement('textarea');
       ta.dataset.inputKey = 'draft';
@@ -596,7 +696,7 @@
       ta.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
-          if (!draft.submitting) callbacks.onDraftAsk?.(draft.id, ta.value);
+          if (!draft.submitting) callbacks.onDraftAsk?.(draft.id, ta.value, draftMode);
         } else if (e.key === 'Escape') {
           e.preventDefault();
           callbacks.onDraftCancel?.(draft.id);
@@ -625,11 +725,11 @@
       askBtn.className = 'ds-primary';
       askBtn.textContent = draft.submitting ? 'Asking…' : 'Ask';
       askBtn.disabled = !!draft.submitting;
-      askBtn.addEventListener('click', () => callbacks.onDraftAsk?.(draft.id, ta.value));
+      askBtn.addEventListener('click', () => callbacks.onDraftAsk?.(draft.id, ta.value, draftMode));
 
       btns.append(cancelBtn, askBtn);
       foot.append(hint, btns);
-      wrap.append(ta, foot);
+      wrap.append(modeBar, ta, foot);
       return wrap;
     }
 
@@ -699,10 +799,13 @@
         tEl.className = 'ds-turn';
         tEl.dataset.turnId = turn.id;
 
+        const qRow = document.createElement('div');
+        qRow.className = 'ds-q-row';
         const qEl = document.createElement('div');
         qEl.className = 'ds-q';
         qEl.textContent = turn.q;
-        tEl.appendChild(qEl);
+        qRow.append(qEl, buildModeTag(turn.mode));
+        tEl.appendChild(qRow);
 
         const aEl = document.createElement('div');
         aEl.className = 'ds-a';
@@ -714,6 +817,16 @@
           renderMarkdownInto(aEl, turn.a);
         }
         tEl.appendChild(aEl);
+
+        if (turn.takeaway) {
+          const tk = document.createElement('div');
+          tk.className = 'ds-takeaway';
+          tk.dataset.takeaway = '1';
+          const strong = document.createElement('strong');
+          strong.textContent = 'Takeaway: ';
+          tk.append(strong, document.createTextNode(turn.takeaway));
+          tEl.appendChild(tk);
+        }
 
         if (Array.isArray(turn.tools) && turn.tools.length) {
           const meta = document.createElement('div');
@@ -840,6 +953,28 @@
       if (!busy) {
         const fWrap = document.createElement('div');
         fWrap.className = 'ds-composer';
+        let fMode = normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
+
+        const fModeBar = document.createElement('div');
+        fModeBar.className = 'ds-composer-mode-bar';
+        const fModeTag = buildModeTag(fMode);
+        const fToggleLbl = document.createElement('label');
+        fToggleLbl.className = 'ds-mode-toggle';
+        const fToggleCb = document.createElement('input');
+        fToggleCb.type = 'checkbox';
+        fToggleCb.dataset.action = 'toggle-mode';
+        fToggleCb.checked = fMode === 'thread';
+        fToggleCb.addEventListener('change', () => {
+          fMode = fToggleCb.checked ? 'thread' : 'full';
+          fModeTag.dataset.modeTag = fMode;
+          fModeTag.textContent = formatModeTag(fMode);
+          callbacks.onFollowupMode?.(lesson.id, d.id, fMode);
+        });
+        const fToggleTxt = document.createElement('span');
+        fToggleTxt.textContent = 'Only this thread';
+        fToggleLbl.append(fToggleCb, fToggleTxt);
+        fModeBar.append(fModeTag, fToggleLbl);
+
         const fTa = document.createElement('textarea');
         fTa.dataset.inputKey = `followup:${d.id}`;
         fTa.placeholder = 'Ask a follow-up… (or Alt+click any sentence in the answer)';
@@ -851,7 +986,7 @@
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             const qText = fTa.value.trim();
-            if (qText) callbacks.onAskFollowup?.(lesson.id, d.id, qText);
+            if (qText) callbacks.onAskFollowup?.(lesson.id, d.id, qText, fMode);
           }
         });
 
@@ -866,10 +1001,10 @@
         fBtn.textContent = 'Ask follow-up';
         fBtn.addEventListener('click', () => {
           const qText = fTa.value.trim();
-          if (qText) callbacks.onAskFollowup?.(lesson.id, d.id, qText);
+          if (qText) callbacks.onAskFollowup?.(lesson.id, d.id, qText, fMode);
         });
         fFoot.append(fHint, fBtn);
-        fWrap.append(fTa, fFoot);
+        fWrap.append(fModeBar, fTa, fFoot);
         container.appendChild(fWrap);
       }
     }
@@ -941,7 +1076,7 @@
         const sum = document.createElement('span');
         sum.className = 'ds-folded-summary';
         sum.textContent = firstQ;
-        bar.appendChild(sum);
+        bar.append(sum, buildModeTag(defaultModeForDoubt(rootDoubt)));
         card.appendChild(bar);
         lastRenderKey = `doubt:${rootDoubt.id}:closed`;
         return;

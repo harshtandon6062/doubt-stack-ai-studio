@@ -21,7 +21,8 @@
     <div class="setting-row">
       <label for="model-select">Tutor model</label>
       <select id="model-select">
-        <option value="sonnet">Sonnet (default)</option>
+        <option value="claude-sonnet-5-5">Sonnet 5.5 (default)</option>
+        <option value="sonnet">Sonnet (tier alias)</option>
         <option value="haiku">Haiku (faster)</option>
         <option value="opus">Opus (deeper)</option>
       </select>
@@ -35,10 +36,22 @@
         <option value="high">High</option>
       </select>
     </div>
+    <div class="setting-row">
+      <label for="token-budget-input">Doubt log budget (tokens)</label>
+      <input id="token-budget-input" type="number" min="1000" max="200000" step="1000" value="70000">
+    </div>
     <label class="setting-check">
       <input id="always-panel-toggle" type="checkbox">
       <span>Always use side panel instead of inline cards</span>
     </label>
+    <div class="prefs-box">
+      <label for="preferences-input" class="prefs-label">Tutor preferences (~/DoubtStack/preferences.md)</label>
+      <textarea id="preferences-input" rows="4" placeholder="Personal instructions sent at the cached top of every Lesson…"></textarea>
+      <div class="prefs-foot">
+        <span id="preferences-status" class="hint"></span>
+        <button id="preferences-save" type="button" class="btn-primary">Save preferences</button>
+      </div>
+    </div>
   </section>
 
   <main id="app" class="main">
