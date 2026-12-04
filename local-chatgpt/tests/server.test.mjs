@@ -170,3 +170,14 @@ test('stopping during model preflight prevents an inference request', async t =>
   await new Promise(resolve => setTimeout(resolve,40)); ctl.abort(); await request;
   await new Promise(resolve => setTimeout(resolve,200)); assert.equal(state.calls.length,0);
 });
+test('model choices are shared, persisted, and applied to new lesson and doubt requests', async t => {
+  const { app, api, state, signIn } = await setup(t); await signIn();
+  const saved = await (await api('answer-settings', { lesson: 'test-careful', doubt: 'test-gpt' })).json();
+  assert.equal(saved.lesson, 'test-careful');
+  assert.equal((await (await api('answer-settings')).json()).doubt, 'test-gpt');
+  assert.deepEqual(app.storage.read('answer-settings.json', {})[saved.account], { lesson: 'test-careful', doubt: 'test-gpt' });
+  const reply = await api('reply', { kind: 'lesson', model: 'test-gpt', input: [{ role: 'user', content: 'Teach caches' }] }); await reply.text();
+  assert.equal(state.calls[0].model, 'test-careful');
+  assert.equal((await api('answer-settings', { doubt: 'hidden' })).status, 400);
+  assert.equal((await (await api('answer-settings')).json()).doubt, 'test-gpt');
+});

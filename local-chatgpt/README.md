@@ -28,9 +28,57 @@ Dependencies install into `local-chatgpt/node_modules/`. No npm workspace or roo
 
 The server wraps the repository’s shared `../src/doubt-stack.html` at runtime. This shared reader is the local app’s only source dependency outside this folder. That file is unchanged and remains publishable as a Claude artifact. Its styles, prompts, context construction, Markdown block anchoring, nested doubts, in-card follow-ups, folding, retry/stop behavior, revision-note export, and topic UI remain shared. `src/render.mjs` applies checked substitutions only to the local page for capabilities, model controls, errors, and browser settings. If a future artifact edit changes an integration marker, rendering fails visibly instead of silently using Claude or a mock.
 
-Local model selectors show `display_name` and `slug` from the selected account's current `GET /v1/models` response, retaining only `visibility: "list"` in server order. Lesson and doubt selections are independent. Claude's Fast/Careful/Balanced/Deep tiers have no direct GPT equivalence; the local version chooses an available model and uses its default reasoning behavior. The first listed account model is the initial default. No unsupported reasoning, temperature, or output-limit overrides are sent.
+Local model selectors show `display_name` and `slug` from the selected account's current `GET /v1/models` response, retaining only `visibility: "list"` in server order. Lesson and doubt selections are independent and available directly above the lesson as well as in Settings. Choices are saved on Ubuntu for the active ChatGPT account and shared with Android; a new reply reads the current choice, including when the other device changed it. Claude's Fast/Careful/Balanced/Deep tiers have no direct GPT equivalence; the local version chooses an available model and uses its default reasoning behavior. The first listed account model is the initial default. No unsupported reasoning, temperature, or output-limit overrides are sent.
 
 The repository root keeps its original Node project: its `npm start` and `npm run dev` run the existing AI Studio prototype/mock server. Inside **`local-chatgpt/`**, `npm start` and `npm run dev` run the real local app. The local production entry point never imports test fixtures or `fake_claude.js`.
+
+## How the GPT tutor explains
+
+The local teaching guidance lives in `src/tutor.mjs`. It replaces the artifact's lesson and doubt instructions only in the generated local page; the shared Claude HTML stays unchanged. Doubts have no fixed sentence limit. Simple factual questions can stay short, while explanations of mechanisms can use worked examples, intermediate values, numbered steps, code, or headings.
+
+The tutor is instructed to explain the problem behind a mechanism when asked why, connect code to its caller, objects and return values, and change explanation strategy when a follow-up shows the earlier answer did not resolve the confusion. It incorporates useful surrounding text directly instead of announcing that the next paragraph answers the question. One-step-at-a-time pacing applies when explicitly requested.
+
+Settings → **How I learn** starts with preferences for concrete examples, exact code, object tracking, reasons and consequences, clear scope, and explanations of deterministic tests. You can edit or restore that profile. It is saved in this browser under the existing local settings and explicitly included with each lesson, follow-up, and nested doubt, independently of clipped lesson context. Existing tutor notes are preserved as **Additional tutor notes** and sent alongside the profile. Existing answers remain as written; the guidance applies to new replies.
+
+## Private access from Android
+
+The app can be opened in Chrome on Android over a private Tailscale HTTPS address. Ubuntu keeps the ChatGPT credentials, topics, attachments, and inference connection. Node continues listening only on `127.0.0.1`. The phone must be connected to Tailscale using the same account that owns the Ubuntu device. Other tailnet accounts, missing identity headers, public Funnel traffic, and unrecognized hostnames are rejected. ChatGPT sign-in, sign-out, and account switching remain available only at the Ubuntu localhost address.
+
+One-time Ubuntu setup (from `local-chatgpt/`):
+
+```bash
+sudo bash scripts/install-tailscale-ubuntu.sh
+tailscale up
+npm run service:install
+npm run phone:setup
+```
+
+The installer adds Tailscale's official signed Ubuntu 24.04 repository and starts its system service. It makes the installing user a Tailscale operator and enables lingering so that user's app service can remain running after desktop logout. Complete the `tailscale up` sign-in link yourself in your browser. `phone:setup` configures private **Serve**, requests HTTPS consent if necessary, saves the exact tailnet hostname and owning login in protected `phone-access.json`, and prints your phone URL. It does not configure Funnel or router port forwarding.
+
+On Android, install [Tailscale from Google Play](https://play.google.com/store/apps/details?id=com.tailscale.ipn), sign in with the same Tailscale account, turn its VPN connection on, and open the printed HTTPS URL in Chrome. You can bookmark it. An optional guided checklist is available with `npm run phone:android`.
+
+The app runs under `doubt-stack-local.service` in your systemd user session. Tailscale Serve runs with `--bg`; both services persist independently of T3. Ubuntu must still be awake and connected to the internet. This setup does not change lid-close or suspend behavior. Model choices, saved lesson content, and attachments are shared between Ubuntu and Android. Learning preferences and other browser settings remain separate in each browser.
+
+```bash
+npm run service:status       # app service status
+npm run service:restart      # load code updates
+npm run service:stop         # stop the app
+npm run phone:status         # display the private URL
+npm run phone:disable        # immediately reject all remote app access
+```
+
+Settings on Ubuntu also shows the private URL and a **Disable phone access** button. Re-run `phone:setup` to enable it again. After installing the app service, `npm start` reports that it is already running instead of starting a duplicate process. If you move this checkout or change your Node installation path, re-run `service:install` to update the unit. The original root Node project remains separate.
+
+If the device appears in the Tailscale console but Ubuntu remains at `NeedsLogin` with a coordination-server synchronization warning, a network may be stalling the control connection. Tailscale provides an HTTPS-only control-transport setting. The optional workaround in this checkout is:
+
+```bash
+sudo bash scripts/tailscale-force-https.sh
+tailscale up
+```
+
+This installs `/etc/systemd/system/tailscaled.service.d/doubt-stack-https.conf` with `TS_FORCE_NOISE_443=true` and restarts Tailscale. Complete any newly issued device-approval link; an unfinished sign-in can be reset by the restart. The setting is documented in [Tailscale's control transport source](https://github.com/tailscale/tailscale/blob/main/control/controlhttp/client.go). It does not change the app's ChatGPT credentials or enable public access.
+
+References: [Serve identity headers](https://tailscale.com/docs/features/tailscale-serve#identity-headers), [persistent Serve configuration](https://tailscale.com/docs/reference/tailscale-cli/serve#effects-of-rebooting-and-restarting), and [official Ubuntu packages](https://pkgs.tailscale.com/stable/#ubuntu-noble).
 
 ## Storage and OAuth
 
@@ -38,11 +86,12 @@ Data lives under `${XDG_CONFIG_HOME:-~/.config}/doubt-stack/` outside this repos
 
 - `host.json`: stable, opaque UUIDv4 host ID, chosen before sign-in.
 - `accounts.json`: separate client/validated-subject registrations, tokens, grants, expiry, and active-account choice.
+- `answer-settings.json`: saved lesson and doubt model choices for each ChatGPT account, shared by both devices.
 - `topics.json`: locally saved topic metadata and nodes.
 - `files.json` and `attachments/`: lesson attachment metadata and protected file snapshots. Each file is at most 10 MiB; each lesson holds up to 10 files and 20 MiB total. Removing a source or deleting its lesson removes the local snapshot. Topics belong to this local installation and remain available when switching or signing out of ChatGPT accounts.
 - `server.lock`: process ownership of this directory, preventing rotating-token races between servers. An exited process's stale lock is removed on next launch.
 
-The directory has Unix mode `0700`; files are atomically replaced with mode `0600`. Files are readable by your Ubuntu user and are not encrypted. OAuth credentials never enter browser storage or application logs. Browser storage contains only UI/model preferences, the last topic ID, and the first-use confirmation. The server binds to IPv4 loopback, validates Host and Origin, rejects cross-site API calls, and serves dependencies locally with a same-origin CSP. Keep the storage directory private and do not commit or share it.
+The directory has Unix mode `0700`; files are atomically replaced with mode `0600`. Files are readable by your Ubuntu user and are not encrypted. OAuth credentials never enter browser storage or application logs. Browser storage holds UI/learning preferences, the last topic ID, and the first-use confirmation. Model choices are saved on Ubuntu. The server binds to IPv4 loopback, validates Host and Origin, rejects cross-site API calls, and serves dependencies locally with a same-origin CSP. Keep the storage directory private and do not commit or share it.
 
 Each sign-in creates fresh state, nonce, and S256 PKCE. The callback validates state against a server-side expiring attempt and an HttpOnly browser cookie. Dynamic registration uses `client_id=dynamic_agent_client`, `agent_name_hint=Doubt Stack`, and the persisted host ID. Code exchange uses the issued client ID, the exact `http://127.0.0.1:<port>/auth/callback`, and the verifier. `jose` validates ID-token signature using OpenAI's JWKS, issuer, issued-client audience, expiry, nonce, and subject consistency before activation. Only a token response granting `chatgpt.tokens.use.direct` enables inference.
 

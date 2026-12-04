@@ -7,6 +7,7 @@ import { createAuth, AppError, checked, RESOURCE } from './auth.mjs';
 import { renderPage } from './render.mjs';
 import { events } from './stream.mjs';
 import { createFiles } from './files.mjs';
+import { phoneConfig, requestAccess } from './access.mjs';
 
 function json(res, value, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value));
@@ -22,6 +23,7 @@ export async function createApp({ directory, port = 3210, fetchImpl = fetch, jwk
   const auth = createAuth(storage, { fetchImpl, jwks });
   const documents = storage.read('topics.json', {});
   const files = createFiles(storage);
+  const answerPreferences = storage.read('answer-settings.json', {});
   const choices = new Map(), controllers = new Set();
   let origin;
   async function models(a = auth.active()) {
@@ -31,6 +33,11 @@ export async function createApp({ directory, port = 3210, fetchImpl = fetch, jwk
     const list = data.models.filter(m => m.visibility === 'list' && typeof m.slug === 'string').map(m => ({ slug: m.slug, display_name: m.display_name || m.slug }));
     choices.set(a.key, list); return list;
   }
+  function answerSettings(account, list) {
+    const saved = answerPreferences[account.key] || {};
+    const available = model => list.some(m => m.slug === model);
+    return { account: account.key, lesson: available(saved.lesson) ? saved.lesson : list[0]?.slug || '', doubt: available(saved.doubt) ? saved.doubt : list[0]?.slug || '' };
+  }
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -38,20 +45,40 @@ export async function createApp({ directory, port = 3210, fetchImpl = fetch, jwk
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
     try {
-      const expectedPort = server.address().port;
-      if (![ `127.0.0.1:${expectedPort}`, `localhost:${expectedPort}` ].includes(req.headers.host)) throw new AppError('Invalid local host.', { status: 403 });
-      const base = 'http://' + req.headers.host, url = new URL(req.url, base), route = url.pathname;
+      const config = phoneConfig(storage.read('phone-access.json', null));
+      const access = requestAccess(req, server.address().port, config);
+      const url = access.url, route = url.pathname;
       if (route === '/auth/callback' && req.method === 'GET') {
         const cookie = (req.headers.cookie || '').split('; ').find(x => x.startsWith('ds_oauth='))?.slice(9);
         await auth.callback(url.searchParams, cookie);
         res.writeHead(303, { Location: origin + '/?signed_in=1', 'Set-Cookie': 'ds_oauth=; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=0' }); return res.end();
       }
-      if (route === '/' && req.headers.host.startsWith('localhost:')) { res.writeHead(302, { Location: origin + url.search }); return res.end(); }
-      if (req.headers.origin && req.headers.origin !== base) throw new AppError('Cross-origin request rejected.', { status: 403 });
+      if (route === '/' && access.local && req.headers.host.startsWith('localhost:')) { res.writeHead(302, { Location: origin + url.search }); return res.end(); }
       if (route.startsWith('/api/')) {
         if (req.headers['x-doubt-stack'] !== '1') throw new AppError('Open Doubt Stack locally to use this endpoint.', { status: 403 });
-        if (route === '/api/status' && req.method === 'GET') return json(res, auth.status());
+        if (route === '/api/status' && req.method === 'GET') return json(res, { ...auth.status(), access: { local: access.local, phoneOrigin: config?.origin || null } });
+        if (route === '/api/phone-access' && req.method === 'POST') {
+          const data = await body(req);
+          if (data.enabled !== false) throw new AppError('Use the Ubuntu setup command to enable private phone access.');
+          storage.write('phone-access.json', { enabled: false });
+          return json(res, { enabled: false });
+        }
         if (route === '/api/models' && req.method === 'GET') return json(res, await models());
+        if (route === '/api/answer-settings' && ['GET', 'POST'].includes(req.method)) {
+          const account = auth.active(); await auth.access(account);
+          const list = choices.get(account.key) || await models(account);
+          if (auth.active()?.key !== account.key) throw new AppError('The active account changed. Refresh this page.', { status: 409 });
+          if (req.method === 'POST') {
+            const changes = await body(req);
+            const kinds = ['lesson', 'doubt'].filter(kind => changes[kind] !== undefined);
+            if (!kinds.length || kinds.some(kind => !list.some(model => model.slug === changes[kind]))) throw new AppError('Choose an available GPT model.', { code: 'model_unavailable' });
+            const current = answerSettings(account, list);
+            for (const kind of kinds) current[kind] = changes[kind];
+            answerPreferences[account.key] = { lesson: current.lesson, doubt: current.doubt };
+            storage.write('answer-settings.json', answerPreferences);
+          }
+          return json(res, answerSettings(account, list));
+        }
         if (route === '/api/auth/start' && req.method === 'POST') {
           const { key, consent } = await body(req);
           const attempt = auth.start(origin + '/auth/callback', key, consent === true);
@@ -97,7 +124,8 @@ export async function createApp({ directory, port = 3210, fetchImpl = fetch, jwk
           const token = await auth.access(account);
           const list = choices.get(account.key) || await models(account);
           if (auth.active()?.key !== account.key || account.access_token !== token) throw new AppError('The active account changed. Submit the question again.', { status: 409, code: 'account_changed' });
-          if (!list.some(m => m.slug === data.model)) throw new AppError('Choose an available GPT model in Settings.', { code: 'model_unavailable' });
+          const model = ['lesson', 'doubt'].includes(data.kind) ? answerSettings(account, list)[data.kind] : data.model;
+          if (!list.some(m => m.slug === model)) throw new AppError('Choose an available GPT model above the lesson.', { code: 'model_unavailable' });
           if (!Array.isArray(data.input) || !data.input.length || data.input.some(m => !['user','assistant'].includes(m.role) || typeof m.content !== 'string')) throw new AppError('Invalid lesson context.');
           if (res.destroyed) return;
           const ctl = new AbortController(); controllers.add(ctl);
@@ -105,7 +133,7 @@ export async function createApp({ directory, port = 3210, fetchImpl = fetch, jwk
           const timer = setTimeout(cancel, 10 * 60 * 1000);
           try {
             const upstream = await checked(await fetchImpl(RESOURCE + '/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ model: data.model, input: files.input(data.sessionId, data.input), store: false, stream: true }), signal: ctl.signal, redirect: 'error' }));
+              body: JSON.stringify({ model, input: files.input(data.sessionId, data.input), store: false, stream: true }), signal: ctl.signal, redirect: 'error' }));
             const requestId = upstream.headers.get('x-request-id') || undefined;
             res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' }); res.flushHeaders();
             const send = async value => { if (!res.write(JSON.stringify(value) + '\n')) await once(res, 'drain', { signal: ctl.signal }); };

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const selections = (() => { try { return JSON.parse(localStorage.getItem('ds.local.models')) || {}; } catch { return {}; } })();
+  let answerPreferences = {}, savingModels = false;
   let accountStatus = null, catalog = [], errorText = '';
   let sessionId = null, draftId = 'draft-' + crypto.randomUUID(), attached = [], fileQueue = Promise.resolve(), fileFailure = null;
   let stable = fn => fn();
@@ -31,6 +31,7 @@
   function report(error) { errorText = describeError(error); paint(); }
   async function action(fn) { try { await fn(); } catch (e) { report(e); } }
   async function signIn(key, consent = false) {
+    if (accountStatus?.access?.local === false) throw { message: 'Complete ChatGPT sign-in on your Ubuntu computer, then refresh this page.' };
     const data = await get('auth/start', { key, consent });
     location.assign(data.url); // Normal system-browser OAuth navigation; no automated login.
   }
@@ -39,7 +40,7 @@
     catalog = [];
     if (accountStatus.error) errorText = describeError(accountStatus.error);
     if (accountStatus.active?.planEnabled) {
-      try { catalog = await get('models'); errorText = ''; } catch (e) { errorText = describeError(e); }
+      try { catalog = await get('models'); answerPreferences = await get('answer-settings'); errorText = ''; } catch (e) { errorText = describeError(e); }
     }
     paint();
   }
@@ -53,24 +54,33 @@
     const a = element('a', 'Manage usage'); a.href = 'https://chatgpt.com/settings/usage'; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
   }
   function modelSelection(kind) {
-    const saved = selections[accountStatus?.active?.key]?.[kind];
+    const saved = answerPreferences.account === accountStatus?.active?.key ? answerPreferences[kind] : '';
     return catalog.find(m => m.slug === saved)?.slug || catalog[0]?.slug;
   }
-  function modelControls(p) {
-    p.append(element('p', 'Choose GPT models available to this ChatGPT account. Claude’s Fast, Careful, Balanced, and Deep modes select Claude tiers; they have no direct GPT equivalent. These controls choose models and use each model’s default reasoning behavior.', 'muted'));
+  function syncModelControls() {
+    for (const select of document.querySelectorAll('select[data-model-kind]')) {
+      select.value = modelSelection(select.dataset.modelKind) || '';
+      select.disabled = savingModels || !catalog.length;
+    }
+  }
+  function modelControls(p, explain = true) {
+    if (explain) p.append(element('p', 'Choose GPT models available to this ChatGPT account. Claude’s Fast, Careful, Balanced, and Deep modes select Claude tiers; they have no direct GPT equivalent. These controls choose models and use each model’s default reasoning behavior.', 'muted'));
     for (const [kind, label] of [['lesson','Lesson model'],['doubt','Doubt model']]) {
       const wrap = element('label', '', 'set-col'), select = element('select', '', 'local-select'); select.setAttribute('aria-label', label);
+      select.dataset.modelKind = kind;
       if (!catalog.length) { select.append(new Option('Sign in with plan access to load models', '')); select.disabled = true; }
       for (const model of catalog) select.append(new Option(model.display_name + ' (' + model.slug + ')', model.slug));
       select.value = modelSelection(kind) || '';
-      select.onchange = () => {
-        const key = accountStatus.active.key;
-        selections[key] = { ...selections[key], [kind]: select.value };
-        try { localStorage.setItem('ds.local.models', JSON.stringify(selections)); } catch {}
-        paint();
-      };
+      select.disabled = savingModels || !catalog.length;
+      select.onchange = () => action(async () => {
+        const model = select.value; savingModels = true;
+        for (const control of document.querySelectorAll('select[data-model-kind]')) control.disabled = true;
+        try { answerPreferences = await get('answer-settings', { [kind]: model }); errorText = ''; }
+        finally { savingModels = false; syncModelControls(); paint(); }
+      });
       wrap.append(element('b', label), select); p.append(wrap);
     }
+    p.append(element('small', 'Saved on Ubuntu for both devices. Changes apply to new replies.'));
   }
   function paint() { stable(paintPanel); }
   function paintPanel() {
@@ -81,15 +91,18 @@
     panel.append(element('span', account?.signedIn ? account.label : 'Sign in in your browser and allow Doubt Stack to use your plan for replies. Topics are saved on this computer.'));
     if (account?.planEnabled) panel.append(element('small', 'Lesson: ' + (modelSelection('lesson') || 'No models available') + ' · Doubts: ' + (modelSelection('doubt') || 'No models available')));
     const actions = element('div', '', 'local-actions');
-    if (!account?.signedIn) actions.append(button('Continue with ChatGPT', () => signIn(account?.key), 'btn chatgpt-signin'));
+    const local = accountStatus?.access?.local !== false;
+    if (!local) actions.append(element('small', account?.planEnabled ? 'Private phone access · Account managed on Ubuntu' : 'Complete ChatGPT sign-in and grant plan access on Ubuntu, then refresh here.'));
+    else if (!account?.signedIn) actions.append(button('Continue with ChatGPT', () => signIn(account?.key), 'btn chatgpt-signin'));
     else if (!account.planEnabled) actions.append(button('Continue with ChatGPT', () => signIn(account.key, true), 'btn chatgpt-signin'), element('span', 'Plan access was not granted. Continue to enable it.'));
-    if (account?.signedIn) actions.append(button('Sign out', async () => {
+    if (account?.signedIn && local) actions.append(button('Sign out', async () => {
       for (const c of activeStreams) c.abort();
       const result = await get('signout', {}); await refresh();
       if (!result.revoked) report({ message: 'Signed out locally. Remote revocation was not confirmed. Disconnect Doubt Stack in ChatGPT settings.', code: 'revocation_unconfirmed' });
     }));
     const usage = usageLink(); if (errorText.includes('subscription_sharing_usage_limit_exceeded')) usage.className = 'btn primary';
     actions.append(usage); panel.append(actions);
+    if (account?.planEnabled) modelControls(panel, false);
     attachmentControls(panel);
     if (errorText) { const text = element('div', errorText); text.id = 'local-error'; text.setAttribute('role', 'alert'); panel.append(text); }
   }
@@ -124,8 +137,30 @@
     }
     section.append(list); panel.append(section);
   }
-  function settings(p) {
+  function settings(p, _h, learnerSettings, saveLearnerSettings, defaultProfile) {
     modelControls(p);
+    const profileLabel = element('label', '', 'set-col');
+    profileLabel.htmlFor = 'set-tutor-profile';
+    const profile = element('textarea'); profile.id = 'set-tutor-profile'; profile.rows = 9;
+    profile.value = typeof learnerSettings.tutorProfile === 'string' ? learnerSettings.tutorProfile : defaultProfile;
+    profile.oninput = () => { learnerSettings.tutorProfile = profile.value; saveLearnerSettings(); };
+    profileLabel.append(element('b', 'How I learn'), element('small', 'Saved in this browser and sent with every lesson, follow-up, and nested doubt. Edit these preferences to suit you.'), profile);
+    p.append(profileLabel, button('Restore learning preferences', () => {
+      profile.value = defaultProfile; learnerSettings.tutorProfile = defaultProfile; saveLearnerSettings();
+    }));
+    const phoneOrigin = accountStatus?.access?.phoneOrigin;
+    if (phoneOrigin) {
+      const phone = element('div', '', 'set-col');
+      phone.append(element('b', 'Private phone access'));
+      const link = element('a', phoneOrigin); link.href = phoneOrigin; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.style.overflowWrap = 'anywhere'; phone.append(link);
+      phone.append(element('small', 'Connect Tailscale on Android and open this address in Chrome. Ubuntu must stay awake and online.'));
+      if (accountStatus.access.local) phone.append(button('Disable phone access', async () => { await get('phone-access', { enabled: false }); await refresh(); document.querySelector('#sheet .ibtn')?.click(); }));
+      p.append(phone);
+    }
+    if (accountStatus?.access?.local === false) {
+      p.append(element('p', 'Manage ChatGPT accounts on Ubuntu. Model choices are shared; learning preferences are saved in this browser.', 'muted'));
+      return;
+    }
     const label = element('label', '', 'set-col'), picker = element('select', '', 'local-select'); picker.setAttribute('aria-label', 'ChatGPT account');
     for (const a of accountStatus?.accounts || []) picker.append(new Option(a.label + (a.signedIn ? '' : ' (signed out)'), a.key));
     if (!picker.options.length) picker.append(new Option('No saved accounts', ''));
@@ -156,14 +191,15 @@
     await fileQueue;
     if (fileFailure) throw fileFailure;
     if (!accountStatus?.active?.planEnabled) throw { code: 'sign_in_required', message: 'Continue with ChatGPT and grant plan access above, then try again.' };
-    const model = modelSelection(options.kind);
-    if (!model) throw { code: 'model_unavailable', message: 'No GPT models are available. Refresh the model list in Settings.' };
     const ctl = new AbortController(); activeStreams.add(ctl);
     const cancel = () => ctl.abort(); options.signal?.addEventListener('abort', cancel, { once: true });
     if (options.signal?.aborted) cancel();
     let text = '', completed = false;
     try {
-      const response = await api('reply', { input, model, sessionId: options.sessionId }, ctl.signal);
+      answerPreferences = await (await api('answer-settings', undefined, ctl.signal)).json(); syncModelControls(); paint();
+      const model = modelSelection(options.kind);
+      if (!model) throw { code: 'model_unavailable', message: 'No GPT models are available. Refresh the model list in Settings.' };
+      const response = await api('reply', { input, model, kind: options.kind, sessionId: options.sessionId }, ctl.signal);
       let pending = ''; const decoder = new TextDecoder();
       for await (const chunk of response.body) {
         pending += decoder.decode(chunk, { stream: true });

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { DEFAULT_LEARNER_PROFILE, LESSON_RULES, DOUBT_RULES } from './tutor.mjs';
 const source = new URL('../../src/doubt-stack.html', import.meta.url);
 function replaceOnce(text, from, to) {
   if (text.split(from).length !== 2) throw new Error('The shared reader changed; update the local adapter: ' + from.slice(0, 60));
@@ -12,8 +13,16 @@ export function renderPage() {
   html = replaceOnce(html, 'const c = window.claude;', 'const c = window.doubtStackLocal;');
   // Keep artifact settings in a separate namespace from this local installation.
   html = html.replaceAll("'ds.'", "'ds.local.'");
+  html = replaceOnce(html, "notes: '' }, LS.get('settings', {}));", `notes: '', tutorProfile: ${JSON.stringify(DEFAULT_LEARNER_PROFILE)} }, LS.get('settings', {}));`);
+  const prompts = html.match(/const MAIN_RULES = `[\s\S]*?\nconst withNotes = [^\n]+;/);
+  if (!prompts) throw new Error('The shared reader changed; update the local tutor prompt adapter.');
+  html = replaceOnce(html, prompts[0],
+    `const MAIN_RULES = ${JSON.stringify(LESSON_RULES)};\nconst DOUBT_RULES = ${JSON.stringify(DOUBT_RULES)};\n`
+    + `const withNotes = (rules) => rules + (typeof settings.tutorProfile === 'string' && settings.tutorProfile.trim() ? '\\n\\nHow I learn:\\n' + settings.tutorProfile.trim() : '') + (settings.notes.trim() ? '\\n\\nMy additional preferences: ' + settings.notes.trim() : '');`);
   html = replaceOnce(html, "    p.append(seg('Doubt answers'", "    /* Local model controls replace the artifact tier controls.\n    p.append(seg('Doubt answers'");
-  html = replaceOnce(html, '    const notes = h(\'textarea\'', "    */\n    window.doubtStackLocal.settings(p, h);\n    const notes = h('textarea'");
+  html = replaceOnce(html, '    const notes = h(\'textarea\'', `    */\n    window.doubtStackLocal.settings(p, h, settings, saveSettings, ${JSON.stringify(DEFAULT_LEARNER_PROFILE)});\n    const notes = h('textarea'`);
+  html = replaceOnce(html, "text: 'Notes for your tutor'", "text: 'Additional tutor notes'");
+  html = replaceOnce(html, "text: 'Sent with every new question and doubt.'", "text: 'Extra instructions to use alongside your learning preferences.'");
   html = replaceOnce(html, "modelTier: n.parent ? settings.doubtTier : settings.mainTier,", "kind: n.parent ? 'doubt' : 'lesson', sessionId: sess.example ? null : sess.id,");
   html = replaceOnce(html, "  S = sess; mode = 'session';", "  S = sess; mode = 'session'; window.doubtStackLocal.enterSession(sess);");
   html = replaceOnce(html, "  S = makeExample(); mode = 'start';", "  S = makeExample(); mode = 'start'; window.doubtStackLocal.home();");
