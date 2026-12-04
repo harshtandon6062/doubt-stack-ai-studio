@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-04T09:26:43.819Z",
+  "mode": "idle",
+  "observations": [
+    {
+      "name": "initial",
+      "value": {
+        "notice": true,
+        "frameLoaded": true
+      }
+    },
+    {
+      "name": "after idle",
+      "value": {
+        "elapsedMs": 36012,
+        "workerBefore": [
+          "B435C65C2E606048FA5C157C8E49D6ED",
+          "CD98B74859829AD049ABC4DC82488552",
+          "C2B5DF67CC6B0A636A8EBE8D3894272A",
+          "1752A30B84E7C4FC11A000E018448ACA"
+        ],
+        "workerAfter": [
+          "423523EAA9C60E0A6D48F3A0C862FC6F"
+        ],
+        "frameStillPresent": true,
+        "text": "Ticket 22 · Extension frame · canned answers\n\nSame card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.\n\nUse extension frameUse",
+        "draft": "Idle draft must survive"
+      }
+    }
+  ],
+  "errors": [],
+  "browser": "Chrome/158.0.8127.88"
+}

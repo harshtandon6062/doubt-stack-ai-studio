@@ -36,14 +36,18 @@
     const rect = card.host.getBoundingClientRect();
     const following = card.host.nextElementSibling;
     const top = following?.getBoundingClientRect().top;
-    // Keep a visible paragraph BELOW the card stable even when the card's tail
-    // is still on screen. Preserving only a fully offscreen card was too late.
-    const reader = rect.top < 0 && top >= 0 && top < innerHeight ? following
-      : rect.bottom < 0 ? document.elementFromPoint(innerWidth / 2, 60) : null;
+    // Seeing the next paragraph at the bottom does not mean the reader has
+    // left the answer. Only preserve content below the card once it reaches
+    // the reading line; otherwise let the answer continue growing downwards.
+    const readingLine = Math.max(60, innerHeight / 2);
+    const reader = rect.bottom < readingLine && top >= 0 && top < innerHeight ? following
+      : rect.bottom < 0 ? document.elementFromPoint(innerWidth / 2, readingLine) : null;
     const before = reader?.getBoundingClientRect().top;
     card.frame.style.height = `${height}px`;
     const after = reader?.getBoundingClientRect().top;
-    if (before !== undefined && after !== undefined && Math.abs(after - before) > 0.5) scrollBy(0, after - before);
+    // Compensate within this layout update. The host page may enable smooth
+    // scrolling; animating each correction restarts the animation on every chunk.
+    if (before !== undefined && after !== undefined && Math.abs(after - before) > 0.5) scrollBy({left: 0, top: after - before, behavior: 'instant'});
     card.state.stats.drift = reader ? Math.round(Math.abs(reader.getBoundingClientRect().top - before)) : 0;
     card.state.stats.height = height; card.state.stats.resizes++;
     if (card.reveal) { card.host.scrollIntoView({block: 'nearest'}); card.reveal = false; }

@@ -85,3 +85,15 @@ A raw Chrome probe with no worker debugger reproduced the disconnect after 36 se
 **Limits:** the full after-fix browser idle test is not verified: subsequent Chrome launches stopped answering even basic debugging/blank-page requests. Streaming passed a short synthetic control but the real Wikipedia flicker is not reproduced locally and no streaming fix is claimed. [Detailed evidence, candidate changes and retest](../prototypes/card-surface/manual-idle-report-2026-12-04.md).
 
 **Next:** reload candidate 0.0.3; leave a typed frame idle for 45 seconds and then ask a canned doubt. Clarify whether the flicker happens while scrolling through the answer or while stationary below it. Keep this ticket claimed; no final surface choice yet.
+
+### Idle fix confirmed; fast-scroll correction in 0.0.4, 4 Dec 2026
+
+Harsh confirms that the roughly 30-second error is fixed. The local browser environment recovered, and the actual frame also passed a **36-second idle check** without a worker debugger: the worker target changed, the iframe document remained, its exact draft survived and additional trusted input worked. [After-fix result](../prototypes/card-surface/frame-idle-observations.json). This supersedes the earlier after-fix verification limit, while preserving its history.
+
+Harsh clarified the streaming trigger: growth initially goes down normally; a fast scroll to the answer's bottom can pin that edge, make growth go upward and flicker both this card and cards below it. The old resize code treated any visible sliver of the following paragraph as evidence that the reader had left the answer. A browser regression reproduced **2,329 px of forced scrolling** as the frame grew by the same amount. On pages with smooth scrolling, repeated animated corrections also lagged behind streaming; a stationary paragraph drifted 1,291 px.
+
+**Version 0.0.4** waits until the card's bottom passes the viewport's middle reading line before preserving content below it. While the reader is still inside the answer, growth pushes later content downward. When compensation is needed, it explicitly uses instant scrolling so the host page's smooth-scrolling rule cannot restart an animation for every chunk. No page-wide scrolling styles or privacy boundary changed.
+
+Real Chrome 158.0.8127.88 checks pass: two actual cards on Wikipedia, a two-card smooth-scrolling fixture, and stationary reading below a growing card on that fixture. The Wikipedia frame grew 3,280 px with **zero forced page scrolling** after the fast gesture; the stationary paragraph on the fixture stayed within 0 px. These are short geometry regressions, not proof that Harsh's visible flicker is eliminated on every page. [Diagnosis, raw evidence and narrow retest](../prototypes/card-surface/stream-scroll-report-2026-12-04.md).
+
+**Next:** reload extension 0.0.4 and Wikipedia, then repeat the fast-scroll gesture with a second card below the streaming one. Copying, removal and idle checks need no repetition for this report. Keep ticket 22 claimed pending that observation, the remaining site comparison and Harsh's surface choice.

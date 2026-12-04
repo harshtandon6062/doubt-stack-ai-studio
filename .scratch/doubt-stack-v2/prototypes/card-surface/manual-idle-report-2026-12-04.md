@@ -45,3 +45,9 @@ Reload the extension and confirm **0.0.3**, then reload Wikipedia:
 2. The existing streaming flicker is still under investigation. Record whether it happens while scrolling through the answer or while stationary on the page paragraph below it. No further copying or end/middle-caret removal repetition is needed for this Wikipedia report.
 
 Ticket 22 remains claimed. The two actual ordinary-browser problems now matter more to the surface choice than the built-in tester's separate policy restriction.
+
+## Subsequent verification, 4 Dec 2026
+
+Harsh confirms that the roughly 30-second disconnect is fixed. After the local browser environment recovered, the same raw-CDP idle check also passed in real Chrome 158.0.8127.88: after **36 seconds**, the worker target IDs had changed, the same iframe target remained, `Idle draft must survive` was intact, and adding ` still editable` through trusted input produced the exact expected value. No debugger was attached to a worker. [After-fix evidence](frame-idle-observations.json). Version 0.0.3's idle fix now has both manual confirmation and browser verification; the earlier failed validation attempts above remain historical evidence of the test environment.
+
+Harsh also clarified the streaming trigger as fast scrolling to the bottom of the growing answer. [The subsequent streaming diagnosis and 0.0.4 correction](stream-scroll-report-2026-12-04.md) supersede the unresolved-streaming status above. Its automated checks pass; the visible-flicker retest remains pending.

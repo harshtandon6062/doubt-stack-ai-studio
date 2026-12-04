@@ -84,7 +84,9 @@ Use the report's Shadow DOM recommendation **for testing inside `@Browser`**. Th
 
 Harsh's [manual Wikipedia report](manual-idle-report-2026-12-04.md) confirms real copying and both frame removal/caret checks. It also exposes an idle disconnect after about 30 seconds and a stuck/flickering streaming experience. The idle failure was reproduced after 36 seconds without a worker debugger. The frame was treating normal background-worker shutdown as fatal.
 
-**Version 0.0.3 is a candidate reconnect fix:** both runtime endpoints retry connection while preserving the editor and its local inputs. Focused callback tests pass, but the real-browser after-fix check was blocked by subsequent Chrome startup/debugging failures. No streaming-flicker fix is claimed. The remaining narrow test is to leave a typed frame idle for 45 seconds, confirm the draft remains, then ask a canned doubt to verify the connection.
+**Version 0.0.3's idle fix is now confirmed:** Harsh reports that the error is fixed, and a subsequent real Chrome check passed after 36 seconds without a worker debugger. The worker restarted, the same iframe and exact draft remained, and further trusted typing worked. [Result](frame-idle-observations.json). The earlier local browser startup failures are documented as history in the report.
+
+**Version 0.0.4 corrects streaming scroll compensation.** Harsh narrowed the flicker to fast scrolling toward the growing answer's bottom. The old handler pinned that edge as soon as a sliver of the following paragraph became visible, forcing the reader downward. It could also animate repeated corrections on pages with smooth scrolling. It now waits until the card's bottom passes the viewport's middle reading line and applies necessary corrections instantly. Fast-scroll tests pass with two actual cards on Wikipedia and a smooth-scrolling fixture; stationary text below the card also stays steady on that fixture. [Diagnosis, before/after evidence and narrow retest](stream-scroll-report-2026-12-04.md). Harsh's visible-flicker confirmation is still pending.
 
 ## Decision still pending after the live report
 
@@ -96,7 +98,7 @@ This is **not a resolved decision**. Ticket 22 stays claimed pending the remaini
 
 ## Retry the corrected prototype
 
-In `chrome://extensions`, reload this prototype (it should show candidate version **0.0.3**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. Manual Wikipedia copying and both removal tests have passed. Current priorities are the candidate's 45-second idle retest and the unresolved streaming flicker; other-site frame interactions remain incomplete. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
+In `chrome://extensions`, reload this prototype (it should show version **0.0.4**), then reload Wikipedia. Open a second card below the one streaming a long answer and repeat the fast scroll toward the upper answer's bottom. Confirm whether visible flicker is gone. Manual Wikipedia copying, both removal tests and the idle fix are already confirmed and need no repetition. Other-site frame interactions remain incomplete. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
 
 A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 
@@ -118,7 +120,9 @@ node .scratch/doubt-stack-v2/prototypes/card-surface/recheck.mjs --card-first
 node .scratch/doubt-stack-v2/prototypes/card-surface/bridge-recheck.mjs
 node .scratch/doubt-stack-v2/prototypes/card-surface/reconnect-recheck.mjs
 node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs idle
-node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs stream-wiki
+node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs stream-wiki-fast-multi
+node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs stream-fast-multi-smooth
+node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs stream-smooth
 ```
 
 The recheck scripts assert on the reported failures; the card-first browser variant delays only host registration in a temporary extension copy, then deletes it. See the [diagnosis and before/after results](live-browser-report-2026-12-02.md).
