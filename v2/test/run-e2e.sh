@@ -9,7 +9,7 @@ if [[ "${1:-}" == "--real-claude" ]]; then
 fi
 
 DS_TMP="$(mktemp -d "${TMPDIR:-/tmp}/ds-v2-e2e.XXXXXX")"
-trap 'rm -rf "$DS_TMP"' EXIT
+trap 'rm -rf "$DS_TMP" 2>/dev/null || true' EXIT
 
 echo "==> Setting up isolated native-messaging host & data dir in $DS_TMP"
 export DOUBTSTACK_DATA="$DS_TMP/data"
@@ -24,9 +24,8 @@ if [[ "$REAL_CLAUDE" -eq 1 ]]; then
   bash "$V2_ROOT/helper/install.sh"
 else
   export DS_REAL_CLAUDE=0
-  export DOUBTSTACK_CLAUDE_BIN="$HERE/fake-claude.mjs"
-  echo "==> Using offline fake Tutor ($DOUBTSTACK_CLAUDE_BIN)"
-  bash "$V2_ROOT/helper/install.sh"
+  echo "==> Using offline fake Tutor ($HERE/fake-claude.mjs)"
+  DOUBTSTACK_CLAUDE_BIN="$HERE/fake-claude.mjs" bash "$V2_ROOT/helper/install.sh"
 fi
 
 if [[ ! -d "$HERE/node_modules/playwright" && ! -d "$HERE/node_modules/playwright-core" ]]; then

@@ -80,7 +80,10 @@ export function createTutorBackend({
   function spawnFor(key, { cwd, model, effort, systemPrompt }, emit) {
     const args = claudeArgs({ model, effort, systemPrompt });
     const t0 = Date.now();
-    const child = spawn(claudePath, args, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    const isJsScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
+    const bin = isJsScript ? process.execPath : claudePath;
+    const spawnArgs = isJsScript ? [claudePath, ...args] : args;
+    const child = spawn(bin, spawnArgs, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
       key, child, cwd, model, effort,
       busy: false, turn: null, pending: new Map(),

@@ -22,7 +22,14 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
   sourceUrl: globalThis.DSSourceUrl,
   connectNative: (host) => chrome.runtime.connectNative(host),
   getLastError: () => chrome.runtime.lastError?.message || null,
-  isPanelSender: (sender) => !sender?.tab && typeof sender?.url === 'string' && sender.url.startsWith(PANEL_URL_PREFIX),
+  isPanelSender: (sender) => {
+    if (sender?.id && sender.id !== chrome.runtime.id) return false;
+    if (typeof sender?.url !== 'string' || !sender.url.startsWith(PANEL_URL_PREFIX)) return false;
+    if (sender.tab) {
+      return typeof sender.tab.url === 'string' && sender.tab.url.startsWith(PANEL_URL_PREFIX) && (sender.frameId ?? 0) === 0;
+    }
+    return true;
+  },
   getActiveTabId: () => activeTabId,
   sendToTab: (tabId, msg) => {
     chrome.tabs.sendMessage(tabId, msg).catch(() => {});

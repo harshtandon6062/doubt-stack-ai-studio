@@ -33,7 +33,7 @@ console.log = console.info = console.warn = console.error = (...a) => log(a.join
 // Chrome starts native hosts without shell nvm PATH, so rebuild PATH explicitly.
 const env = { ...process.env };
 env.PATH = [path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin', env.PATH || ''].join(':');
-const claudePath = process.env.DOUBTSTACK_CLAUDE_BIN || config.claudePath || 'claude';
+const claudePath = config.claudePath || process.env.DOUBTSTACK_CLAUDE_BIN || 'claude';
 
 const maxLive = Number(process.env.DOUBTSTACK_MAX_LIVE || config.maxLive || 4);
 const idleMs = Number(process.env.DOUBTSTACK_IDLE_MS || config.idleMs || 10 * 60 * 1000);

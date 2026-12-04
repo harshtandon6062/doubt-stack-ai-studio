@@ -89,7 +89,14 @@ async function launchChromeWithExtension({ profileDir, headless }) {
     get stderr() { return stderr; },
     async close() {
       await browser.close().catch(() => {});
-      try { chrome.kill('SIGTERM'); } catch {}
+      if (chrome.exitCode === null) {
+        const exited = new Promise((resolve) => chrome.once('exit', resolve));
+        try { chrome.kill('SIGTERM'); } catch {}
+        await Promise.race([exited, new Promise((r) => setTimeout(r, 2000))]);
+        if (chrome.exitCode === null) {
+          try { chrome.kill('SIGKILL'); } catch {}
+        }
+      }
     },
   };
 }

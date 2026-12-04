@@ -271,10 +271,16 @@ async function createOfflineHarness() {
     openPanel,
     setActiveTab,
     async close() {
-      for (const p of helperPorts) p.disconnect();
+      const exits = helperPorts.map((p) => {
+        if (p.child.exitCode !== null) return Promise.resolve();
+        const done = new Promise((resolve) => p.child.once('exit', resolve));
+        p.disconnect();
+        return Promise.race([done, new Promise((r) => setTimeout(r, 500))]);
+      });
+      await Promise.all(exits);
       await browser.close().catch(() => {});
       await server.close().catch(() => {});
-      fs.rmSync(dataDir, { recursive: true, force: true });
+      try { fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch {}
     },
   };
 }
