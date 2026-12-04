@@ -1,7 +1,7 @@
 # Live cards: a Shadow DOM block or an extension-owned frame?
 
 Type: prototype
-Status: claimed
+Status: resolved
 Map: [Doubt Stack v2](../map.md)
 
 ## Question
@@ -103,3 +103,27 @@ Real Chrome 158.0.8127.88 checks pass: two actual cards on Wikipedia, a two-card
 In response to the version 0.0.4 fast-scroll retest request, Harsh confirmed: **"yes it's fixed"**. The reported Wikipedia streaming flicker is now manually confirmed fixed, alongside the already-confirmed idle disconnect fix. This completes that narrow retest; no further Wikipedia copying, idle or end/middle-caret removal repetition is requested.
 
 The remaining frame interaction comparison on Claude, ChatGPT, Gmail and a real Claude artifact, the previously observed fast frame-reload typing gap, and the final surface decision are separate. This confirmation does not establish new results on those sites or choose the surface. Keep ticket 22 claimed pending the remaining comparison and Harsh's choice. [Updated streaming report](../prototypes/card-surface/stream-scroll-report-2026-12-04.md).
+
+### Final feedback and delegated surface choice, 4 Dec 2026
+
+Harsh corrected the previous confirmation: the streaming flicker **is not solved**, but he accepts it and does not consider it a blocker. The earlier manual-pass interpretation above is superseded; the automated geometry passes remain valid only for their measured scenarios. The idle-disconnect fix remains confirmed.
+
+He reports that everything else works the same on the other sites, is comfortable with either surface, and delegates the choice: choose Shadow DOM if extension frames are likely to cause more issues; otherwise choose frames. This is broad manual feedback, not a new per-site automated test matrix. No further prototype flicker fix or comparison is required to make this decision.
+
+## Answer
+
+**Use Shadow DOM for v2's inline questions, answers and drafts. Keep real tool approvals in the extension panel.**
+
+For this application, extension frames are likely to require more work to keep browser interactions reliable. The prototype needed a ready handshake in either connection order, port recovery after worker shutdown, asynchronous height reporting and scroll compensation. Actual frame document replacement also exposed a typing gap. Shadow DOM avoids the separate card document, frame-height bridge and frame-specific focus recovery. It still needs state recovery, event containment and panel fallback when the host page redraws or removes the card. This is an engineering judgment from the prototype, not a measured prediction of future bug counts.
+
+The comparison settles the original questions:
+
+1. **Loading:** frames work in ordinary Chrome, and Harsh reports equivalent behavior on the other sites. The built-in browser's extension-URL policy is a separate testing restriction, not evidence that those websites block frames. Shadow DOM loaded on the accessible agent-tested surfaces.
+2. **Streaming:** the frame's geometry regressions pass, but the reported flicker remains and is accepted. Do not call it fixed or make another prototype-fix pass a prerequisite. Prefer the simpler page layout path in Shadow DOM; neither surface is promised flawless on every site.
+3. **Typing and copying:** manual frame copying and end/middle-caret removal checks passed; Shadow DOM's focus recovery checks passed after its fix. Harsh reports no remaining interaction difference that changes his preference. Keep the earlier, tighter automated frame-reload typing loss in the evidence.
+4. **Page removal:** both surfaces need authoritative state outside the rendered DOM and the panel fallback from ticket 13. Reinsert and restore the right editor/caret, but do not promise uninterrupted typing solely because reinsertion happens in one microtask.
+5. **Isolation:** the frame's privacy boundary is real, but it does not win over Harsh's reliability preference for inline cards. This supersedes the earlier provisional frame recommendation and the blanket requirement in tickets 13/18 that all real card text be unreadable by the page.
+
+**Privacy and approval boundary for the spec:** inline Shadow DOM text must be treated as readable and changeable by website scripts. Trusted-event checks and a closed shadow root are not a substitute for extension-origin isolation. Keep the authoritative Lesson/Turn/draft model in extension/helper state, expose no extra saved context or credentials as hidden page DOM, and use the existing panel option when content should stay out of the page. Real Allow/Deny controls and the tool request being approved render in extension-owned panel UI; an inline card can point there but cannot grant permission. The comparison prototype's mock inline approvals do not define the production approval flow. [MDN's Shadow DOM access model](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM#elementshadowroot_and_the_mode_option) and [Chrome's isolated-world model](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts#work_in_isolated_worlds) support this distinction; the prototype also demonstrated it directly.
+
+Carry this decision into [ticket 18](18-inline-card-isolation-and-fallback.md) after `/to-spec`. Keep the switchable 0.0.4 prototype and raw reports as evidence; resolving this ticket does not implement v2 or require another prototype release.

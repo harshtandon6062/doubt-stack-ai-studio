@@ -1,5 +1,7 @@
 # Fast scrolling to a growing card's edge, 4 Dec 2026
 
+**Latest status:** Harsh corrected his initial confirmation: the visible flicker is **not solved**, but he accepts it and does not consider it an issue. The geometry checks below remain valid for their measured cases; they do not prove the visual issue is fixed. [Ticket 22](../../issues/22-card-surface.md) is resolved on Shadow DOM for inline cards, with real tool approvals in the extension panel. No further prototype flicker fix is requested.
+
 ## Report and feedback loop
 
 Harsh clarified the Wikipedia failure: the answer initially grows downward normally. After a fast scroll to its bottom, that edge sometimes stays fixed and the card appears to grow upward; it and doubt cards below it flicker. He separately confirms that version 0.0.3 fixed the roughly 30-second disconnect.
@@ -35,17 +37,17 @@ When the reader has moved below the card, compensation explicitly uses `behavior
 
 The separate 36-second idle check passed on 0.0.3, and Harsh confirms the error is fixed. [Evidence](frame-idle-observations.json). The reconnect implementation is unchanged in 0.0.4.
 
-These automated checks measure short geometric behavior. Harsh's subsequent confirmation below supplies the manual result for the reported Wikipedia flicker. No claim is made about natural ChatGPT virtualization, long sessions, Gmail or every nested card configuration.
+These automated checks measure short geometric behavior. Harsh's corrected feedback below establishes that the reported visible flicker remains. No claim is made about natural ChatGPT virtualization, long sessions, Gmail or every nested card configuration.
 
-## Narrow manual retest — completed
+## Narrow manual retest — remaining flicker accepted
 
 Reload the prototype in `chrome://extensions` and confirm **0.0.4**, then reload Wikipedia. Open two cards at different passages, start **Stream long answer** in the upper one and quickly scroll toward its bottom as before. While still reading the answer, the page should stop forcing you downward and the lower card should move down steadily as content grows. Once you deliberately read the website text below the card, that text should remain steady instead.
 
 Report whether the window and the card below still visibly flicker. No need to repeat the now-passed copying, idle or end/middle-caret removal checks.
 
-**Result:** in response to this version 0.0.4 retest request, Harsh confirmed **"yes it's fixed"**. The reported Wikipedia streaming flicker is manually confirmed fixed. The idle disconnect was already confirmed fixed. No further repetition of this narrow Wikipedia retest is requested.
+**Corrected result:** Harsh initially replied "yes it's fixed", then clarified: **"actually it's not solved but i am okay with it, it's not an issue"**. The visible flicker remains accepted; the earlier manual-pass interpretation is superseded. The idle disconnect remains confirmed fixed. No further repetition or prototype flicker fix is requested.
 
-Ticket 22 remains claimed pending the remaining other-site frame comparison and final surface choice. The earlier automated fast frame-reload typing gap remains part of that tradeoff; this streaming confirmation does not erase it.
+Harsh also reports that everything else works the same on other sites and delegates the surface choice to favor fewer likely issues. Ticket 22 is now resolved on Shadow DOM inline cards and extension-owned tool approvals. The earlier automated fast frame-reload typing gap remains part of that tradeoff. His broad manual feedback is not a new per-site automated test matrix.
 
 ## Reproduce the automated checks
 
