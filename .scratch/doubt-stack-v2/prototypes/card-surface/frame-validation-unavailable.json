@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-04T08:17:19.729Z",
+  "mode": "idle",
+  "observations": [],
+  "errors": [
+    "CDP timeout: Browser.getVersion"
+  ]
+}

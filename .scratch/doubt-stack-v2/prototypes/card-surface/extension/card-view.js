@@ -70,7 +70,7 @@ globalThis.DSCardView = {
         h('p', {text: 'Same card, two surfaces. Compare typing, Tab, Esc and copying. Nothing is sent to a tutor.'}),
         button('Use extension frame', 'surface', {surface: 'frame'}), button('Use Shadow DOM', 'surface', {surface: 'shadow'}),
         button('Stream long answer', 'long'), button('Remove and put back', 'remove'), button('Show mock approval', 'approval'), button('Close experiment', 'close'),
-        h('p', {text: `Frame loads ${state.stats.loads} · resizes ${state.stats.resizes} · page removals ${state.stats.removals} · focus restores ${state.stats.focusRestores}`}),
+        h('p', {text: `Frame loads ${state.stats.loads} · resizes ${state.stats.resizes} · page removals ${state.stats.removals} · focus restores ${state.stats.focusRestores} · reconnects ${state.stats.reconnects || 0}`}),
         h('p', {text: `Last resize: ${state.stats.height || 0}px · reading-position drift: ${state.stats.drift || 0}px · ${state.stats.note || 'Ready'}`})
       );
       wrap.append(probe);
@@ -88,7 +88,7 @@ globalThis.DSCardView = {
       else if (lastEditorFocus && ![...root.querySelectorAll('textarea[data-key]')].some(el => el.dataset.key === lastEditorFocus.key)) lastEditorFocus = null;
       rendering = false;
     }
-    return {wrap, paint, text(msg) {
+    return {wrap, paint, snapshot, text(msg) {
       const d = R.byId(state.L, msg.id);
       if (d?.turns[msg.turn]) d.turns[msg.turn].a = msg.text;
       const answer = root.querySelector(`.ds-a[data-id="${msg.id}"][data-turn="${msg.turn}"]`);

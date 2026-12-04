@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-04T07:53:13.710Z",
+  "mode": "idle",
+  "observations": [
+    {
+      "name": "initial",
+      "value": {
+        "notice": true,
+        "frameLoaded": true
+      }
+    },
+    {
+      "name": "after idle",
+      "value": {
+        "elapsedMs": 36015,
+        "text": "Prototype disconnected: runtime connection closed. Reload this page to reconnect."
+      }
+    }
+  ],
+  "errors": [
+    "Idle connection closed and erased the frame editor\n+ actual - expected\n\n+ undefined\n- 'Idle draft must survive'\n"
+  ],
+  "browser": "Chrome/158.0.8127.88"
+}

@@ -73,3 +73,15 @@ Harsh supplied a [new report from the desktop app's built-in `@Browser`](../prot
 **Limits:** copying stayed inconclusive because the browser's virtual clipboard was empty. Automatic approval review rejected opening Gmail message bodies, so plain-email/newsletter checks are untested in this run; the agent's pasted request for approval is not approval from Harsh. Streaming and Stop worked in Shadow DOM, but stable reading position below a growing card is not established: ChatGPT's following paragraph moved down 291 px at a fixed scroll offset, and Wikipedia's following paragraph left the viewport.
 
 The agent recommends Shadow DOM **in `@Browser`**. That is an environment-specific fallback, not a settled surface decision for v2's ordinary Chrome extension. Harsh already demonstrated manual frame loading on Wikipedia; frame typing, streaming, copying and recovery on the real sites still need comparison. Preserve the privacy and frame-reload tradeoff. Keep this ticket claimed; no extension-code patch or navigation-policy bypass is justified by this denial.
+
+### Manual Wikipedia results: idle disconnect and streaming flicker, 4 Dec 2026
+
+Harsh tested the working frame in ordinary Chrome. **Copy/paste matched**, and **both frame removal checks passed** at the end and middle caret positions. These are manual timing results; the earlier faster automated frame-reload gap remains evidence too.
+
+Two actual frame issues remain: after roughly 30 seconds it disconnected and erased the editor ([screenshot](../prototypes/card-surface/screens/manual-idle-disconnect-2026-12-04.png)); during streaming the page felt stuck and flickered. These are separate from `@Browser`'s extension-URL policy denial.
+
+A raw Chrome probe with no worker debugger reproduced the disconnect after 36 seconds ([before-fix result](../prototypes/card-surface/frame-idle-before-fix.json)). Chrome's worker idle lifecycle explains the timing: an idle open port does not keep the worker alive. The old endpoints treated disconnection as fatal. **Candidate 0.0.3** reconnects both ports without discarding the iframe editor, retains local draft/caret on resume, queues actions through the gap, and distinguishes worker restart from document replacement. Focused callback/connection-order checks pass.
+
+**Limits:** the full after-fix browser idle test is not verified: subsequent Chrome launches stopped answering even basic debugging/blank-page requests. Streaming passed a short synthetic control but the real Wikipedia flicker is not reproduced locally and no streaming fix is claimed. [Detailed evidence, candidate changes and retest](../prototypes/card-surface/manual-idle-report-2026-12-04.md).
+
+**Next:** reload candidate 0.0.3; leave a typed frame idle for 45 seconds and then ask a canned doubt. Clarify whether the flicker happens while scrolling through the answer or while stationary below it. Keep this ticket claimed; no final surface choice yet.

@@ -80,6 +80,12 @@ Shadow DOM loaded on all four accessible surfaces and passed all eight forced-re
 
 Use the report's Shadow DOM recommendation **for testing inside `@Browser`**. The v2 decision still needs the ordinary-browser frame interaction comparison. Harsh's manual screenshot proves frame loading there; local probes verify its privacy boundary and also show the reload typing gap. No further frame patch is indicated by the built-in browser's policy denial, and the test should not bypass that policy or put private answers/approvals into the page just to satisfy the tool.
 
+## Latest ordinary-Chrome report, 4 Dec 2026
+
+Harsh's [manual Wikipedia report](manual-idle-report-2026-12-04.md) confirms real copying and both frame removal/caret checks. It also exposes an idle disconnect after about 30 seconds and a stuck/flickering streaming experience. The idle failure was reproduced after 36 seconds without a worker debugger. The frame was treating normal background-worker shutdown as fatal.
+
+**Version 0.0.3 is a candidate reconnect fix:** both runtime endpoints retry connection while preserving the editor and its local inputs. Focused callback tests pass, but the real-browser after-fix check was blocked by subsequent Chrome startup/debugging failures. No streaming-flicker fix is claimed. The remaining narrow test is to leave a typed frame idle for 45 seconds, confirm the draft remains, then ask a canned doubt to verify the connection.
+
 ## Decision still pending after the live report
 
 An **extension-owned frame for drafts, answers and approval controls** remains the provisional privacy recommendation. The browser agent recommended Shadow DOM first because the frame never finished loading in its run. A confirmed connection-order bug is now fixed. Harsh demonstrated a working frame manually. The latest built-in-browser CDP trace identifies a Browser Use URL-policy denial there; the earlier external Chrome connector failures remain unexplained. The local browser probes show a useful privacy boundary which Shadow DOM plus trusted events does not provide. Keep the placement host empty of private text. Pass the model and actions only through Chrome runtime ports, and validate the browser-supplied sender before routing them. Only geometry and a public loading notice belong in the host DOM.
@@ -90,7 +96,7 @@ This is **not a resolved decision**. Ticket 22 stays claimed pending the remaini
 
 ## Retry the corrected prototype
 
-In `chrome://extensions`, reload this prototype (it should show version **0.0.2**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. The remaining checks are the frame's typing, streaming, copying and recovery on the real sites in ordinary Chrome. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
+In `chrome://extensions`, reload this prototype (it should show candidate version **0.0.3**), then reload the test page. Manual frame loading and Shadow DOM focus recovery have now been confirmed. Manual Wikipedia copying and both removal tests have passed. Current priorities are the candidate's 45-second idle retest and the unresolved streaming flicker; other-site frame interactions remain incomplete. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
 
 A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 
@@ -110,6 +116,9 @@ node .scratch/doubt-stack-v2/prototypes/card-surface/probe.mjs observations-2026
 node .scratch/doubt-stack-v2/prototypes/card-surface/recheck.mjs
 node .scratch/doubt-stack-v2/prototypes/card-surface/recheck.mjs --card-first
 node .scratch/doubt-stack-v2/prototypes/card-surface/bridge-recheck.mjs
+node .scratch/doubt-stack-v2/prototypes/card-surface/reconnect-recheck.mjs
+node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs idle
+node .scratch/doubt-stack-v2/prototypes/card-surface/frame-regressions.mjs stream-wiki
 ```
 
 The recheck scripts assert on the reported failures; the card-first browser variant delays only host registration in a temporary extension copy, then deletes it. See the [diagnosis and before/after results](live-browser-report-2026-12-02.md).
