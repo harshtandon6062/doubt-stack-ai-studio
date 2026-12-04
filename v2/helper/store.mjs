@@ -1,0 +1,514 @@
+// Doubt Stack v2 Lesson store. Lessons are folders under the root (default ~/DoubtStack):
+//   <root>/<lessonId>/lesson.json          the Lesson: source, snapshots, doubts, turns
+//   <root>/<lessonId>/lesson.json.bak      rolling backup of the last valid lesson.json
+//   <root>/<lessonId>/source.txt           the original captured page text (never clobbered)
+//   <root>/<lessonId>/snapshots/snap-*.txt immutable captured page snapshots per content hash
+//
+// Saves acquire an inter-process lock (<lessonDir>/.lock) with dead-PID & stale-age recovery,
+// perform a structural merge with disk so two Chrome windows editing the same Lesson preserve
+// both sets of changes, and write atomically via temp file + fsync + rename.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { normalizeSourceUrl, sourceKey } from './source-url.mjs';
+
+export { normalizeSourceUrl, sourceKey };
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,115}$/;
+const LOCK_STALE_MS = 15_000;
+const LOCK_TIMEOUT_MS = 10_000;
+
+export class LessonCorruptError extends Error {
+  constructor(lessonId, filePath, cause) {
+    super(`Saved Lesson "${lessonId}" could not be read (${cause?.message || 'corrupt JSON'}). Your file at ${filePath} was left untouched.`);
+    this.name = 'LessonCorruptError';
+    this.code = 'LESSON_CORRUPT';
+    this.lessonId = lessonId;
+    this.filePath = filePath;
+    this.cause = cause;
+  }
+}
+
+function slug(s) {
+  return String(s || 'lesson').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '')
+    .replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'lesson';
+}
+
+export function snapshotIdOf(text) {
+  return 'snap-' + crypto.createHash('sha256').update(String(text || ''), 'utf8').digest('hex').slice(0, 12);
+}
+
+function clone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function isValidLesson(obj) {
+  return !!(obj && typeof obj === 'object' && !Array.isArray(obj) && typeof obj.id === 'string' && Array.isArray(obj.doubts));
+}
+
+export function turnStateRank(st) {
+  switch (st) {
+    case 'done':
+    case 'stopped': return 50;
+    case 'error': return 40;
+    case 'interrupted': return 30;
+    case 'streaming': return 20;
+    case 'pending': return 10;
+    default: return 0;
+  }
+}
+
+function pickBetterTurn(a, b) {
+  const attA = Number(a.attempt || 1);
+  const attB = Number(b.attempt || 1);
+  if (attB !== attA) return attB > attA ? clone(b) : clone(a);
+
+  const rankA = turnStateRank(a.st);
+  const rankB = turnStateRank(b.st);
+  if (rankB !== rankA) return rankB > rankA ? clone(b) : clone(a);
+
+  const lenA = String(a.a || '').length;
+  const lenB = String(b.a || '').length;
+  if (lenB !== lenA) return lenB > lenA ? clone(b) : clone(a);
+
+  const toolsA = (a.tools || []).length;
+  const toolsB = (b.tools || []).length;
+  if (toolsB !== toolsA) return toolsB > toolsA ? clone(b) : clone(a);
+
+  const tsA = String(a.updatedAt || a.at || '');
+  const tsB = String(b.updatedAt || b.at || '');
+  if (tsB > tsA) return clone(b);
+  return clone(a);
+}
+
+function mergeTurns(diskTurns = [], incTurns = []) {
+  const out = diskTurns.map((t) => clone(t));
+  const indexById = new Map();
+  out.forEach((t, i) => { if (t.id) indexById.set(t.id, i); });
+
+  incTurns.forEach((inc, idx) => {
+    let hit = -1;
+    if (inc.id && indexById.has(inc.id)) {
+      hit = indexById.get(inc.id);
+    } else if (!inc.id && idx < out.length && !out[idx].id && out[idx].q === inc.q) {
+      hit = idx;
+    }
+    if (hit >= 0) {
+      out[hit] = pickBetterTurn(out[hit], inc);
+      if (out[hit].id) indexById.set(out[hit].id, hit);
+    } else {
+      const copy = clone(inc);
+      const pos = out.length;
+      out.push(copy);
+      if (copy.id) indexById.set(copy.id, pos);
+    }
+  });
+  return out;
+}
+
+function mergeSnapshots(diskSnaps = [], incSnaps = []) {
+  const map = new Map();
+  for (const s of [...diskSnaps, ...incSnaps]) {
+    if (!s || !s.id) continue;
+    if (!map.has(s.id)) map.set(s.id, clone(s));
+  }
+  return [...map.values()];
+}
+
+function parseDoubtNum(id) {
+  const m = /^d(\d+)$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
+
+// Lossless structural merge of two copies of the same Lesson (e.g. from two Chrome windows).
+export function mergeLessons(diskLesson, incomingLesson) {
+  if (!diskLesson) {
+    const copy = clone(incomingLesson);
+    copy.doubts = (copy.doubts || []).map((d) => ({ ...d, uid: d.uid || crypto.randomUUID() }));
+    copy.snapshots = mergeSnapshots([], copy.snapshots || []);
+    return { lesson: copy, idRemap: {} };
+  }
+
+  const merged = clone(diskLesson);
+  merged.doubts = (merged.doubts || []).map((d) => ({ ...d, uid: d.uid || crypto.randomUUID() }));
+  merged.snapshots = mergeSnapshots(merged.snapshots || [], incomingLesson.snapshots || []);
+  if (!merged.title && incomingLesson.title) merged.title = incomingLesson.title;
+  if (!merged.source && incomingLesson.source) merged.source = clone(incomingLesson.source);
+  if (incomingLesson.created && (!merged.created || incomingLesson.created < merged.created)) merged.created = incomingLesson.created;
+
+  let counter = Math.max(
+    Number(merged.counter || 0),
+    Number(incomingLesson.counter || 0),
+    ...merged.doubts.map((d) => parseDoubtNum(d.id)),
+  );
+
+  const byUid = new Map();
+  const byId = new Map();
+  for (const d of merged.doubts) {
+    if (d.uid) byUid.set(d.uid, d);
+    byId.set(d.id, d);
+  }
+
+  const idRemap = {};
+  const newDoubts = [];
+
+  for (const incD of incomingLesson.doubts || []) {
+    let target = incD.uid ? byUid.get(incD.uid) : null;
+    if (!target && !incD.uid) {
+      target = byId.get(incD.id) || null;
+    } else if (!target && incD.uid) {
+      const candidate = byId.get(incD.id);
+      if (candidate && !candidate._hadUid && candidate.anchor?.quote === incD.anchor?.quote && candidate.created === incD.created) {
+        target = candidate;
+      }
+    }
+
+    if (target) {
+      if (!target.uid) { target.uid = incD.uid || crypto.randomUUID(); byUid.set(target.uid, target); }
+      if (!target.snapshotId && incD.snapshotId) target.snapshotId = incD.snapshotId;
+      if (!target.snapshotFile && incD.snapshotFile) target.snapshotFile = incD.snapshotFile;
+      if (!target.title && incD.title) target.title = incD.title;
+      target.turns = mergeTurns(target.turns, incD.turns);
+    } else {
+      newDoubts.push(clone(incD));
+    }
+  }
+
+  // Insert new doubts in parent-first order so child parent pointers remap cleanly.
+  const remaining = [...newDoubts];
+  const insertedUids = new Set();
+  const maxPasses = remaining.length + 2;
+  for (let pass = 0; pass < maxPasses && remaining.length; pass++) {
+    for (let i = 0; i < remaining.length; ) {
+      const incD = remaining[i];
+      const remappedParent = incD.parent && idRemap[incD.parent] ? idRemap[incD.parent] : incD.parent;
+      const parentReady = !remappedParent || byId.has(remappedParent) || pass === maxPasses - 1;
+      if (!parentReady) { i++; continue; }
+      remaining.splice(i, 1);
+
+      incD.uid = incD.uid || crypto.randomUUID();
+      if (insertedUids.has(incD.uid)) continue;
+      insertedUids.add(incD.uid);
+
+      incD.parent = remappedParent || null;
+      const oldId = incD.id;
+      if (!incD.id || byId.has(incD.id)) {
+        let nextId;
+        do { nextId = 'd' + (++counter); } while (byId.has(nextId));
+        if (oldId && oldId !== nextId) idRemap[oldId] = nextId;
+        incD.id = nextId;
+      } else {
+        counter = Math.max(counter, parseDoubtNum(incD.id));
+      }
+
+      const siblings = merged.doubts.filter((x) => (x.parent || null) === (incD.parent || null));
+      if (siblings.some((x) => x.seq === incD.seq) || !incD.seq) {
+        incD.seq = siblings.reduce((m, x) => Math.max(m, Number(x.seq || 0)), 0) + 1;
+      }
+
+      merged.doubts.push(incD);
+      byId.set(incD.id, incD);
+      byUid.set(incD.uid, incD);
+    }
+  }
+
+  merged.counter = counter;
+  return { lesson: merged, idRemap };
+}
+
+export function reconcileInterruptedTurns(lesson, isRunningFn = () => false) {
+  if (!lesson || !Array.isArray(lesson.doubts)) return false;
+  let changed = false;
+  for (const d of lesson.doubts) {
+    for (const t of d.turns || []) {
+      if (t.st === 'pending' || t.st === 'streaming') {
+        const running = isRunningFn(lesson.id, d.id, t.id, t.attempt || 1);
+        if (!running) {
+          t.st = 'interrupted';
+          if (!t.err) {
+            t.err = 'Interrupted before finishing (panel closed or helper restarted). You can retry this question.';
+          }
+          t.updatedAt = new Date().toISOString();
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function createStore(root) {
+  const dirOf = (id) => {
+    if (!ID_RE.test(id)) throw new Error(`Bad lesson id: ${id}`);
+    return path.join(root, id);
+  };
+
+  async function writeAtomic(file, data) {
+    const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    let fh;
+    try {
+      fh = await fs.open(tmp, 'w');
+      await fh.writeFile(data, 'utf8');
+      await fh.sync();
+    } finally {
+      await fh?.close().catch(() => {});
+    }
+    await fs.rename(tmp, file);
+  }
+
+  async function withLock(dir, fn) {
+    await fs.mkdir(dir, { recursive: true });
+    const lockPath = path.join(dir, '.lock');
+    const deadline = Date.now() + LOCK_TIMEOUT_MS;
+    let acquired = false;
+    while (!acquired) {
+      try {
+        const fh = await fs.open(lockPath, 'wx');
+        try {
+          await fh.writeFile(JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8');
+        } finally {
+          await fh.close().catch(() => {});
+        }
+        acquired = true;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        try {
+          const raw = await fs.readFile(lockPath, 'utf8');
+          const info = JSON.parse(raw);
+          const staleAge = Date.now() - Number(info.at || 0) > LOCK_STALE_MS;
+          const deadOwner = info.pid && !pidAlive(info.pid);
+          if (staleAge || deadOwner) {
+            await fs.unlink(lockPath).catch(() => {});
+            continue;
+          }
+        } catch {
+          try {
+            const st = await fs.stat(lockPath);
+            if (Date.now() - st.mtimeMs > LOCK_STALE_MS) {
+              await fs.unlink(lockPath).catch(() => {});
+              continue;
+            }
+          } catch {}
+        }
+        if (Date.now() > deadline) {
+          throw new Error(`Timed out waiting for Lesson lock at ${lockPath}`);
+        }
+        await sleep(15 + Math.floor(Math.random() * 25));
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      await fs.unlink(lockPath).catch(() => {});
+    }
+  }
+
+  async function readJsonLesson(filePath) {
+    let raw;
+    try {
+      raw = await fs.readFile(filePath, 'utf8');
+    } catch (e) {
+      if (e.code === 'ENOENT') return { exists: false, lesson: null };
+      throw e;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      return { exists: true, corrupt: true, error: e };
+    }
+    if (!isValidLesson(parsed)) {
+      return { exists: true, corrupt: true, error: new Error('Invalid lesson.json structure') };
+    }
+    return { exists: true, corrupt: false, lesson: parsed };
+  }
+
+  async function loadWithMeta(id) {
+    const dir = dirOf(id);
+    const mainFile = path.join(dir, 'lesson.json');
+    const bakFile = path.join(dir, 'lesson.json.bak');
+    const primary = await readJsonLesson(mainFile);
+    if (primary.exists && !primary.corrupt) {
+      return { lesson: primary.lesson, recoveredFromBackup: false, corruptPath: null };
+    }
+    if (!primary.exists) {
+      const bak = await readJsonLesson(bakFile);
+      if (bak.exists && !bak.corrupt) {
+        return { lesson: bak.lesson, recoveredFromBackup: true, corruptPath: null };
+      }
+      return { lesson: null, recoveredFromBackup: false, corruptPath: null };
+    }
+
+    const bak = await readJsonLesson(bakFile);
+    if (bak.exists && !bak.corrupt) {
+      const corruptCopy = path.join(dir, `lesson.json.corrupt.${Date.now()}`);
+      await fs.copyFile(mainFile, corruptCopy).catch(() => {});
+      await writeAtomic(mainFile, JSON.stringify(bak.lesson, null, 2));
+      return { lesson: bak.lesson, recoveredFromBackup: true, corruptPath: corruptCopy };
+    }
+    throw new LessonCorruptError(id, mainFile, primary.error);
+  }
+
+  async function load(id) {
+    const res = await loadWithMeta(id);
+    return res.lesson;
+  }
+
+  async function findBySourceWithMeta(url) {
+    const key = sourceKey(url);
+    let names = [];
+    try { names = await fs.readdir(root); } catch { return { lesson: null, recoveredFromBackup: false, corruptPath: null }; }
+    const hits = names.filter((n) => ID_RE.test(n) && n.endsWith('-' + key)).sort().reverse();
+    if (!hits.length) return { lesson: null, recoveredFromBackup: false, corruptPath: null };
+
+    let firstCorrupt = null;
+    for (const hit of hits) {
+      try {
+        const res = await loadWithMeta(hit);
+        if (res.lesson) return res;
+      } catch (e) {
+        if (e instanceof LessonCorruptError) firstCorrupt ||= e;
+        else throw e;
+      }
+    }
+    if (firstCorrupt) throw firstCorrupt;
+    return { lesson: null, recoveredFromBackup: false, corruptPath: null };
+  }
+
+  async function findBySource(url) {
+    const res = await findBySourceWithMeta(url);
+    return res.lesson;
+  }
+
+  function newId(source) {
+    const day = new Date().toISOString().slice(0, 10);
+    return `${day}-${slug(source.title || source.url)}-${sourceKey(source.url)}`;
+  }
+
+  async function ensureSnapshot(dir, lesson, sourceText, opts = {}) {
+    if (typeof sourceText !== 'string' || !sourceText.length) return null;
+    const snapId = snapshotIdOf(sourceText);
+    const snapRel = `snapshots/${snapId}.txt`;
+    const snapDir = path.join(dir, 'snapshots');
+    const snapAbs = path.join(dir, snapRel);
+    await fs.mkdir(snapDir, { recursive: true });
+    try {
+      await fs.access(snapAbs);
+    } catch {
+      await writeAtomic(snapAbs, sourceText);
+    }
+    // Keep source.txt as the original captured Source text (never clobber on recapture).
+    const sourceTxt = path.join(dir, 'source.txt');
+    try {
+      await fs.access(sourceTxt);
+    } catch {
+      await writeAtomic(sourceTxt, sourceText);
+    }
+
+    lesson.snapshots = Array.isArray(lesson.snapshots) ? lesson.snapshots : [];
+    if (!lesson.snapshots.some((s) => s.id === snapId)) {
+      lesson.snapshots.push({
+        id: snapId,
+        file: snapRel,
+        capturedAt: opts.capturedAt || new Date().toISOString(),
+        url: opts.url || lesson.source?.url || '',
+        title: opts.title || lesson.source?.title || '',
+        bytes: Buffer.byteLength(sourceText, 'utf8'),
+      });
+    }
+
+    // Bind target Doubt to this immutable snapshot (if not already bound to an earlier one).
+    if (opts.forDoubtUid || opts.forDoubtId) {
+      const target = (lesson.doubts || []).find((d) =>
+        (opts.forDoubtUid && d.uid === opts.forDoubtUid) || (opts.forDoubtId && d.id === opts.forDoubtId)
+      );
+      if (target && !target.snapshotFile) {
+        target.snapshotId = snapId;
+        target.snapshotFile = snapRel;
+      }
+    }
+    return { id: snapId, file: snapRel };
+  }
+
+  async function saveWithResult(lesson, sourceText, opts = {}) {
+    const dir = dirOf(lesson.id);
+    return withLock(dir, async () => {
+      const mainFile = path.join(dir, 'lesson.json');
+      const bakFile = path.join(dir, 'lesson.json.bak');
+
+      const existing = await loadWithMeta(lesson.id);
+      const { lesson: merged, idRemap } = mergeLessons(existing.lesson, lesson);
+
+      if (existing.lesson) {
+        try {
+          const curRaw = await fs.readFile(mainFile, 'utf8');
+          if (isValidLesson(JSON.parse(curRaw))) {
+            await writeAtomic(bakFile, curRaw);
+          }
+        } catch {}
+      }
+
+      const snap = await ensureSnapshot(dir, merged, sourceText, opts);
+      merged.updated = new Date().toISOString();
+      await writeAtomic(mainFile, JSON.stringify(merged, null, 2));
+      return { dir, lesson: merged, idRemap, snapshot: snap };
+    });
+  }
+
+  async function save(lesson, sourceText, opts = {}) {
+    const res = await saveWithResult(lesson, sourceText, opts);
+    return res.dir;
+  }
+
+  async function patchTurn(lessonId, doubtId, turnId, patch, attempt = null) {
+    const dir = dirOf(lessonId);
+    return withLock(dir, async () => {
+      const existing = await loadWithMeta(lessonId);
+      if (!existing.lesson) return null;
+      const lesson = existing.lesson;
+      const d = lesson.doubts.find((x) => x.id === doubtId);
+      if (!d) return null;
+      const t = turnId ? d.turns.find((x) => x.id === turnId) : d.turns[d.turns.length - 1];
+      if (!t) return null;
+      if (attempt != null && Number(t.attempt || 1) > Number(attempt)) return null;
+      if (patch.st && turnStateRank(t.st) >= 50 && turnStateRank(patch.st) < 50) return null;
+
+      Object.assign(t, patch, { updatedAt: new Date().toISOString() });
+      lesson.updated = new Date().toISOString();
+
+      const mainFile = path.join(dir, 'lesson.json');
+      const bakFile = path.join(dir, 'lesson.json.bak');
+      try {
+        const curRaw = await fs.readFile(mainFile, 'utf8');
+        if (isValidLesson(JSON.parse(curRaw))) await writeAtomic(bakFile, curRaw);
+      } catch {}
+      await writeAtomic(mainFile, JSON.stringify(lesson, null, 2));
+      return lesson;
+    });
+  }
+
+  async function list(limit = 20) {
+    let names = [];
+    try { names = await fs.readdir(root); } catch { return []; }
+    const out = [];
+    for (const n of names) {
+      if (!ID_RE.test(n)) continue;
+      const l = await load(n).catch(() => null);
+      if (l) out.push({ id: l.id, title: l.title, url: l.source?.url, updated: l.updated, doubts: (l.doubts || []).length });
+    }
+    out.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+    return out.slice(0, limit);
+  }
+
+  return {
+    root, dirOf, findBySource, findBySourceWithMeta, load, loadWithMeta,
+    save, saveWithResult, patchTurn, list, newId,
+  };
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Transformer Architecture Notes</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 740px; margin: 32px auto; padding: 0 20px; background: #ffffff; color: #1d1c1a; line-height: 1.65; }
+    h1 { font-size: 28px; margin-bottom: 12px; }
+    pre { background: #f4f2ee; padding: 12px 14px; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; }
+    #dark-band { background: #141418; color: #f0ede6; padding: 18px 20px; border-radius: 8px; margin: 20px 0; }
+    #host-composer { width: 100%; height: 64px; margin-top: 16px; padding: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <article>
+    <h1>Scaled Dot-Product Attention</h1>
+    <p id="link-p">In practice, <a id="target-link" href="/navigated-away">multi-head attention layers</a> let the model attend to information from different representation subspaces simultaneously. A second sentence sits right after it so the block stays longer than one hundred forty characters for clear sentence segmentation.</p>
+
+    <p id="abbrev-p">Consider structured tokens, e.g. positional offsets in Fig. 3 where alpha is 3.14 and variance stays bounded across layers. The next sentence discusses layer normalization after the residual sum so the paragraph is comfortably above the short-block threshold.</p>
+
+    <ul>
+      <li id="nested-li">Outer bullet explains why query-key scaling prevents softmax saturation across large hidden dimensions, keeping gradients healthy during early training steps.
+        <ul id="nested-ul">
+          <li>Nested child bullet must remain directly beneath the inserted Doubt card.</li>
+        </ul>
+      </li>
+    </ul>
+
+    <pre id="code-block">const alpha = 1;
+const beta = 2;
+const gamma = 3;</pre>
+
+    <section id="dark-band">
+      <p id="dark-p">Dark surface paragraph testing host background luminance detection so the inline Shadow DOM card automatically selects its dark theme palette rather than flashing bright white over dark reading apps.</p>
+    </section>
+
+    <label for="host-composer">Host page composer (must receive zero leaked keystrokes):</label>
+    <textarea id="host-composer" placeholder="Host page composer"></textarea>
+  </article>
+
+  <script>
+    window.__hostKeys = [];
+    window.__linkClicked = false;
+    document.addEventListener('keydown', (e) => {
+      if (e.target && e.target.id === 'host-composer') return;
+      window.__hostKeys.push(e.key);
+    });
+    document.getElementById('target-link').addEventListener('click', (e) => {
+      window.__linkClicked = true;
+      e.preventDefault();
+    });
+  </script>
+</body>
+</html>

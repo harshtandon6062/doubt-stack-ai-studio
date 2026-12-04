@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Code Editors &amp; Canvas Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; background: #fff; color: #1d1d1d; }
+    .editor-box { border: 1px solid #ccc; padding: 10px; margin: 12px 0; font-family: ui-monospace, monospace; }
+    canvas { border: 1px solid #ccc; display: block; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="monaco-editor editor-box"><div class="view-line" id="monaco-line">function attention(q, k, v) { return softmax(q * k) * v; }</div></div>
+  <div class="cm-editor editor-box"><div class="cm-line" id="cm-line">const weights = normalize(scores);</div></div>
+  <div class="CodeMirror editor-box"><pre id="cm5-line">export const scale = 1 / Math.sqrt(dk);</pre></div>
+  <div class="ace_editor editor-box"><div class="ace_line" id="ace-line">let mask = causalMask(seqLen);</div></div>
+  <canvas id="diagram-canvas" width="320" height="100" aria-label="Transformer architecture diagram"></canvas>
+  <script>
+    const ctx = document.getElementById('diagram-canvas').getContext('2d');
+    ctx.fillStyle = '#efe9df';
+    ctx.fillRect(0, 0, 320, 100);
+    ctx.fillStyle = '#222';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Attention Block Diagram', 60, 54);
+  </script>
+</body>
+</html>

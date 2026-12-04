@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clipped &amp; Virtualized Rows Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; background: #fff; color: #1d1d1d; line-height: 1.6; }
+    #clipped-row {
+      height: 44px;
+      overflow: hidden;
+      border: 1px solid #d5d0c7;
+      padding: 6px 10px;
+      margin-bottom: 24px;
+    }
+    #clipped-row p { margin: 0; }
+    #virt-wrap {
+      border: 1px solid #d5d0c7;
+      padding: 14px;
+      min-height: 80px;
+    }
+  </style>
+</head>
+<body>
+  <div id="clipped-row">
+    <p id="clipped-p">This fixed-height row clips any inline card that tries to expand beneath it.</p>
+  </div>
+
+  <div id="virt-wrap">
+    <p id="virt-row">Virtualized row sentence that can unmount when scrolled away and remount when scrolled back.</p>
+  </div>
+
+  <script>
+    const virtWrap = document.getElementById('virt-wrap');
+    const savedHtml = virtWrap.innerHTML;
+    window.unmountVirtRow = () => {
+      virtWrap.innerHTML = '<div id="virt-placeholder">Scrolled past row…</div>';
+    };
+    window.remountVirtRow = () => {
+      virtWrap.innerHTML = savedHtml;
+    };
+  </script>
+</body>
+</html>

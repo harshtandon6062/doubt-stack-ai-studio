@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DOM Quirks Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; background: #fff; color: #1b1b1b; line-height: 1.6; }
+    .hidden-copy { display: none; }
+    .katex-mathml { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <div class="hidden-copy">Repeated target sentence for hidden check.</div>
+  <p id="visible-target">Repeated target sentence for hidden check.</p>
+
+  <p id="style-mid-p">Clean visible text <style>.ignored-rule { color: red; }</style>with an embedded style tag and <span class="katex-mathml">ignored mathml formula</span> inside a sentence that stays clean when captured for a doubt.</p>
+
+  <button id="spa-switch" type="button">Switch chat via pushState</button>
+  <script>
+    document.getElementById('spa-switch').addEventListener('click', () => {
+      history.pushState({}, '', '/pages/quirks.html?chat=second');
+      document.title = 'Second SPA Chat';
+    });
+  </script>
+</body>
+</html>

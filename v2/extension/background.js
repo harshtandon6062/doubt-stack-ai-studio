@@ -1,0 +1,125 @@
+// Doubt Stack v2 MV3 background service worker.
+// Holds the authoritative DSCoordinator (native messaging port, Lesson cache, drafts,
+// fallback routing, and strict extension-owned approval gate).
+// Calls sidePanel.open() synchronously inside user-gesture handlers before any await.
+importScripts('source-url.js', 'coordinator.js');
+
+const PANEL_URL_PREFIX = chrome.runtime.getURL('panel.html');
+let activeTabId = null;
+
+function openPanelSync(tabId, windowId) {
+  if (tabId == null && windowId == null) return Promise.resolve(false);
+  return chrome.sidePanel.open(tabId != null ? { tabId, windowId } : { windowId }).then(
+    () => true,
+    (e) => {
+      console.warn('sidePanel.open failed:', e && e.message);
+      return false;
+    },
+  );
+}
+
+const coordinator = globalThis.DSCoordinator.createCoordinator({
+  sourceUrl: globalThis.DSSourceUrl,
+  connectNative: (host) => chrome.runtime.connectNative(host),
+  getLastError: () => chrome.runtime.lastError?.message || null,
+  isPanelSender: (sender) => !sender?.tab && typeof sender?.url === 'string' && sender.url.startsWith(PANEL_URL_PREFIX),
+  getActiveTabId: () => activeTabId,
+  sendToTab: (tabId, msg) => {
+    chrome.tabs.sendMessage(tabId, msg).catch(() => {});
+  },
+  sendToPanels: (msg) => {
+    chrome.runtime.sendMessage(msg).catch(() => {});
+  },
+  loadSettings: async () => {
+    try {
+      const { settings } = await chrome.storage.local.get('settings');
+      return settings || null;
+    } catch { return null; }
+  },
+  saveSettings: async (settings) => {
+    try { await chrome.storage.local.set({ settings }); } catch {}
+  },
+});
+
+void coordinator.init();
+
+chrome.runtime.onInstalled.addListener(async () => {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'ds-ask', title: 'Ask a doubt about “%s”', contexts: ['selection'] });
+  });
+  for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*', 'file:///*'] })) {
+    chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'content.js'],
+    }).catch(() => {});
+  }
+});
+
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  activeTabId = tabId;
+  chrome.tabs.get(tabId).then((t) => {
+    coordinator.setTabInfo(t.id, { url: t.url, title: t.title, windowId: t.windowId });
+  }).catch(() => {});
+});
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.url || info.title) {
+    coordinator.setTabInfo(tabId, { url: tab.url, title: tab.title, windowId: tab.windowId });
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  coordinator.removeTab(tabId);
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  // Open side panel synchronously inside user-gesture messages BEFORE any await!
+  if (sender.tab) {
+    const tab = sender.tab;
+    const needsPanelOpen =
+      msg.type === 'cs.openPanel' ||
+      (msg.type === 'cs.capture' && (msg.surface === 'panel' || coordinator.state.settings.alwaysSidePanel)) ||
+      (msg.type === 'cs.fallbackToPanel' && msg.fromGesture);
+    if (needsPanelOpen) {
+      openPanelSync(tab.id, tab.windowId).then((ok) => {
+        chrome.storage.session.set({ lastOpen: { ok, at: Date.now(), via: msg.type } }).catch(() => {});
+      });
+    }
+    if (msg.type === 'cs.openPanel') {
+      reply({ ok: true });
+      return;
+    }
+  }
+  coordinator.handleMessage(msg, sender).then(
+    (res) => reply(res),
+    (err) => reply({ ok: false, error: err?.message || String(err) }),
+  );
+  return true;
+});
+
+async function captureSelection(tab, frameId, via) {
+  if (!tab?.id) return;
+  if (coordinator.state.settings.alwaysSidePanel) {
+    openPanelSync(tab.id, tab.windowId).then((ok) => {
+      chrome.storage.session.set({ lastOpen: { ok, at: Date.now(), via } }).catch(() => {});
+    });
+  }
+  try {
+    const opts = frameId != null ? { frameId } : undefined;
+    await chrome.tabs.sendMessage(tab.id, { type: 'capture-selection' }, opts);
+  } catch {
+    openPanelSync(tab.id, tab.windowId);
+    chrome.runtime.sendMessage({ type: 'page.unsupported', tabId: tab.id, url: tab.url }).catch(() => {});
+  }
+}
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'ask-selection') void captureSelection(tab, undefined, 'shortcut');
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  // Route context-menu capture specifically to the originating frame (including nested srcdoc frames).
+  if (info.menuItemId === 'ds-ask') void captureSelection(tab, info.frameId ?? 0, 'context-menu');
+});

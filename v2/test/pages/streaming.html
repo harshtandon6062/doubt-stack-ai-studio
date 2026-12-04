@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Streaming Response Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; background: #fff; color: #1c1c1c; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main id="chat-stream" data-is-streaming="true">
+    <p id="stream-p">First streaming sentence.</p>
+  </main>
+  <script>
+    const p = document.getElementById('stream-p');
+    const tokens = [' Second', ' sentence', ' is', ' still', ' arriving.'];
+    let i = 0;
+    window.__streamInterval = setInterval(() => {
+      if (i < tokens.length) {
+        p.appendChild(document.createTextNode(tokens[i++]));
+      } else {
+        // Keep a tiny mutation pulse so tests can click while active
+        p.dataset.tick = String(Date.now());
+      }
+    }, 100);
+  </script>
+</body>
+</html>

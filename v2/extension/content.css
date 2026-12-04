@@ -1,0 +1,17 @@
+::highlight(doubtstack) {
+  background-color: rgba(217, 138, 43, 0.2);
+  text-decoration: underline rgba(186, 108, 22, 0.65) 1.5px;
+  text-underline-offset: 2px;
+}
+
+::highlight(doubtstack-active) {
+  background-color: rgba(217, 138, 43, 0.34);
+  text-decoration: underline rgba(186, 108, 22, 0.9) 2px;
+  text-underline-offset: 2px;
+}
+
+::highlight(doubtstack-pending) {
+  background-color: rgba(217, 138, 43, 0.28);
+  text-decoration: underline dotted rgba(186, 108, 22, 0.85) 2px;
+  text-underline-offset: 2px;
+}

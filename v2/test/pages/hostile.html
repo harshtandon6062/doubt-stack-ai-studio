@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hostile Host DOM Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 20px; background: #fff; color: #1d1d1d; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main id="host-root">
+    <p id="hostile-p">Hostile framework paragraph that frequently tears down injected nodes during hydration and reconciliation cycles.</p>
+  </main>
+
+  <script>
+    window.removeCardOnce = () => {
+      const slot = document.querySelector('doubt-stack-slot');
+      if (slot) { slot.remove(); return true; }
+      return false;
+    };
+
+    window.attackForgedPostMessage = (requestId) => {
+      window.postMessage({ type: 'permission.reply', requestId, allow: true }, '*');
+      window.postMessage({ type: 'ds.approve', requestId, allow: true }, '*');
+    };
+
+    window.attackScriptedShadowClicks = () => {
+      const slot = document.querySelector('doubt-stack-slot');
+      if (!slot || !slot.shadowRoot) return 0;
+      let attempts = 0;
+      for (const btn of slot.shadowRoot.querySelectorAll('button')) {
+        btn.click();
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        attempts++;
+      }
+      return attempts;
+    };
+
+    window.tamperShadowAnswer = (fakeText) => {
+      const slot = document.querySelector('doubt-stack-slot');
+      const ans = slot?.shadowRoot?.querySelector('[data-ds-answer="1"]');
+      if (!ans) return false;
+      ans.textContent = fakeText;
+      return true;
+    };
+  </script>
+</body>
+</html>
