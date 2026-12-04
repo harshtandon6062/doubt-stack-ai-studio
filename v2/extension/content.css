@@ -15,3 +15,9 @@
   text-decoration: underline dotted rgba(186, 108, 22, 0.85) 2px;
   text-underline-offset: 2px;
 }
+
+::highlight(doubtstack-held) {
+  background-color: rgba(59, 111, 212, 0.17);
+  text-decoration: underline dashed rgba(44, 88, 179, 0.85) 1.5px;
+  text-underline-offset: 2px;
+}

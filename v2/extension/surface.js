@@ -9,6 +9,7 @@
   if (globalThis.DSSurface) return;
 
   const EDITOR_SELECTOR = '.monaco-editor, .cm-editor, .CodeMirror, .ace_editor';
+  const AI_ANSWER_SELECTOR = '[data-message-author-role="assistant"], [data-ds-ai-answer], .assistant-message, article[data-turn="assistant"]';
 
   function detectUnsupportedSurface(el) {
     if (!el) return null;
@@ -38,10 +39,84 @@
     return { block, unsupportedReason: null };
   }
 
+  function findAiAnswerElements(root = document) {
+    if (!root?.querySelectorAll) return [];
+    const all = [...root.querySelectorAll(AI_ANSWER_SELECTOR)];
+    return all.filter((el) => {
+      if (el.closest('doubt-stack-slot, doubt-stack-toast')) return false;
+      // Exclude nested elements inside another matched AI answer container.
+      let p = el.parentElement;
+      while (p) {
+        if (p.matches?.(AI_ANSWER_SELECTOR)) return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+  }
+
+  function extractCleanElementText(el) {
+    if (!el) return '';
+    const clone = el.cloneNode(true);
+    for (const bad of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript')) {
+      bad.remove();
+    }
+    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function describeAiAnswer(el, index) {
+    const answerId = el.getAttribute('data-message-id')
+      || el.getAttribute('data-ds-ai-answer-id')
+      || el.id
+      || `ai-answer-${index}`;
+    const fullText = extractCleanElementText(el).slice(0, 24000);
+    const excerpt = fullText.replace(/\s+/g, ' ').trim().slice(0, 140) || `AI answer #${index + 1}`;
+    return {
+      answerId,
+      answerIndex: index,
+      label: `Whole answer #${index + 1}`,
+      excerpt,
+      fullText,
+    };
+  }
+
+  function resolveAiAnswerBlock(anchor, root = document) {
+    if (!anchor) return null;
+    const els = findAiAnswerElements(root);
+    if (!els.length) return null;
+    if (anchor.answerId != null) {
+      const byId = els.find((el, i) => describeAiAnswer(el, i).answerId === String(anchor.answerId));
+      if (byId) return byId;
+    }
+    if (anchor.answerIndex != null && els[Number(anchor.answerIndex)]) {
+      return els[Number(anchor.answerIndex)];
+    }
+    const q = String(anchor.quote || '').replace(/\s+/g, ' ').trim().slice(0, 80).toLowerCase();
+    if (q) {
+      const byText = els.find((el) => extractCleanElementText(el).replace(/\s+/g, ' ').toLowerCase().includes(q));
+      if (byText) return byText;
+    }
+    return els[0] || null;
+  }
+
+  function resolveWholeSourceContainer(root = document) {
+    return root.querySelector?.('article') || root.querySelector?.('main') || root.body || null;
+  }
+
   // Place inline Shadow DOM host directly beneath its anchored block.
   // Inside an <li>, insert immediately before any nested <ul> or <ol>.
-  function placeHost(block, host) {
+  function placeHost(block, host, opts = {}) {
     if (!block || !block.isConnected || !host) return false;
+    if (opts.wholeSource || block === document.body || block === document.documentElement) {
+      const container = block === document.documentElement ? document.body : block;
+      if (!container) return false;
+      const heading = container.querySelector(':scope > h1, :scope > header');
+      if (heading) {
+        if (host.previousElementSibling !== heading) heading.after(host);
+      } else if (container.firstElementChild !== host) {
+        container.prepend(host);
+      }
+      return true;
+    }
     if (block.tagName === 'LI') {
       const nestedList = [...block.children].find((el) => el.tagName === 'UL' || el.tagName === 'OL');
       if (nestedList) {
@@ -96,8 +171,13 @@
 
   globalThis.DSSurface = {
     EDITOR_SELECTOR,
+    AI_ANSWER_SELECTOR,
     detectUnsupportedSurface,
     resolvePlacementBlock,
+    findAiAnswerElements,
+    describeAiAnswer,
+    resolveAiAnswerBlock,
+    resolveWholeSourceContainer,
     placeHost,
     spillsOut,
     pageIsDark,

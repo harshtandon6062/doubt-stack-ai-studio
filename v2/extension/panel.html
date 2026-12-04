@@ -54,9 +54,16 @@
     </div>
   </section>
 
+  <div class="quickbar" id="quickbar">
+    <button id="ask-whole-source-btn" type="button" class="btn-chip" data-action="ask-whole-source">Whole Source</button>
+    <button id="ask-whole-answer-btn" type="button" class="btn-chip" data-action="ask-whole-answer" hidden>Whole answer</button>
+    <button id="ask-btw-btn" type="button" class="btn-chip btn-chip-btw" data-action="start-btw">/btw</button>
+  </div>
+
   <main id="app" class="main">
     <div id="banners" class="stack"></div>
     <section id="approvals-section" class="stack" hidden></section>
+    <section id="held-tray" class="held-tray" data-held-tray="1" hidden></section>
     <section id="draft-section" class="stack" hidden></section>
     <section id="doubts-section" class="stack"></section>
     <section id="empty-section" class="empty-state" hidden>
@@ -65,6 +72,8 @@
       <div id="recent-lessons" class="recent-wrap" hidden></div>
     </section>
   </main>
+
+  <div id="undo-toast" class="undo-toast" data-undo-toast="1" hidden></div>
 
   <script src="vendor/marked.min.js"></script>
   <script src="vendor/purify.min.js"></script>

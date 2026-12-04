@@ -82,6 +82,95 @@
       --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
 
+    .ds-card.ds-btw {
+      --accent: #5e50d6;
+      --accent-soft: rgba(94, 80, 214, 0.12);
+      border-left-color: var(--accent);
+    }
+
+    .ds-card.ds-dark.ds-btw {
+      --accent: #9f93ff;
+      --accent-soft: rgba(159, 147, 255, 0.18);
+      --accent-ink: #141126;
+    }
+
+    .ds-tab-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      flex-wrap: wrap;
+    }
+
+    .ds-tab-count {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    button.ds-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-size: 12px;
+      text-align: left;
+    }
+
+    button.ds-tab[aria-selected="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .ds-tab-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ds-tab-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    button.ds-tab-new {
+      margin-left: auto;
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-style: dashed;
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: transparent;
+    }
+
+    button.ds-tab-new:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
     .ds-head {
       display: flex;
       align-items: center;
@@ -110,8 +199,68 @@
       flex-shrink: 0;
     }
 
+    .ds-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .ds-anchor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ds-anchor-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ds-anchor-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-muted);
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ds-anchor-badge[data-anchor-kind="whole-source"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .ds-anchor-badge[data-anchor-kind="whole-answer"] {
+      border-color: #2f6f9f;
+      background: rgba(47, 111, 159, 0.12);
+      color: #20547c;
+    }
+
+    .ds-card.ds-dark .ds-anchor-badge[data-anchor-kind="whole-answer"] {
+      border-color: #6ab0e2;
+      background: rgba(106, 176, 226, 0.16);
+      color: #a8d4f4;
+    }
+
     .ds-quote {
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--ink-muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -183,6 +332,24 @@
       border-color: var(--border);
     }
 
+    button.ds-danger-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--ink-muted);
+      padding: 4px 7px;
+    }
+
+    button.ds-danger-ghost:hover:not(:disabled) {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
+    button.ds-tiny {
+      font-size: 11.5px;
+      padding: 2px 7px;
+    }
+
     .ds-body {
       padding: 12px;
       display: flex;
@@ -207,6 +374,8 @@
       white-space: nowrap;
       min-width: 0;
       flex: 1;
+      color: var(--ink);
+      font-weight: 500;
     }
 
     .ds-turn {
@@ -411,11 +580,31 @@
       background: var(--accent-soft);
     }
 
+    .ds-mode-tag[data-mode-tag="btw"] {
+      border-color: #5e50d6;
+      color: #5e50d6;
+      background: rgba(94, 80, 214, 0.12);
+    }
+
+    .ds-card.ds-dark .ds-mode-tag[data-mode-tag="btw"] {
+      border-color: #9f93ff;
+      color: #c5bcff;
+      background: rgba(159, 147, 255, 0.18);
+    }
+
     .ds-composer-mode-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ds-mode-toggles {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .ds-mode-toggle {
@@ -436,15 +625,86 @@
       padding: 5px 8px;
       border-radius: 0 5px 5px 0;
     }
+
+    .ds-answer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+  `;
+
+  const TOAST_CSS = `
+    :host {
+      all: initial !important;
+      position: fixed !important;
+      bottom: 20px !important;
+      right: 20px !important;
+      z-index: 2147483647 !important;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      font-size: 13px !important;
+    }
+    .ds-toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 420px;
+      padding: 10px 14px;
+      background: #1e1b18;
+      color: #f7f3ec;
+      border: 1px solid #3c362e;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      line-height: 1.4;
+    }
+    .ds-toast-msg {
+      flex: 1;
+      min-width: 0;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid #595146;
+      background: #2f2a24;
+      color: #f7f3ec;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    button.ds-undo {
+      background: #e09341;
+      border-color: #e09341;
+      color: #1a140d;
+    }
+    button.ds-dismiss {
+      background: transparent;
+      border-color: transparent;
+      color: #b7aea2;
+      padding: 3px 6px;
+    }
   `;
 
   let sharedSheet = null;
+  let sharedToastSheet = null;
   function getStyleSheet() {
     if (sharedSheet) return sharedSheet;
     try {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(CARD_CSS);
       sharedSheet = sheet;
+      return sheet;
+    } catch {
+      return null;
+    }
+  }
+  function getToastStyleSheet() {
+    if (sharedToastSheet) return sharedToastSheet;
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(TOAST_CSS);
+      sharedToastSheet = sheet;
       return sheet;
     } catch {
       return null;
@@ -489,14 +749,38 @@
   }
 
   function labelOf(lesson, d) {
+    if (!d) return '';
+    if (d.status === 'held') return d.kind === 'btw' ? 'btw (held)' : 'Held';
+    const byId = (id) => lesson?.doubts?.find((x) => x.id === id) || null;
+    if (d.kind === 'btw') {
+      if (!d.parent) return 'btw';
+      const parts = [];
+      const seen = new Set();
+      for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
+        seen.add(x.id);
+        parts.unshift(x.kind === 'btw' && !x.parent ? 'btw' : (x.seq != null ? x.seq : 'btw'));
+      }
+      return parts.join('.');
+    }
     const parts = [];
     const seen = new Set();
-    const byId = (id) => lesson?.doubts?.find((x) => x.id === id) || null;
     for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
       seen.add(x.id);
-      parts.unshift(x.seq);
+      parts.unshift(x.seq != null ? x.seq : '?');
     }
     return parts.join('.');
+  }
+
+  function shortTitleOf(d) {
+    if (d?.title) return d.title;
+    let s = String(d?.turns?.[0]?.q || d?.heldQuestion || '').trim();
+    s = s.replace(/^\/btw\b\s*/i, '').replace(/\[[A-Z_]+(?::[^\]]*)?\]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^[\s\-—:]+/, '').replace(/[\s\-—:.,;]+$/, '').trim();
+    if (!s) s = String(d?.anchor?.label || d?.anchor?.quote || 'Untitled doubt').replace(/\s+/g, ' ').trim();
+    if (s.length <= 46) return s;
+    const cut = s.slice(0, 45);
+    const sp = cut.lastIndexOf(' ');
+    return (sp >= 18 ? cut.slice(0, sp) : cut).replace(/[\s\-—:.,;]+$/, '') + '…';
   }
 
   function formatToolLabel(t) {
@@ -507,7 +791,7 @@
   }
 
   function normalizeMode(m) {
-    return m === 'thread' ? 'thread' : (m === 'btw' ? 'btw' : 'full');
+    return m === 'btw' ? 'btw' : (m === 'thread' ? 'thread' : 'full');
   }
 
   function formatModeTag(mode) {
@@ -517,9 +801,17 @@
   }
 
   function defaultModeForDoubt(d) {
+    if (d?.kind === 'btw') return 'btw';
     const turns = d?.turns || [];
+    if (d?.promotedAt) {
+      for (let i = turns.length - 1; i >= 0; i--) {
+        const t = turns[i];
+        if (t?.mode && t.mode !== 'btw' && (!t.at || t.at >= d.promotedAt)) return normalizeMode(t.mode);
+      }
+      return 'full';
+    }
     for (let i = turns.length - 1; i >= 0; i--) {
-      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+      if (turns[i]?.mode && turns[i].mode !== 'btw') return normalizeMode(turns[i].mode);
     }
     return 'full';
   }
@@ -531,6 +823,34 @@
     tag.dataset.modeTag = norm;
     tag.textContent = formatModeTag(norm);
     return tag;
+  }
+
+  function buildAnchorBar(anchor, extraRightEl = null) {
+    const bar = document.createElement('div');
+    bar.className = 'ds-anchor-bar';
+    const left = document.createElement('div');
+    left.className = 'ds-anchor-left';
+
+    if (anchor?.kind === 'whole-source' || anchor?.kind === 'whole-answer') {
+      const badge = document.createElement('span');
+      badge.className = 'ds-anchor-badge';
+      badge.dataset.anchorKind = anchor.kind;
+      badge.textContent = anchor.label || (anchor.kind === 'whole-source' ? 'Whole Source' : 'Whole answer');
+      left.appendChild(badge);
+    }
+
+    const q = document.createElement('span');
+    q.className = 'ds-quote';
+    const qText = anchor?.quote || '';
+    q.textContent = anchor?.kind === 'whole-source'
+      ? qText
+      : `“${qText}”`;
+    q.title = qText;
+    left.appendChild(q);
+
+    bar.appendChild(left);
+    if (extraRightEl) bar.appendChild(extraRightEl);
+    return bar;
   }
 
   function createCardHost(callbacks) {
@@ -657,46 +977,90 @@
       return out;
     }
 
-    function buildDraftComposer(draft, { nested = false } = {}) {
+    function buildDraftComposer(draft, { nested = false, lockedBtw = false } = {}) {
       const wrap = document.createElement('div');
       wrap.className = 'ds-composer';
-      let draftMode = normalizeMode(draft.mode);
+      let isBtw = lockedBtw || draft.kind === 'btw' || draft.mode === 'btw' || /^\s*\/btw\b/i.test(draft.text || '');
+      let draftMode = isBtw ? 'btw' : normalizeMode(draft.mode);
 
       const modeBar = document.createElement('div');
       modeBar.className = 'ds-composer-mode-bar';
       const modeTag = buildModeTag(draftMode);
+      const toggles = document.createElement('div');
+      toggles.className = 'ds-mode-toggles';
+
       const toggleLbl = document.createElement('label');
       toggleLbl.className = 'ds-mode-toggle';
       const toggleCb = document.createElement('input');
       toggleCb.type = 'checkbox';
       toggleCb.dataset.action = 'toggle-mode';
       toggleCb.checked = draftMode === 'thread';
-      toggleCb.disabled = !!draft.submitting;
-      toggleCb.addEventListener('change', () => {
-        draftMode = toggleCb.checked ? 'thread' : 'full';
-        modeTag.dataset.modeTag = draftMode;
-        modeTag.textContent = formatModeTag(draftMode);
-        callbacks.onDraftMode?.(draft.id, draftMode);
-      });
+      toggleCb.disabled = !!draft.submitting || isBtw;
       const toggleTxt = document.createElement('span');
       toggleTxt.textContent = 'Only this thread';
       toggleLbl.append(toggleCb, toggleTxt);
-      modeBar.append(modeTag, toggleLbl);
+      if (isBtw) toggleLbl.style.display = 'none';
+
+      const btwLbl = document.createElement('label');
+      btwLbl.className = 'ds-mode-toggle';
+      const btwCb = document.createElement('input');
+      btwCb.type = 'checkbox';
+      btwCb.dataset.action = 'toggle-btw';
+      btwCb.checked = isBtw;
+      btwCb.disabled = !!draft.submitting || lockedBtw;
+      const btwTxt = document.createElement('span');
+      btwTxt.textContent = '/btw (isolated)';
+      btwLbl.append(btwCb, btwTxt);
+
+      const syncModeUi = () => {
+        modeTag.dataset.modeTag = draftMode;
+        modeTag.textContent = formatModeTag(draftMode);
+        toggleCb.checked = draftMode === 'thread';
+        toggleCb.disabled = !!draft.submitting || isBtw;
+        toggleLbl.style.display = isBtw ? 'none' : '';
+        btwCb.checked = isBtw;
+        ta.placeholder = isBtw
+          ? 'Quick /btw — no Source or Doubt log sent (Enter to ask)'
+          : (nested
+            ? 'Ask a follow-up doubt about this sentence… (Enter to ask)'
+            : 'What’s unclear here? (Enter to ask, Shift+Enter for newline)');
+      };
+
+      toggleCb.addEventListener('change', () => {
+        draftMode = toggleCb.checked ? 'thread' : 'full';
+        isBtw = false;
+        syncModeUi();
+        callbacks.onDraftMode?.(draft.id, draftMode, 'normal');
+      });
+
+      btwCb.addEventListener('change', () => {
+        isBtw = btwCb.checked;
+        draftMode = isBtw ? 'btw' : (toggleCb.checked ? 'thread' : 'full');
+        syncModeUi();
+        callbacks.onDraftMode?.(draft.id, draftMode, isBtw ? 'btw' : 'normal');
+      });
+
+      toggles.append(toggleLbl, btwLbl);
+      modeBar.append(modeTag, toggles);
 
       const ta = document.createElement('textarea');
       ta.dataset.inputKey = 'draft';
-      ta.placeholder = nested
-        ? 'Ask a follow-up doubt about this sentence… (Enter to ask)'
-        : 'What’s unclear here? (Enter to ask, Shift+Enter for newline)';
       ta.value = draft.text || '';
       ta.disabled = !!draft.submitting;
+      syncModeUi();
       ta.addEventListener('input', () => {
+        if (!lockedBtw && /^\s*\/btw(?:\s|$)/i.test(ta.value) && !isBtw) {
+          isBtw = true;
+          draftMode = 'btw';
+          syncModeUi();
+          callbacks.onDraftMode?.(draft.id, 'btw', 'btw');
+        }
         callbacks.onDraftInput?.(draft.id, ta.value, { start: ta.selectionStart, end: ta.selectionEnd });
       });
       ta.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
-          if (!draft.submitting) callbacks.onDraftAsk?.(draft.id, ta.value, draftMode);
+          if (!draft.submitting) callbacks.onDraftAsk?.(draft.id, ta.value, draftMode, isBtw ? 'btw' : 'normal');
         } else if (e.key === 'Escape') {
           e.preventDefault();
           callbacks.onDraftCancel?.(draft.id);
@@ -720,14 +1084,22 @@
       cancelBtn.disabled = !!draft.submitting;
       cancelBtn.addEventListener('click', () => callbacks.onDraftCancel?.(draft.id));
 
+      const holdBtn = document.createElement('button');
+      holdBtn.type = 'button';
+      holdBtn.dataset.action = 'hold-draft';
+      holdBtn.textContent = 'Hold';
+      holdBtn.title = 'Save as a Held doubt to send later with fresh context';
+      holdBtn.disabled = !!draft.submitting;
+      holdBtn.addEventListener('click', () => callbacks.onDraftHold?.(draft.id, ta.value, draftMode, isBtw ? 'btw' : 'normal'));
+
       const askBtn = document.createElement('button');
       askBtn.type = 'button';
       askBtn.className = 'ds-primary';
       askBtn.textContent = draft.submitting ? 'Asking…' : 'Ask';
       askBtn.disabled = !!draft.submitting;
-      askBtn.addEventListener('click', () => callbacks.onDraftAsk?.(draft.id, ta.value, draftMode));
+      askBtn.addEventListener('click', () => callbacks.onDraftAsk?.(draft.id, ta.value, draftMode, isBtw ? 'btw' : 'normal'));
 
-      btns.append(cancelBtn, askBtn);
+      btns.append(cancelBtn, holdBtn, askBtn);
       foot.append(hint, btns);
       wrap.append(modeBar, ta, foot);
       return wrap;
@@ -736,7 +1108,12 @@
     function renderDraftCard(draft, { dark = false, autoFocus = false } = {}) {
       const saved = saveInputs();
       lastDark = !!dark;
-      card.className = dark ? 'ds-card ds-dark' : 'ds-card';
+      const isBtw = draft.kind === 'btw' || draft.mode === 'btw';
+      card.className = [
+        'ds-card',
+        dark ? 'ds-dark' : '',
+        isBtw ? 'ds-btw' : '',
+      ].filter(Boolean).join(' ');
       card.dataset.cardKind = 'draft';
       card.dataset.draftId = draft.id;
       card.textContent = '';
@@ -749,14 +1126,8 @@
 
       const lbl = document.createElement('span');
       lbl.className = 'ds-label';
-      lbl.textContent = 'New doubt';
-
-      const q = document.createElement('span');
-      q.className = 'ds-quote';
-      q.textContent = `“${draft.anchor?.quote || ''}”`;
-      q.title = draft.anchor?.quote || '';
-
-      left.append(lbl, q);
+      lbl.textContent = isBtw ? 'New /btw' : 'New doubt';
+      left.appendChild(lbl);
 
       const actions = document.createElement('div');
       actions.className = 'ds-actions';
@@ -778,11 +1149,13 @@
       actions.appendChild(moveBtn);
       head.append(left, actions);
 
+      const anchorBar = buildAnchorBar(draft.anchor);
+
       const body = document.createElement('div');
       body.className = 'ds-body';
       body.appendChild(buildDraftComposer(draft));
 
-      card.append(head, body);
+      card.append(head, anchorBar, body);
       const isNewDraft = lastRenderKey !== `draft:${draft.id}`;
       lastRenderKey = `draft:${draft.id}`;
       restoreInputs(saved, (autoFocus || isNewDraft) ? 'draft' : null);
@@ -793,6 +1166,7 @@
       const followupDrafts = ctx.followupDrafts || {};
       const nestedDraft = ctx.draft && ctx.draft.parentId === d.id ? ctx.draft : null;
       const busy = (d.turns || []).some((t) => t.st === 'pending' || t.st === 'streaming');
+      const isBtw = d.kind === 'btw';
 
       for (const turn of d.turns || []) {
         const tEl = document.createElement('div');
@@ -856,6 +1230,33 @@
           tEl.appendChild(row);
         }
 
+        if ((turn.st === 'done' || turn.st === 'stopped') && turn.a) {
+          const ansFoot = document.createElement('div');
+          ansFoot.className = 'ds-answer-foot';
+          const wholeBtn = document.createElement('button');
+          wholeBtn.type = 'button';
+          wholeBtn.className = 'ds-ghost ds-tiny';
+          wholeBtn.dataset.action = 'ask-whole-answer';
+          wholeBtn.textContent = 'Ask about this whole answer';
+          wholeBtn.addEventListener('click', () => {
+            const fullText = String(turn.a || '').trim();
+            const excerpt = fullText.replace(/\s+/g, ' ').slice(0, 120) || 'Whole Tutor answer';
+            callbacks.onNestedCapture?.({
+              lessonId: lesson.id,
+              parentId: d.id,
+              anchor: {
+                kind: 'whole-answer',
+                quote: excerpt,
+                paragraph: fullText,
+                label: `Whole Tutor answer (Doubt ${labelOf(lesson, d)})`,
+                answerId: turn.id,
+              },
+            });
+          });
+          ansFoot.appendChild(wholeBtn);
+          tEl.appendChild(ansFoot);
+        }
+
         if (turn.st === 'error' || turn.st === 'interrupted') {
           const errBox = document.createElement('div');
           errBox.className = 'ds-error-box';
@@ -893,8 +1294,8 @@
         container.appendChild(banner);
       }
 
-      // Nested Doubts (children of d)
-      const kids = (lesson.doubts || []).filter((x) => x.parent === d.id);
+      // Nested Doubts (children of d, excluding deleted and held)
+      const kids = (lesson.doubts || []).filter((x) => x.parent === d.id && x.status !== 'deleted' && x.status !== 'held');
       if (kids.length || nestedDraft) {
         const nestedWrap = document.createElement('div');
         nestedWrap.className = 'ds-nested';
@@ -910,17 +1311,31 @@
           khLeft.className = 'ds-head-left';
           const klbl = document.createElement('span');
           klbl.className = 'ds-label';
-          klbl.textContent = `Doubt ${labelOf(lesson, kid)}`;
-          const kq = document.createElement('span');
-          kq.className = 'ds-quote';
-          kq.textContent = `“${kid.anchor?.quote || ''}”`;
-          khLeft.append(klbl, kq);
-          kh.appendChild(khLeft);
+          klbl.textContent = kid.kind === 'btw' ? 'btw' : `Doubt ${labelOf(lesson, kid)}`;
+          const kTitle = document.createElement('span');
+          kTitle.className = 'ds-title';
+          kTitle.dataset.doubtTitle = '1';
+          kTitle.textContent = shortTitleOf(kid);
+          khLeft.append(klbl, kTitle);
 
+          const khActions = document.createElement('div');
+          khActions.className = 'ds-actions';
+          const delKidBtn = document.createElement('button');
+          delKidBtn.type = 'button';
+          delKidBtn.className = 'ds-danger-ghost ds-tiny';
+          delKidBtn.dataset.action = 'delete-doubt';
+          delKidBtn.dataset.doubtId = kid.id;
+          delKidBtn.textContent = 'Delete';
+          delKidBtn.addEventListener('click', () => callbacks.onDeleteDoubt?.(lesson.id, kid.id));
+          khActions.appendChild(delKidBtn);
+
+          kh.append(khLeft, khActions);
+
+          const kAnchor = buildAnchorBar(kid.anchor);
           const kb = document.createElement('div');
           kb.className = 'ds-nested-body';
           renderTurnsAndFooter(kb, lesson, kid, ctx);
-          kidCard.append(kh, kb);
+          kidCard.append(kh, kAnchor, kb);
           nestedWrap.appendChild(kidCard);
         }
 
@@ -933,16 +1348,14 @@
           dhLeft.className = 'ds-head-left';
           const dlbl = document.createElement('span');
           dlbl.className = 'ds-label';
-          dlbl.textContent = 'Nested doubt';
-          const dq = document.createElement('span');
-          dq.className = 'ds-quote';
-          dq.textContent = `“${nestedDraft.anchor?.quote || ''}”`;
-          dhLeft.append(dlbl, dq);
+          dlbl.textContent = isBtw ? 'Nested /btw' : 'Nested doubt';
+          dhLeft.appendChild(dlbl);
           dh.appendChild(dhLeft);
+          const dAnchor = buildAnchorBar(nestedDraft.anchor);
           const db = document.createElement('div');
           db.className = 'ds-nested-body';
-          db.appendChild(buildDraftComposer(nestedDraft, { nested: true }));
-          draftCard.append(dh, db);
+          db.appendChild(buildDraftComposer(nestedDraft, { nested: true, lockedBtw: isBtw }));
+          draftCard.append(dh, dAnchor, db);
           nestedWrap.appendChild(draftCard);
         }
 
@@ -953,31 +1366,42 @@
       if (!busy) {
         const fWrap = document.createElement('div');
         fWrap.className = 'ds-composer';
-        let fMode = normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
+        let fMode = isBtw ? 'btw' : normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
 
         const fModeBar = document.createElement('div');
         fModeBar.className = 'ds-composer-mode-bar';
         const fModeTag = buildModeTag(fMode);
-        const fToggleLbl = document.createElement('label');
-        fToggleLbl.className = 'ds-mode-toggle';
-        const fToggleCb = document.createElement('input');
-        fToggleCb.type = 'checkbox';
-        fToggleCb.dataset.action = 'toggle-mode';
-        fToggleCb.checked = fMode === 'thread';
-        fToggleCb.addEventListener('change', () => {
-          fMode = fToggleCb.checked ? 'thread' : 'full';
-          fModeTag.dataset.modeTag = fMode;
-          fModeTag.textContent = formatModeTag(fMode);
-          callbacks.onFollowupMode?.(lesson.id, d.id, fMode);
-        });
-        const fToggleTxt = document.createElement('span');
-        fToggleTxt.textContent = 'Only this thread';
-        fToggleLbl.append(fToggleCb, fToggleTxt);
-        fModeBar.append(fModeTag, fToggleLbl);
+        fModeBar.appendChild(fModeTag);
+
+        if (isBtw) {
+          const btwNote = document.createElement('span');
+          btwNote.className = 'ds-hint';
+          btwNote.textContent = 'Isolated /btw — click Keep to switch Follow-ups to Full context';
+          fModeBar.appendChild(btwNote);
+        } else {
+          const fToggleLbl = document.createElement('label');
+          fToggleLbl.className = 'ds-mode-toggle';
+          const fToggleCb = document.createElement('input');
+          fToggleCb.type = 'checkbox';
+          fToggleCb.dataset.action = 'toggle-mode';
+          fToggleCb.checked = fMode === 'thread';
+          fToggleCb.addEventListener('change', () => {
+            fMode = fToggleCb.checked ? 'thread' : 'full';
+            fModeTag.dataset.modeTag = fMode;
+            fModeTag.textContent = formatModeTag(fMode);
+            callbacks.onFollowupMode?.(lesson.id, d.id, fMode);
+          });
+          const fToggleTxt = document.createElement('span');
+          fToggleTxt.textContent = 'Only this thread';
+          fToggleLbl.append(fToggleCb, fToggleTxt);
+          fModeBar.appendChild(fToggleLbl);
+        }
 
         const fTa = document.createElement('textarea');
         fTa.dataset.inputKey = `followup:${d.id}`;
-        fTa.placeholder = 'Ask a follow-up… (or Alt+click any sentence in the answer)';
+        fTa.placeholder = isBtw
+          ? 'Ask a follow-up in /btw…'
+          : 'Ask a follow-up… (or Alt+click any sentence in the answer)';
         fTa.value = followupDrafts[d.id]?.text || '';
         fTa.addEventListener('input', () => {
           callbacks.onFollowupInput?.(lesson.id, d.id, fTa.value, { start: fTa.selectionStart, end: fTa.selectionEnd });
@@ -1009,15 +1433,147 @@
       }
     }
 
-    function renderDoubtCard(lesson, rootDoubt, ctx = {}) {
+    function renderGroupCard(lesson, groupDoubts, ctx = {}) {
       const saved = saveInputs();
       lastDark = !!ctx.dark;
-      card.className = ctx.dark ? 'ds-card ds-dark' : 'ds-card';
-      card.dataset.cardKind = 'doubt';
-      card.dataset.doubtId = rootDoubt.id;
+      const groupDraft = ctx.groupDraft || null;
+      const showTabs = groupDoubts.length > 1 || (groupDoubts.length >= 1 && !!groupDraft);
+      const activeKey = ctx.activeTabId
+        || (groupDraft ? '__draft__' : groupDoubts[0]?.id);
+      const showingDraft = !!(groupDraft && activeKey === '__draft__');
+      const activeDoubt = showingDraft
+        ? null
+        : (groupDoubts.find((d) => d.id === activeKey) || groupDoubts[0]);
+      const refDoubt = activeDoubt || groupDoubts[0];
+      const isBtw = showingDraft
+        ? (groupDraft.kind === 'btw' || groupDraft.mode === 'btw')
+        : (activeDoubt?.kind === 'btw');
+
+      card.className = [
+        'ds-card',
+        ctx.dark ? 'ds-dark' : '',
+        isBtw ? 'ds-btw' : '',
+      ].filter(Boolean).join(' ');
+      card.dataset.cardKind = showingDraft ? 'draft' : 'doubt';
+      if (activeDoubt) card.dataset.doubtId = activeDoubt.id;
+      else delete card.dataset.doubtId;
+      if (ctx.groupKey) card.dataset.groupKey = ctx.groupKey;
       card.textContent = '';
 
-      const isOpen = ctx.open !== false;
+      // Multi-Doubt tab strip (shown when >= 2 Doubts share this passage, or when adding a new doubt on this line)
+      if (showTabs) {
+        const strip = document.createElement('div');
+        strip.className = 'ds-tab-strip';
+        strip.setAttribute('role', 'tablist');
+
+        const countEl = document.createElement('span');
+        countEl.className = 'ds-tab-count';
+        countEl.dataset.tabCount = String(groupDoubts.length);
+        countEl.textContent = `${groupDoubts.length} ${groupDoubts.length === 1 ? 'doubt' : 'doubts'}`;
+        strip.appendChild(countEl);
+
+        for (const d of groupDoubts) {
+          const tabBtn = document.createElement('button');
+          tabBtn.type = 'button';
+          tabBtn.className = 'ds-tab';
+          tabBtn.setAttribute('role', 'tab');
+          tabBtn.dataset.tabDoubtId = d.id;
+          tabBtn.setAttribute('aria-selected', String(!showingDraft && activeDoubt?.id === d.id));
+
+          const tLbl = document.createElement('span');
+          tLbl.className = 'ds-tab-label';
+          tLbl.textContent = d.kind === 'btw' ? 'btw' : labelOf(lesson, d);
+          const tTitle = document.createElement('span');
+          tTitle.className = 'ds-tab-title';
+          tTitle.dataset.doubtTitle = '1';
+          tTitle.textContent = shortTitleOf(d);
+          tabBtn.title = `${tLbl.textContent}: ${tTitle.textContent}`;
+          tabBtn.append(tLbl, tTitle);
+          tabBtn.addEventListener('click', () => {
+            callbacks.onSelectGroupTab?.(lesson.id, ctx.groupKey, d.id);
+          });
+          strip.appendChild(tabBtn);
+        }
+
+        if (groupDraft) {
+          const draftTab = document.createElement('button');
+          draftTab.type = 'button';
+          draftTab.className = 'ds-tab';
+          draftTab.setAttribute('role', 'tab');
+          draftTab.dataset.tabDoubtId = '__draft__';
+          draftTab.setAttribute('aria-selected', String(showingDraft));
+          const dLbl = document.createElement('span');
+          dLbl.className = 'ds-tab-label';
+          dLbl.textContent = 'New';
+          const dTitle = document.createElement('span');
+          dTitle.className = 'ds-tab-title';
+          dTitle.textContent = 'New doubt';
+          draftTab.append(dLbl, dTitle);
+          draftTab.addEventListener('click', () => {
+            callbacks.onSelectGroupTab?.(lesson.id, ctx.groupKey, '__draft__');
+          });
+          strip.appendChild(draftTab);
+        }
+
+        if (!groupDraft && refDoubt) {
+          const newOnLineBtn = document.createElement('button');
+          newOnLineBtn.type = 'button';
+          newOnLineBtn.className = 'ds-tab-new';
+          newOnLineBtn.dataset.action = 'new-doubt-on-line';
+          newOnLineBtn.textContent = '+ New doubt on this line';
+          newOnLineBtn.addEventListener('click', () => {
+            callbacks.onNewDoubtOnLine?.(lesson.id, refDoubt.id, ctx.groupKey);
+          });
+          strip.appendChild(newOnLineBtn);
+        }
+
+        card.appendChild(strip);
+      }
+
+      if (showingDraft) {
+        const head = document.createElement('div');
+        head.className = 'ds-head';
+        const left = document.createElement('div');
+        left.className = 'ds-head-left';
+        const lbl = document.createElement('span');
+        lbl.className = 'ds-label';
+        lbl.textContent = isBtw ? 'New /btw' : 'New doubt';
+        left.appendChild(lbl);
+
+        const actions = document.createElement('div');
+        actions.className = 'ds-actions';
+        const moveBtn = document.createElement('button');
+        moveBtn.type = 'button';
+        moveBtn.className = 'ds-ghost';
+        moveBtn.dataset.action = 'move-to-panel';
+        moveBtn.textContent = 'Move to panel';
+        moveBtn.addEventListener('click', () => {
+          const snap = captureDraftState();
+          callbacks.onMoveDraftToPanel?.({
+            draftId: groupDraft.id,
+            draftText: snap.draftText ?? groupDraft.text ?? '',
+            caret: snap.caret,
+          });
+        });
+        actions.appendChild(moveBtn);
+        head.append(left, actions);
+
+        const anchorBar = buildAnchorBar(groupDraft.anchor);
+        const body = document.createElement('div');
+        body.className = 'ds-body';
+        body.appendChild(buildDraftComposer(groupDraft));
+        card.append(head, anchorBar, body);
+
+        const nextKey = `group:${ctx.groupKey}:draft:${groupDraft.id}`;
+        const isNew = lastRenderKey !== nextKey;
+        lastRenderKey = nextKey;
+        restoreInputs(saved, isNew ? 'draft' : null);
+        return;
+      }
+
+      const rootDoubt = activeDoubt;
+      if (!rootDoubt) return;
+      const isOpen = ctx.openMap ? (ctx.openMap[rootDoubt.id] !== false) : (ctx.open !== false);
 
       const head = document.createElement('div');
       head.className = 'ds-head';
@@ -1027,14 +1583,15 @@
 
       const lbl = document.createElement('span');
       lbl.className = 'ds-label';
-      lbl.textContent = `Doubt ${labelOf(lesson, rootDoubt)}`;
+      lbl.textContent = rootDoubt.kind === 'btw' ? 'btw' : `Doubt ${labelOf(lesson, rootDoubt)}`;
 
-      const q = document.createElement('span');
-      q.className = 'ds-quote';
-      q.textContent = `“${rootDoubt.anchor?.quote || ''}”`;
-      q.title = rootDoubt.anchor?.quote || '';
+      const titleEl = document.createElement('span');
+      titleEl.className = 'ds-title';
+      titleEl.dataset.doubtTitle = '1';
+      titleEl.textContent = shortTitleOf(rootDoubt);
+      titleEl.title = titleEl.textContent;
 
-      left.append(lbl, q);
+      left.append(lbl, titleEl);
 
       const actions = document.createElement('div');
       actions.className = 'ds-actions';
@@ -1057,25 +1614,76 @@
         });
       });
 
-      const foldBtn = document.createElement('button');
-      foldBtn.type = 'button';
-      foldBtn.dataset.action = 'toggle-fold';
-      foldBtn.textContent = isOpen ? 'Got it' : 'Open';
-      foldBtn.addEventListener('click', () => {
-        callbacks.onToggleOpen?.(lesson.id, rootDoubt.id, !isOpen);
-      });
+      if (rootDoubt.kind === 'btw') {
+        const keepBtn = document.createElement('button');
+        keepBtn.type = 'button';
+        keepBtn.className = 'ds-primary';
+        keepBtn.dataset.action = 'keep-btw';
+        keepBtn.textContent = 'Keep';
+        keepBtn.title = 'Promote this /btw into an ordinary Doubt in the Doubt log';
+        keepBtn.addEventListener('click', () => callbacks.onKeepBtw?.(lesson.id, rootDoubt.id));
 
-      actions.append(moveBtn, foldBtn);
+        const gotItBtn = document.createElement('button');
+        gotItBtn.type = 'button';
+        gotItBtn.dataset.action = 'close-btw';
+        gotItBtn.textContent = 'Got it';
+        gotItBtn.title = 'Close and remove this /btw (with Undo)';
+        gotItBtn.addEventListener('click', () => callbacks.onCloseBtw?.(lesson.id, rootDoubt.id));
+
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'ds-ghost';
+        xBtn.dataset.action = 'close-btw';
+        xBtn.setAttribute('aria-label', 'Close /btw');
+        xBtn.textContent = '×';
+        xBtn.addEventListener('click', () => callbacks.onCloseBtw?.(lesson.id, rootDoubt.id));
+
+        actions.append(moveBtn, keepBtn, gotItBtn, xBtn);
+      } else {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'ds-danger-ghost';
+        delBtn.dataset.action = 'delete-doubt';
+        delBtn.dataset.doubtId = rootDoubt.id;
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => callbacks.onDeleteDoubt?.(lesson.id, rootDoubt.id));
+
+        const foldBtn = document.createElement('button');
+        foldBtn.type = 'button';
+        foldBtn.dataset.action = 'toggle-fold';
+        foldBtn.textContent = isOpen ? 'Got it' : 'Open';
+        foldBtn.addEventListener('click', () => {
+          callbacks.onToggleOpen?.(lesson.id, rootDoubt.id, !isOpen);
+        });
+
+        actions.append(moveBtn, delBtn, foldBtn);
+      }
+
       head.append(left, actions);
       card.appendChild(head);
 
-      if (!isOpen) {
+      // Anchor subline (with "+ New doubt on this line" when single Doubt is shown)
+      let extraRight = null;
+      if (!showTabs && rootDoubt.kind !== 'btw') {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'ds-tab-new ds-tiny';
+        addBtn.dataset.action = 'new-doubt-on-line';
+        addBtn.textContent = '+ New doubt on this line';
+        addBtn.addEventListener('click', () => {
+          callbacks.onNewDoubtOnLine?.(lesson.id, rootDoubt.id, ctx.groupKey);
+        });
+        extraRight = addBtn;
+      }
+      card.appendChild(buildAnchorBar(rootDoubt.anchor, extraRight));
+
+      if (!isOpen && rootDoubt.kind !== 'btw') {
         const bar = document.createElement('div');
         bar.className = 'ds-folded-bar';
-        const firstQ = rootDoubt.turns?.[0]?.q || 'Folded doubt';
         const sum = document.createElement('span');
         sum.className = 'ds-folded-summary';
-        sum.textContent = firstQ;
+        sum.dataset.doubtTitle = '1';
+        sum.textContent = shortTitleOf(rootDoubt);
         bar.append(sum, buildModeTag(defaultModeForDoubt(rootDoubt)));
         card.appendChild(bar);
         lastRenderKey = `doubt:${rootDoubt.id}:closed`;
@@ -1092,6 +1700,14 @@
       const focusKey = (hasNestedDraft && lastRenderKey !== nextKey) ? 'draft' : null;
       lastRenderKey = nextKey;
       restoreInputs(saved, focusKey);
+    }
+
+    function renderDoubtCard(lesson, rootDoubt, ctx = {}) {
+      return renderGroupCard(lesson, [rootDoubt], {
+        ...ctx,
+        activeTabId: rootDoubt.id,
+        openMap: { [rootDoubt.id]: ctx.open !== false },
+      });
     }
 
     function updateTurnText(doubtId, turnId, text) {
@@ -1123,6 +1739,7 @@
       root,
       renderDraftCard,
       renderDoubtCard,
+      renderGroupCard,
       updateTurnText,
       saveInputs,
       restoreInputs,
@@ -1132,5 +1749,67 @@
     };
   }
 
-  globalThis.DSShadowCard = { createCardHost, CARD_CSS };
+  function createToastHost(callbacks) {
+    const host = document.createElement('doubt-stack-toast');
+    host.dataset.dsUi = '1';
+    const root = host.attachShadow({ mode: 'open' });
+    const sheet = getToastStyleSheet();
+    if (sheet && Array.isArray(root.adoptedStyleSheets)) {
+      root.adoptedStyleSheets = [sheet];
+    } else {
+      const style = document.createElement('style');
+      style.textContent = TOAST_CSS;
+      root.appendChild(style);
+    }
+
+    for (const evName of TRUST_GATED_EVENTS) {
+      root.addEventListener(evName, (e) => {
+        if (!e.isTrusted) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    }
+    for (const evName of STOP_EVENTS) {
+      root.addEventListener(evName, (e) => e.stopPropagation());
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'ds-toast';
+    wrap.dataset.undoToast = '1';
+    root.appendChild(wrap);
+
+    function render(toast) {
+      wrap.textContent = '';
+      if (!toast) return;
+      const msg = document.createElement('span');
+      msg.className = 'ds-toast-msg';
+      const nestedCount = Math.max(0, Number(toast.count || 1) - 1);
+      const verb = toast.isBtwClose ? 'Closed' : 'Deleted';
+      const who = toast.label === 'btw' ? '/btw' : `Doubt ${toast.label}`;
+      const suffix = nestedCount > 0 ? ` (+${nestedCount} nested)` : '';
+      msg.textContent = `${verb} ${who} “${toast.title || ''}”${suffix}`;
+
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'ds-undo';
+      undoBtn.dataset.action = 'undo-delete';
+      undoBtn.textContent = 'Undo';
+      undoBtn.addEventListener('click', () => callbacks.onUndo?.(toast.lessonId, toast.id));
+
+      const dismissBtn = document.createElement('button');
+      dismissBtn.type = 'button';
+      dismissBtn.className = 'ds-dismiss';
+      dismissBtn.dataset.action = 'dismiss-undo';
+      dismissBtn.setAttribute('aria-label', 'Dismiss');
+      dismissBtn.textContent = '×';
+      dismissBtn.addEventListener('click', () => callbacks.onDismiss?.(toast.lessonId, toast.id));
+
+      wrap.append(msg, undoBtn, dismissBtn);
+    }
+
+    return { host, root, render };
+  }
+
+  globalThis.DSShadowCard = { createCardHost, createToastHost, shortTitleOf, labelOf, CARD_CSS };
 })();

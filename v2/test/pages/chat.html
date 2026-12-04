@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AI Chat — Gradient Descent Discussion</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 760px;
+      margin: 28px auto;
+      padding: 0 20px;
+      background: #fafafa;
+      color: #18181b;
+      line-height: 1.6;
+    }
+    .turn {
+      margin: 18px 0;
+      padding: 16px 18px;
+      border-radius: 12px;
+      border: 1px solid #e4e4e7;
+    }
+    .turn.user {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+    }
+    .turn.assistant {
+      background: #ffffff;
+    }
+    .role {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #71717a;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gradient Descent &amp; Momentum Chat</h1>
+
+    <article class="turn user" data-message-author-role="user" data-message-id="msg-u1">
+      <div class="role">User</div>
+      <p>Why does momentum accelerate convergence in ravines?</p>
+    </article>
+
+    <article class="turn assistant" id="ai-answer-1" data-message-author-role="assistant" data-message-id="msg-a1">
+      <div class="role">Assistant</div>
+      <p>In narrow ravines, gradients oscillate steeply across the valley walls while pointing consistently along the floor.</p>
+      <p>An exponentially weighted moving average cancels out the alternating cross-wall components and accumulates steady progress down the trough.</p>
+    </article>
+
+    <article class="turn user" data-message-author-role="user" data-message-id="msg-u2">
+      <div class="role">User</div>
+      <p>How does Adam differ from plain momentum?</p>
+    </article>
+
+    <article class="turn assistant" id="ai-answer-2" data-message-author-role="assistant" data-message-id="msg-a2">
+      <div class="role">Assistant</div>
+      <p>Adam tracks both the first moment (mean gradient) and the second raw moment (uncentered variance) for every parameter independently.</p>
+      <p>Bias correction early in training prevents initial step sizes from shrinking toward zero before the moving averages warm up.</p>
+    </article>
+  </main>
+</body>
+</html>

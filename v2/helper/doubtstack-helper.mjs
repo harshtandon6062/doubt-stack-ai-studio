@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore, reconcileInterruptedTurns } from './store.mjs';
-import { createTutorBackend, DEFAULT_MODEL } from './tutor-backend.mjs';
+import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
 import {
   DEFAULT_TOKEN_BUDGET,
@@ -237,27 +237,34 @@ async function handle(msg) {
       return send({ type: 'lessons', req: msg.req, lessons: await store.list(msg.limit) });
     case 'ask': {
       const key = keyOf(msg.lessonId, msg.doubtId);
-      const cwd = store.dirOf(msg.lessonId);
-      fs.mkdirSync(cwd, { recursive: true });
       const activeKey = `${msg.lessonId}/${msg.doubtId}/${msg.turnId || ''}`;
 
       const preferences = await store.readPreferences().catch(() => '');
       const systemPrompt = buildSystemPrompt({ preferences });
       const lesson = await store.load(msg.lessonId).catch(() => null);
       const doubt = lesson?.doubts?.find((d) => d.id === msg.doubtId) || null;
-      const snapshotFile = msg.snapshotFile || doubt?.snapshotFile || lesson?.snapshots?.[lesson.snapshots.length - 1]?.file || null;
-      const sourceText = await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
-      const mode = msg.mode === 'thread' ? 'thread' : 'full';
+      const isBtw = msg.mode === 'btw' || msg.kind === 'btw' || doubt?.kind === 'btw';
+      const mode = isBtw ? 'btw' : (msg.mode === 'thread' ? 'thread' : 'full');
+
+      const cwd = isBtw ? path.join(dataDir, 'btw-empty') : store.dirOf(msg.lessonId);
+      fs.mkdirSync(cwd, { recursive: true });
+
+      const snapshotFile = isBtw
+        ? null
+        : (msg.snapshotFile || doubt?.snapshotFile || lesson?.snapshots?.[lesson.snapshots.length - 1]?.file || null);
+      const sourceText = isBtw
+        ? ''
+        : await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
       const factCheckLevel = msg.factCheckLevel || lesson?.factCheckLevel || 'Notice';
       const tokenBudget = Number(msg.doubtLogTokenBudget || config.doubtLogTokenBudget || DEFAULT_TOKEN_BUDGET);
 
       const coldPayload = buildPromptPayload({
         lesson,
         doubt,
-        source: msg.source || lesson?.source,
+        source: isBtw ? null : (msg.source || lesson?.source),
         sourceText,
         snapshotFile,
-        path: msg.path || [],
+        path: isBtw ? [] : (msg.path || []),
         anchor: msg.anchor || doubt?.anchor,
         history: msg.history || [],
         question: msg.question,
@@ -268,7 +275,7 @@ async function handle(msg) {
         disableCacheMarkers: false,
       });
 
-      if (coldPayload.collapseChanged && lesson) {
+      if (!isBtw && coldPayload.collapseChanged && lesson) {
         await store.setCollapsedLogEntries(msg.lessonId, coldPayload.collapsedIds).catch((e) => {
           log(`failed to persist collapsed log entries: ${e.message}`);
         });
@@ -278,6 +285,7 @@ async function handle(msg) {
         ...msg,
         key,
         cwd,
+        tools: isBtw ? BTW_TOOLS : DEFAULT_TOOLS,
         systemPrompt,
         mode,
         canReuseWarm: (warmMeta) => isWarmPrefixCompatible(warmMeta, coldPayload),

@@ -178,6 +178,7 @@ async function runTurn(content) {
       model,
       effort,
       tools: toolsArg,
+      cwd: process.cwd(),
       systemPrompt,
       env: {
         DISABLE_AUTOUPDATER: process.env.DISABLE_AUTOUPDATER || '',

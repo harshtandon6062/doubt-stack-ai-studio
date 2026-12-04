@@ -30,15 +30,31 @@
   let pendingBlock = null;
   let lastSourceKey = U ? U.normalizeSourceUrl(location.href) : location.href;
   let lastReportedMarksKey = '';
+  let lastAiAnswersSig = '';
 
-  // Root-level anchored ranges in this frame: doubtId -> { range, block }
+  // Root-level active anchored ranges in this frame: doubtId -> { range, block, kind }
   const anchorRanges = new Map();
-  // Mounted inline Shadow DOM cards: key ('draft' | `doubt:${doubtId}`) -> entry
+  // Root-level Held doubt anchored ranges in this frame: doubtId -> { range, block }
+  const heldAnchorRanges = new Map();
+  // Mounted inline Shadow DOM cards: key ('draft' | `group:${groupKey}`) -> entry
   const mountedCards = new Map();
   // Rolling removal timestamps per card key (persists across re-renders)
   const removalHistory = new Map();
 
+  let toastHost = null;
   let internalDomOp = 0;
+
+  function passageKeyOf(anchor) {
+    if (!anchor) return 'unknown';
+    if (anchor.kind === 'whole-source') return 'whole-source';
+    if (anchor.kind === 'whole-answer') {
+      return 'whole-answer:' + String(anchor.answerId ?? anchor.answerIndex ?? (anchor.quote || '').slice(0, 60));
+    }
+    const q = String(anchor.quote || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const pre = String(anchor.prefix || '').replace(/\s+/g, ' ').trim().slice(-24).toLowerCase();
+    const suf = String(anchor.suffix || '').replace(/\s+/g, ' ').trim().slice(0, 24).toLowerCase();
+    return `passage:${q}||${pre}||${suf}`;
+  }
 
   function send(msg) {
     try {
@@ -51,27 +67,51 @@
   function extractPageText() {
     const clone = document.body ? document.body.cloneNode(true) : null;
     if (!clone) return '';
-    for (const el of clone.querySelectorAll('doubt-stack-slot, [data-ds-ui], script, style, noscript, template')) {
+    for (const el of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript, template')) {
       el.remove();
     }
     return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 120_000);
+  }
+
+  function collectAiAnswers() {
+    if (window !== window.top || !S.findAiAnswerElements) return [];
+    return S.findAiAnswerElements(document).map((el, i) => S.describeAiAnswer(el, i));
+  }
+
+  function reportAiAnswersIfChanged() {
+    if (window !== window.top) return;
+    const answers = collectAiAnswers();
+    const sig = answers.map((a) => `${a.answerId}:${a.fullText.length}`).join('|');
+    if (sig !== lastAiAnswersSig) {
+      lastAiAnswersSig = sig;
+      void send({ type: 'cs.aiAnswers', aiAnswers: answers, pageText: extractPageText() });
+    }
   }
 
   function updateHighlights() {
     if (typeof CSS === 'undefined' || !CSS.highlights) return;
     const base = [];
     const active = [];
+    const held = [];
     const openState = currentPayload?.openState || {};
     for (const [did, rec] of anchorRanges.entries()) {
-      if (!T.rangeAlive(rec.range)) continue;
+      if (!rec.range || !T.rangeAlive(rec.range)) continue;
       if (openState[did] !== false) active.push(rec.range);
       else base.push(rec.range);
     }
+    for (const [, rec] of heldAnchorRanges.entries()) {
+      if (!rec.range || !T.rangeAlive(rec.range)) continue;
+      held.push(rec.range);
+    }
+
     if (base.length) CSS.highlights.set('doubtstack', new Highlight(...base));
     else CSS.highlights.delete('doubtstack');
 
     if (active.length) CSS.highlights.set('doubtstack-active', new Highlight(...active));
     else CSS.highlights.delete('doubtstack-active');
+
+    if (held.length) CSS.highlights.set('doubtstack-held', new Highlight(...held));
+    else CSS.highlights.delete('doubtstack-held');
 
     if (pendingRange && T.rangeAlive(pendingRange) && currentPayload?.draft && !currentPayload.draft.parentId && currentPayload.draft.surface === 'inline') {
       CSS.highlights.set('doubtstack-pending', new Highlight(pendingRange));
@@ -93,16 +133,64 @@
     }
   }
 
+  function syncUndoToast() {
+    if (window !== window.top) return;
+    const toast = currentPayload?.undoToast || null;
+    if (!toast) {
+      if (toastHost) {
+        internalDomOp++;
+        try {
+          if (toastHost.host.isConnected) toastHost.host.remove();
+        } finally {
+          internalDomOp--;
+        }
+        toastHost = null;
+      }
+      return;
+    }
+    if (!toastHost && C.createToastHost) {
+      toastHost = C.createToastHost({
+        onUndo: (lessonId, undoId) => {
+          void send({ type: 'cs.undoDelete', lessonId, undoId });
+        },
+        onDismiss: (lessonId, undoId) => {
+          void send({ type: 'cs.dismissUndo', lessonId, undoId });
+        },
+      });
+    }
+    if (!toastHost) return;
+    toastHost.render(toast);
+    if (!toastHost.host.isConnected && document.body) {
+      internalDomOp++;
+      try {
+        document.body.appendChild(toastHost.host);
+      } finally {
+        internalDomOp--;
+      }
+    }
+  }
+
   function clearAllMounted() {
     for (const key of [...mountedCards.keys()]) unmountCard(key);
     anchorRanges.clear();
+    heldAnchorRanges.clear();
     removalHistory.clear();
     lastReportedMarksKey = '';
+    if (toastHost) {
+      internalDomOp++;
+      try {
+        if (toastHost.host.isConnected) toastHost.host.remove();
+      } finally {
+        internalDomOp--;
+      }
+      toastHost = null;
+    }
     updateHighlights();
   }
 
   function triggerOverflowFallback(entry) {
     if (!entry || entry.fallingBack) return;
+    if (entry.wholeSource || entry.block === document.body || entry.block === document.documentElement) return;
     entry.fallingBack = true;
     const snap = entry.card.captureDraftState();
     const key = entry.key;
@@ -116,21 +204,26 @@
         reason: 'clipped',
       });
     } else {
-      const fRec = snap.followupByDoubt[entry.doubtId];
-      void send({
-        type: 'cs.fallbackToPanel',
-        lessonId: entry.lessonId,
-        doubtId: entry.doubtId,
-        draftText: snap.draftText,
-        caret: snap.caret,
-        followupText: fRec?.text,
-        followupCaret: fRec?.caret,
-        reason: 'clipped',
-      });
+      const targetId = entry.activeDoubtId || entry.doubtId;
+      const fRec = snap.followupByDoubt[targetId];
+      for (const did of entry.doubtIds || [targetId]) {
+        if (!did) continue;
+        void send({
+          type: 'cs.fallbackToPanel',
+          lessonId: entry.lessonId,
+          doubtId: did,
+          draftText: did === targetId ? snap.draftText : undefined,
+          caret: did === targetId ? snap.caret : undefined,
+          followupText: did === targetId ? fRec?.text : snap.followupByDoubt[did]?.text,
+          followupCaret: did === targetId ? fRec?.caret : snap.followupByDoubt[did]?.caret,
+          reason: 'clipped',
+        });
+      }
     }
   }
 
   function checkOverflowSoon(entry) {
+    if (entry.wholeSource || entry.block === document.body || entry.block === document.documentElement) return;
     requestAnimationFrame(() => {
       if (!mountedCards.has(entry.key) || !entry.host.isConnected) return;
       const spill = S.spillsOut(entry.host);
@@ -143,16 +236,21 @@
       onDraftInput: (draftId, text, caret) => {
         void send({ type: 'cs.draftUpdate', draftId, text, caret });
       },
-      onDraftMode: (draftId, mode) => {
-        void send({ type: 'cs.draftUpdate', draftId, mode });
+      onDraftMode: (draftId, mode, kind) => {
+        void send({ type: 'cs.draftUpdate', draftId, mode, kind });
       },
       onDraftCancel: (draftId) => {
         pendingRange = null;
         pendingBlock = null;
         void send({ type: 'cs.draftCancel', draftId });
       },
-      onDraftAsk: (draftId, text, mode) => {
-        void send({ type: 'cs.askDraft', draftId, text, question: text, mode });
+      onDraftAsk: (draftId, text, mode, kind) => {
+        void send({ type: 'cs.askDraft', draftId, text, question: text, mode, kind });
+      },
+      onDraftHold: (draftId, text, mode, kind) => {
+        pendingRange = null;
+        pendingBlock = null;
+        void send({ type: 'cs.holdDraft', draftId, text, question: text, mode, kind });
       },
       onMoveDraftToPanel: ({ draftId, draftText, caret }) => {
         void send({
@@ -180,6 +278,27 @@
       },
       onToggleOpen: (lessonId, doubtId, open) => {
         void send({ type: 'cs.toggleOpen', lessonId, doubtId, open });
+      },
+      onDeleteDoubt: (lessonId, doubtId) => {
+        void send({ type: 'cs.deleteDoubt', lessonId, doubtId });
+      },
+      onCloseBtw: (lessonId, doubtId) => {
+        void send({ type: 'cs.closeBtw', lessonId, doubtId });
+      },
+      onKeepBtw: (lessonId, doubtId) => {
+        void send({ type: 'cs.keepBtw', lessonId, doubtId });
+      },
+      onSelectGroupTab: (lessonId, groupKey, tabValue) => {
+        void send({ type: 'cs.selectGroupTab', lessonId, groupKey, tabValue });
+      },
+      onNewDoubtOnLine: (lessonId, doubtId, groupKey) => {
+        void send({
+          type: 'cs.newDoubtOnLine',
+          lessonId,
+          doubtId,
+          groupKey,
+          pageText: extractPageText(),
+        });
       },
       onFollowupInput: (lessonId, doubtId, text, caret) => {
         void send({ type: 'cs.followupDraftUpdate', lessonId, doubtId, text, caret });
@@ -221,6 +340,7 @@
       if (typeof ResizeObserver === 'function') {
         entry.resizeObs = new ResizeObserver(() => {
           if (!mountedCards.has(key) || !entry.host.isConnected) return;
+          if (entry.wholeSource || entry.block === document.body || entry.block === document.documentElement) return;
           const spill = S.spillsOut(entry.host);
           if (spill) triggerOverflowFallback(entry);
         });
@@ -234,6 +354,12 @@
   }
 
   function resolveBlockForDraft(draft) {
+    if (draft?.anchor?.kind === 'whole-source') {
+      return S.resolveWholeSourceContainer(document);
+    }
+    if (draft?.anchor?.kind === 'whole-answer') {
+      return S.resolveAiAnswerBlock(draft.anchor, document);
+    }
     if (pendingBlock && pendingBlock.isConnected) return pendingBlock;
     if (pendingRange && T.rangeAlive(pendingRange)) {
       const res = S.resolvePlacementBlock(pendingRange);
@@ -261,18 +387,69 @@
     const lesson = currentPayload?.lesson;
     if (!lesson || !document.body) {
       anchorRanges.clear();
+      heldAnchorRanges.clear();
       updateHighlights();
       return;
     }
 
-    const roots = (lesson.doubts || []).filter((d) => !d.parent);
+    const roots = (lesson.doubts || []).filter((d) => !d.parent && d.status !== 'deleted');
     let idx = null;
     const found = [];
     const missing = [];
+    const activeIds = new Set();
+    const heldIds = new Set();
 
     for (const d of roots) {
+      if (d.status === 'held') {
+        heldIds.add(d.id);
+        const existingHeld = heldAnchorRanges.get(d.id);
+        if (existingHeld && T.rangeAlive(existingHeld.range) && existingHeld.block?.isConnected) {
+          continue;
+        }
+        if (d.anchor?.kind !== 'whole-source' && d.anchor?.kind !== 'whole-answer' && d.anchor?.quote) {
+          if (!idx) idx = T.pageIndex(document.body);
+          const r = T.findQuote(idx, d.anchor.quote, d.anchor.prefix);
+          if (r) {
+            const res = S.resolvePlacementBlock(r);
+            if (res.block) {
+              heldAnchorRanges.set(d.id, { range: r, block: res.block });
+              continue;
+            }
+          }
+        }
+        heldAnchorRanges.delete(d.id);
+        continue;
+      }
+
+      activeIds.add(d.id);
+
+      // Whole-Source Anchor: always mounts cleanly in top frame
+      if (d.anchor?.kind === 'whole-source') {
+        if (window === window.top) {
+          const container = S.resolveWholeSourceContainer(document);
+          if (container) {
+            anchorRanges.set(d.id, { range: null, block: container, kind: 'whole-source' });
+            found.push(d.id);
+          }
+        }
+        continue;
+      }
+
+      // Whole-Answer Anchor: resolves AI answer block on host chat pages
+      if (d.anchor?.kind === 'whole-answer') {
+        const el = S.resolveAiAnswerBlock(d.anchor, document);
+        if (el && el.isConnected) {
+          anchorRanges.set(d.id, { range: null, block: el, kind: 'whole-answer' });
+          found.push(d.id);
+        } else {
+          anchorRanges.delete(d.id);
+          missing.push(d.id);
+        }
+        continue;
+      }
+
       const existing = anchorRanges.get(d.id);
-      if (existing && T.rangeAlive(existing.range) && existing.block?.isConnected) {
+      if (existing && existing.range && T.rangeAlive(existing.range) && existing.block?.isConnected) {
         found.push(d.id);
         continue;
       }
@@ -281,7 +458,7 @@
       if (r) {
         const res = S.resolvePlacementBlock(r);
         if (res.block) {
-          anchorRanges.set(d.id, { range: r, block: res.block });
+          anchorRanges.set(d.id, { range: r, block: res.block, kind: 'passage' });
           found.push(d.id);
           continue;
         }
@@ -290,22 +467,24 @@
       missing.push(d.id);
     }
 
-    // Prune anchors for Doubts no longer in this Lesson
-    const rootIds = new Set(roots.map((d) => d.id));
+    // Prune stale anchor maps
     for (const did of [...anchorRanges.keys()]) {
-      if (!rootIds.has(did)) anchorRanges.delete(did);
+      if (!activeIds.has(did)) anchorRanges.delete(did);
+    }
+    for (const did of [...heldAnchorRanges.keys()]) {
+      if (!heldIds.has(did)) heldAnchorRanges.delete(did);
     }
 
     updateHighlights();
 
-    if (reportStatus && roots.length > 0) {
+    if (reportStatus && activeIds.size > 0) {
       const marksKey = `${lesson.id}|f:${found.join(',')}|m:${missing.join(',')}`;
       if (marksKey !== lastReportedMarksKey) {
         lastReportedMarksKey = marksKey;
         // Flush any live followup/nested draft before reporting a disappeared inline Doubt as missing.
         for (const did of missing) {
-          const entry = mountedCards.get(`doubt:${did}`);
-          if (entry) {
+          for (const [key, entry] of [...mountedCards.entries()]) {
+            if (entry.kind !== 'doubt' || !entry.doubtIds?.has(did)) continue;
             const snap = entry.card.captureDraftState();
             const fRec = snap.followupByDoubt[did];
             if (fRec?.text) {
@@ -314,7 +493,7 @@
             if (snap.draftText !== undefined && currentPayload?.draft) {
               void send({ type: 'cs.draftUpdate', draftId: currentPayload.draft.id, text: snap.draftText, caret: snap.caret });
             }
-            unmountCard(`doubt:${did}`);
+            if (entry.doubtIds.size === 1) unmountCard(key);
           }
         }
         void send({ type: 'cs.marksStatus', found, missing });
@@ -334,19 +513,113 @@
     const lesson = payload.lesson;
     const draft = payload.draft;
 
-    // 1. Root inline draft (belongs only to the frame where the user captured it)
     const draftInThisFrame = draft && !draft.parentId && !alwaysPanel && draft.surface === 'inline'
       && (myFrameId == null || draft.frameId == null || draft.frameId === myFrameId);
+    const draftGroupKey = draftInThisFrame ? (draft.groupKey || passageKeyOf(draft.anchor)) : null;
+    let draftConsumedByGroup = false;
 
-    if (draftInThisFrame) {
+    // 1. Group active root inline Doubts by passageKey so multiple Doubts on the same passage share ONE tabbed slot
+    if (lesson && !alwaysPanel) {
+      const surfaces = payload.surfaces || {};
+      const openMap = payload.openState || {};
+      const activeTabs = payload.activeTabs || {};
+      const roots = (lesson.doubts || []).filter((d) => !d.parent && d.status !== 'deleted' && d.status !== 'held');
+
+      const groups = new Map(); // groupKey -> { groupKey, block, wholeSource, doubts: [] }
+      for (const rootDoubt of roots) {
+        const surf = surfaces[rootDoubt.id];
+        if (surf && surf.surface === 'panel') continue;
+        const anchorRec = anchorRanges.get(rootDoubt.id);
+        if (!anchorRec || !anchorRec.block?.isConnected) continue;
+
+        const gKey = passageKeyOf(rootDoubt.anchor);
+        let grp = groups.get(gKey);
+        if (!grp) {
+          grp = {
+            groupKey: gKey,
+            block: anchorRec.block,
+            wholeSource: rootDoubt.anchor?.kind === 'whole-source',
+            doubts: [],
+          };
+          groups.set(gKey, grp);
+        }
+        grp.doubts.push(rootDoubt);
+      }
+
+      for (const grp of groups.values()) {
+        const key = `group:${grp.groupKey}`;
+        desiredKeys.add(key);
+
+        let groupDraft = null;
+        if (draftInThisFrame && draftGroupKey === grp.groupKey) {
+          groupDraft = draft;
+          draftConsumedByGroup = true;
+        }
+
+        const requestedTab = activeTabs[grp.groupKey];
+        const activeTabId = (requestedTab === '__draft__' && groupDraft)
+          ? '__draft__'
+          : (grp.doubts.some((d) => d.id === requestedTab) ? requestedTab : (groupDraft ? '__draft__' : grp.doubts[0].id));
+        const activeDoubt = activeTabId === '__draft__'
+          ? null
+          : (grp.doubts.find((d) => d.id === activeTabId) || grp.doubts[0]);
+
+        const entry = ensureMountedEntry(key, {
+          kind: 'doubt',
+          lessonId: lesson.id,
+          groupKey: grp.groupKey,
+          doubtId: activeDoubt ? activeDoubt.id : grp.doubts[0].id,
+          activeDoubtId: activeDoubt ? activeDoubt.id : null,
+          doubtIds: new Set(grp.doubts.map((d) => d.id)),
+          block: grp.block,
+          wholeSource: grp.wholeSource,
+        });
+
+        internalDomOp++;
+        try {
+          S.placeHost(grp.block, entry.host, { wholeSource: grp.wholeSource });
+        } finally {
+          internalDomOp--;
+        }
+
+        // Attach nested draft if its parent belongs to the currently visible Doubt's subtree.
+        let subtreeDraft = null;
+        if (activeDoubt && draft && draft.parentId && draft.lessonId === lesson.id && draft.surface === 'inline') {
+          let cur = lesson.doubts.find((x) => x.id === draft.parentId);
+          while (cur && cur.parent) cur = lesson.doubts.find((x) => x.id === cur.parent);
+          if (cur && cur.id === activeDoubt.id) subtreeDraft = draft;
+        }
+
+        entry.card.renderGroupCard(lesson, grp.doubts, {
+          dark: S.pageIsDark(grp.block),
+          groupKey: grp.groupKey,
+          activeTabId,
+          groupDraft,
+          openMap,
+          draft: subtreeDraft,
+          followupDrafts: payload.followupDrafts || {},
+          approvalNotices: payload.approvalNotices || {},
+        });
+        checkOverflowSoon(entry);
+      }
+    }
+
+    // 2. Standalone root inline draft (when not already mounted as a tab inside an existing group)
+    if (draftInThisFrame && !draftConsumedByGroup) {
       const block = resolveBlockForDraft(draft);
       if (block && block.isConnected) {
         const key = 'draft';
+        const isWholeSource = draft.anchor?.kind === 'whole-source';
         desiredKeys.add(key);
-        const entry = ensureMountedEntry(key, { kind: 'draft', draftId: draft.id, block });
+        const entry = ensureMountedEntry(key, {
+          kind: 'draft',
+          draftId: draft.id,
+          block,
+          wholeSource: isWholeSource,
+        });
         internalDomOp++;
         try {
-          S.placeHost(block, entry.host);
+          S.placeHost(block, entry.host, { wholeSource: isWholeSource });
         } finally {
           internalDomOp--;
         }
@@ -358,58 +631,13 @@
       }
     }
 
-    // 2. Root inline Doubts anchored in this frame
-    if (lesson && !alwaysPanel) {
-      const surfaces = payload.surfaces || {};
-      const openMap = payload.openState || {};
-      const roots = (lesson.doubts || []).filter((d) => !d.parent);
-
-      for (const rootDoubt of roots) {
-        const surf = surfaces[rootDoubt.id];
-        if (surf && surf.surface === 'panel') continue;
-        const anchorRec = anchorRanges.get(rootDoubt.id);
-        if (!anchorRec || !anchorRec.block?.isConnected) continue;
-
-        const key = `doubt:${rootDoubt.id}`;
-        desiredKeys.add(key);
-        const entry = ensureMountedEntry(key, {
-          kind: 'doubt',
-          lessonId: lesson.id,
-          doubtId: rootDoubt.id,
-          block: anchorRec.block,
-        });
-        internalDomOp++;
-        try {
-          S.placeHost(anchorRec.block, entry.host);
-        } finally {
-          internalDomOp--;
-        }
-
-        // Attach nested draft if its parent belongs to this root Doubt's subtree.
-        let subtreeDraft = null;
-        if (draft && draft.parentId && draft.lessonId === lesson.id && draft.surface === 'inline') {
-          let cur = lesson.doubts.find((x) => x.id === draft.parentId);
-          while (cur && cur.parent) cur = lesson.doubts.find((x) => x.id === cur.parent);
-          if (cur && cur.id === rootDoubt.id) subtreeDraft = draft;
-        }
-
-        entry.card.renderDoubtCard(lesson, rootDoubt, {
-          dark: S.pageIsDark(anchorRec.block),
-          open: openMap[rootDoubt.id] !== false,
-          draft: subtreeDraft,
-          followupDrafts: payload.followupDrafts || {},
-          approvalNotices: payload.approvalNotices || {},
-        });
-        checkOverflowSoon(entry);
-      }
-    }
-
     // 3. Unmount cards no longer desired inline
     for (const key of [...mountedCards.keys()]) {
       if (!desiredKeys.has(key)) unmountCard(key);
     }
 
     updateHighlights();
+    syncUndoToast();
   }
 
   // ---------- Removal recovery (1-4x reinsert; 5th in 30s -> automatic panel fallback) ----------
@@ -441,17 +669,21 @@
             reason: 'removed',
           });
         } else {
-          const fRec = snap.followupByDoubt[entry.doubtId];
-          void send({
-            type: 'cs.fallbackToPanel',
-            lessonId: entry.lessonId,
-            doubtId: entry.doubtId,
-            draftText: snap.draftText,
-            caret: snap.caret,
-            followupText: fRec?.text,
-            followupCaret: fRec?.caret,
-            reason: 'removed',
-          });
+          const targetId = entry.activeDoubtId || entry.doubtId;
+          for (const did of entry.doubtIds || [targetId]) {
+            if (!did) continue;
+            const fRec = snap.followupByDoubt[did];
+            void send({
+              type: 'cs.fallbackToPanel',
+              lessonId: entry.lessonId,
+              doubtId: did,
+              draftText: did === targetId ? snap.draftText : undefined,
+              caret: did === targetId ? snap.caret : undefined,
+              followupText: fRec?.text,
+              followupCaret: fRec?.caret,
+              reason: 'removed',
+            });
+          }
         }
         continue;
       }
@@ -471,7 +703,7 @@
         entry.block = block;
         internalDomOp++;
         try {
-          S.placeHost(block, entry.host);
+          S.placeHost(block, entry.host, { wholeSource: entry.wholeSource });
         } finally {
           internalDomOp--;
         }
@@ -489,17 +721,21 @@
             reason: 'unmounted',
           });
         } else {
-          const fRec = snap.followupByDoubt[entry.doubtId];
-          void send({
-            type: 'cs.fallbackToPanel',
-            lessonId: entry.lessonId,
-            doubtId: entry.doubtId,
-            draftText: snap.draftText,
-            caret: snap.caret,
-            followupText: fRec?.text,
-            followupCaret: fRec?.caret,
-            reason: 'unmounted',
-          });
+          const targetId = entry.activeDoubtId || entry.doubtId;
+          for (const did of entry.doubtIds || [targetId]) {
+            if (!did) continue;
+            const fRec = snap.followupByDoubt[did];
+            void send({
+              type: 'cs.fallbackToPanel',
+              lessonId: entry.lessonId,
+              doubtId: did,
+              draftText: did === targetId ? snap.draftText : undefined,
+              caret: did === targetId ? snap.caret : undefined,
+              followupText: fRec?.text,
+              followupCaret: fRec?.caret,
+              reason: 'unmounted',
+            });
+          }
           reanchorDoubts({ reportStatus: true });
         }
       }
@@ -512,6 +748,7 @@
     reanchorTimer = setTimeout(() => {
       reanchorDoubts({ reportStatus: true });
       syncMountedCards();
+      reportAiAnswersIfChanged();
     }, 120);
   }
 
@@ -532,12 +769,12 @@
         if (r.addedNodes.length) otherMutation = true;
       }
       if (removedCheckNeeded) handleDisconnectedCards();
-      if (otherMutation && currentPayload?.lesson?.doubts?.length) scheduleReanchor();
+      if (otherMutation && (currentPayload?.lesson?.doubts?.length || window === window.top)) scheduleReanchor();
     });
     domObs.observe(document.documentElement, { childList: true, subtree: true });
   }
 
-  // ---------- Capture helpers (Alt+click & Selection) ----------
+  // ---------- Capture helpers (Alt+click, Alt+Shift+click, Selection, Whole-Source/Answer) ----------
   function captureFromUnsupportedSurface(target, reason) {
     const selText = T.norm(document.getSelection()?.toString() || '');
     const container = target?.closest?.(S.EDITOR_SELECTOR) || target?.closest?.('canvas') || target;
@@ -569,24 +806,75 @@
     });
   }
 
+  function captureWholeSource() {
+    pendingRange = null;
+    pendingBlock = null;
+    void send({
+      type: 'cs.capture',
+      surface: 'inline',
+      anchor: {
+        kind: 'whole-source',
+        quote: document.title || location.href,
+        label: 'Whole Source',
+        paragraph: '',
+      },
+      source: { url: location.href, title: document.title || location.href },
+      pageText: extractPageText(),
+    });
+    return true;
+  }
+
+  function captureWholeAnswerElement(el) {
+    const all = S.findAiAnswerElements ? S.findAiAnswerElements(document) : [];
+    const targetEl = el?.closest?.(S.AI_ANSWER_SELECTOR) || all[all.length - 1] || null;
+    if (!targetEl) return false;
+    const idx = Math.max(0, all.indexOf(targetEl));
+    const desc = S.describeAiAnswer(targetEl, idx);
+    pendingRange = null;
+    pendingBlock = targetEl;
+    void send({
+      type: 'cs.capture',
+      surface: 'inline',
+      anchor: {
+        kind: 'whole-answer',
+        quote: desc.excerpt,
+        paragraph: desc.fullText,
+        label: desc.label,
+        answerId: desc.answerId,
+        answerIndex: desc.answerIndex,
+      },
+      source: { url: location.href, title: document.title || location.href },
+      pageText: extractPageText(),
+    });
+    return true;
+  }
+
   function isAltOnly(e) {
     return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0;
   }
 
-  function insideCardHost(target) {
-    return !!(target instanceof Element && (target.tagName === 'DOUBT-STACK-SLOT' || target.closest('doubt-stack-slot')));
+  function isAltShift(e) {
+    return e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.button === 0;
   }
 
-  // Suppress link navigation and host click handlers on Alt+click in capture phase.
+  function insideCardHost(target) {
+    return !!(target instanceof Element && (
+      target.tagName === 'DOUBT-STACK-SLOT' ||
+      target.tagName === 'DOUBT-STACK-TOAST' ||
+      target.closest('doubt-stack-slot, doubt-stack-toast')
+    ));
+  }
+
+  // Suppress link navigation and host click handlers on Alt+click / Alt+Shift+click in capture phase.
   document.addEventListener('pointerdown', (e) => {
-    if (!e.isTrusted || !isAltOnly(e) || insideCardHost(e.target)) return;
+    if (!e.isTrusted || !(isAltOnly(e) || isAltShift(e)) || insideCardHost(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
   }, true);
 
   document.addEventListener('mousedown', (e) => {
-    if (!e.isTrusted || !isAltOnly(e) || insideCardHost(e.target)) return;
+    if (!e.isTrusted || !(isAltOnly(e) || isAltShift(e)) || insideCardHost(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -594,6 +882,18 @@
 
   document.addEventListener('click', (e) => {
     if (!e.isTrusted || insideCardHost(e.target)) return;
+
+    // Alt+Shift+click on an AI answer captures the whole AI answer as an Anchor.
+    if (isAltShift(e)) {
+      const answerEl = e.target instanceof Element ? e.target.closest(S.AI_ANSWER_SELECTOR) : null;
+      if (answerEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        captureWholeAnswerElement(answerEl);
+        return;
+      }
+    }
 
     if (isAltOnly(e)) {
       e.preventDefault();
@@ -627,23 +927,36 @@
       return;
     }
 
-    // Normal click on an existing highlighted passage opens/focuses that Doubt.
+    // Normal click on an existing highlighted passage opens/focuses that Doubt (or its multi-Doubt tabbed slot).
     if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+      const lesson = currentPayload?.lesson;
+      if (!lesson) return;
+
       for (const [did, rec] of anchorRanges.entries()) {
-        if (T.pointInRange(rec.range, e.clientX, e.clientY)) {
-          const lesson = currentPayload?.lesson;
-          if (!lesson) break;
-          const surf = currentPayload?.surfaces?.[did];
-          if (currentPayload?.settings?.alwaysSidePanel || surf?.surface === 'panel') {
-            void send({ type: 'cs.openPanel' });
-            void send({ type: 'cs.markClicked', doubtId: did });
+        if (!rec.range || !T.pointInRange(rec.range, e.clientX, e.clientY)) continue;
+        const surf = currentPayload?.surfaces?.[did];
+        if (currentPayload?.settings?.alwaysSidePanel || surf?.surface === 'panel') {
+          void send({ type: 'cs.openPanel' });
+          void send({ type: 'cs.markClicked', doubtId: did });
+        } else {
+          const dObj = lesson.doubts?.find((x) => x.id === did);
+          const gKey = dObj ? passageKeyOf(dObj.anchor) : null;
+          if (gKey) {
+            void send({ type: 'cs.selectGroupTab', lessonId: lesson.id, groupKey: gKey, tabValue: did });
           } else {
             void send({ type: 'cs.toggleOpen', lessonId: lesson.id, doubtId: did, open: true });
-            const entry = mountedCards.get(`doubt:${did}`);
-            entry?.host?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
           }
-          break;
+          const entry = gKey ? mountedCards.get(`group:${gKey}`) : null;
+          entry?.host?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         }
+        return;
+      }
+
+      // Clicking a Held doubt highlight opens the side panel and focuses that Held doubt in the Held tray.
+      for (const [did, rec] of heldAnchorRanges.entries()) {
+        if (!rec.range || !T.pointInRange(rec.range, e.clientX, e.clientY)) continue;
+        void send({ type: 'cs.focusHeld', doubtId: did });
+        return;
       }
     }
   }, true);
@@ -712,15 +1025,30 @@
       const d = lesson.doubts?.find((x) => x.id === msg.doubtId);
       const t = d?.turns?.find((x) => x.id === msg.turnId);
       if (t) t.a = msg.text;
-      // Find root Doubt ID so nested Doubt deltas update inside the root Shadow DOM card too!
+      // Find root Doubt ID so nested Doubt deltas update inside the grouped root Shadow DOM card too!
       let root = d;
       while (root && root.parent) root = lesson.doubts.find((x) => x.id === root.parent);
-      const entry = root ? mountedCards.get(`doubt:${root.id}`) : null;
-      entry?.card.updateTurnText(msg.doubtId, msg.turnId, msg.text);
+      if (root) {
+        for (const entry of mountedCards.values()) {
+          if (entry.kind === 'doubt' && entry.doubtIds?.has(root.id)) {
+            entry.card.updateTurnText(msg.doubtId, msg.turnId, msg.text);
+          }
+        }
+      }
       return;
     }
     if (msg.type === 'capture-selection') {
       const ok = captureCurrentSelection();
+      reply?.({ ok });
+      return;
+    }
+    if (msg.type === 'capture-whole-source') {
+      const ok = captureWholeSource();
+      reply?.({ ok });
+      return;
+    }
+    if (msg.type === 'capture-whole-answer') {
+      const ok = captureWholeAnswerElement(null);
       reply?.({ ok });
       return;
     }
@@ -754,7 +1082,15 @@
   }
 
   // Register frame with background coordinator on startup
-  void send({ type: 'cs.ready', url: location.href, title: document.title || location.href }).then((res) => {
+  const initialAiAnswers = collectAiAnswers();
+  lastAiAnswersSig = initialAiAnswers.map((a) => `${a.answerId}:${a.fullText.length}`).join('|');
+  void send({
+    type: 'cs.ready',
+    url: location.href,
+    title: document.title || location.href,
+    pageText: window === window.top ? extractPageText() : '',
+    aiAnswers: initialAiAnswers,
+  }).then((res) => {
     if (res?.ok) {
       if (res.frameId != null) myFrameId = res.frameId;
       if (res.payload) {

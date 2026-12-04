@@ -54,6 +54,8 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'ds-ask', title: 'Ask a doubt about “%s”', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'ds-ask-whole-source', title: 'Ask a doubt about the whole Source', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'ds-ask-whole-answer', title: 'Ask a doubt about this whole answer', contexts: ['page'] });
   });
   for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*', 'file:///*'] })) {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
@@ -89,6 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const tab = sender.tab;
     const needsPanelOpen =
       msg.type === 'cs.openPanel' ||
+      msg.type === 'cs.focusHeld' ||
       (msg.type === 'cs.capture' && (msg.surface === 'panel' || coordinator.state.settings.alwaysSidePanel)) ||
       (msg.type === 'cs.fallbackToPanel' && msg.fromGesture);
     if (needsPanelOpen) {
@@ -108,7 +111,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-async function captureSelection(tab, frameId, via) {
+async function triggerContentCapture(tab, frameId, messageType, via) {
   if (!tab?.id) return;
   if (coordinator.state.settings.alwaysSidePanel) {
     openPanelSync(tab.id, tab.windowId).then((ok) => {
@@ -117,7 +120,7 @@ async function captureSelection(tab, frameId, via) {
   }
   try {
     const opts = frameId != null ? { frameId } : undefined;
-    await chrome.tabs.sendMessage(tab.id, { type: 'capture-selection' }, opts);
+    await chrome.tabs.sendMessage(tab.id, { type: messageType }, opts);
   } catch {
     openPanelSync(tab.id, tab.windowId);
     chrome.runtime.sendMessage({ type: 'page.unsupported', tabId: tab.id, url: tab.url }).catch(() => {});
@@ -125,10 +128,12 @@ async function captureSelection(tab, frameId, via) {
 }
 
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command === 'ask-selection') void captureSelection(tab, undefined, 'shortcut');
+  if (command === 'ask-selection') void triggerContentCapture(tab, undefined, 'capture-selection', 'shortcut');
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   // Route context-menu capture specifically to the originating frame (including nested srcdoc frames).
-  if (info.menuItemId === 'ds-ask') void captureSelection(tab, info.frameId ?? 0, 'context-menu');
+  if (info.menuItemId === 'ds-ask') void triggerContentCapture(tab, info.frameId ?? 0, 'capture-selection', 'context-menu');
+  if (info.menuItemId === 'ds-ask-whole-source') void triggerContentCapture(tab, 0, 'capture-whole-source', 'context-menu');
+  if (info.menuItemId === 'ds-ask-whole-answer') void triggerContentCapture(tab, info.frameId ?? 0, 'capture-whole-answer', 'context-menu');
 });

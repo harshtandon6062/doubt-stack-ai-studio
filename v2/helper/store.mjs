@@ -59,26 +59,34 @@ export function turnStateRank(st) {
 }
 
 function pickBetterTurn(a, b) {
+  let chosen;
   const attA = Number(a.attempt || 1);
   const attB = Number(b.attempt || 1);
-  if (attB !== attA) return attB > attA ? clone(b) : clone(a);
-
-  const rankA = turnStateRank(a.st);
-  const rankB = turnStateRank(b.st);
-  if (rankB !== rankA) return rankB > rankA ? clone(b) : clone(a);
-
-  const lenA = String(a.a || '').length;
-  const lenB = String(b.a || '').length;
-  if (lenB !== lenA) return lenB > lenA ? clone(b) : clone(a);
-
-  const toolsA = (a.tools || []).length;
-  const toolsB = (b.tools || []).length;
-  if (toolsB !== toolsA) return toolsB > toolsA ? clone(b) : clone(a);
-
-  const tsA = String(a.updatedAt || a.at || '');
-  const tsB = String(b.updatedAt || b.at || '');
-  if (tsB > tsA) return clone(b);
-  return clone(a);
+  if (attB !== attA) chosen = attB > attA ? clone(b) : clone(a);
+  else {
+    const rankA = turnStateRank(a.st);
+    const rankB = turnStateRank(b.st);
+    if (rankB !== rankA) chosen = rankB > rankA ? clone(b) : clone(a);
+    else {
+      const lenA = String(a.a || '').length;
+      const lenB = String(b.a || '').length;
+      if (lenB !== lenA) chosen = lenB > lenA ? clone(b) : clone(a);
+      else {
+        const toolsA = (a.tools || []).length;
+        const toolsB = (b.tools || []).length;
+        if (toolsB !== toolsA) chosen = toolsB > toolsA ? clone(b) : clone(a);
+        else {
+          const tsA = String(a.updatedAt || a.at || '');
+          const tsB = String(b.updatedAt || b.at || '');
+          chosen = tsB > tsA ? clone(b) : clone(a);
+        }
+      }
+    }
+  }
+  if (chosen.logSeq == null && (a.logSeq != null || b.logSeq != null)) {
+    chosen.logSeq = b.logSeq ?? a.logSeq;
+  }
+  return chosen;
 }
 
 function mergeTurns(diskTurns = [], incTurns = []) {
@@ -178,6 +186,25 @@ export function mergeLessons(diskLesson, incomingLesson) {
       if (!target.snapshotId && incD.snapshotId) target.snapshotId = incD.snapshotId;
       if (!target.snapshotFile && incD.snapshotFile) target.snapshotFile = incD.snapshotFile;
       if (!target.title && incD.title) target.title = incD.title;
+      if (!target.kind && incD.kind) target.kind = incD.kind;
+      if (!target.status && incD.status) target.status = incD.status;
+
+      const incRev = Number(incD.metaRev || 0);
+      const tgtRev = Number(target.metaRev || 0);
+      const incUp = String(incD.updatedAt || '');
+      const tgtUp = String(target.updatedAt || '');
+      if (incRev > tgtRev || (incRev === tgtRev && incUp > tgtUp)) {
+        if (incD.status !== undefined) target.status = incD.status;
+        if (incD.kind !== undefined) target.kind = incD.kind;
+        if (incD.title !== undefined) target.title = incD.title;
+        if (incD.seq !== undefined) target.seq = incD.seq;
+        if (incD.heldQuestion !== undefined) target.heldQuestion = incD.heldQuestion;
+        if (incD.heldMode !== undefined) target.heldMode = incD.heldMode;
+        if (incD.deletedAt !== undefined) target.deletedAt = incD.deletedAt;
+        if (incD.promotedAt !== undefined) target.promotedAt = incD.promotedAt;
+        target.metaRev = incRev;
+        if (incD.updatedAt) target.updatedAt = incD.updatedAt;
+      }
       target.turns = mergeTurns(target.turns, incD.turns);
     } else {
       newDoubts.push(clone(incD));
@@ -211,9 +238,12 @@ export function mergeLessons(diskLesson, incomingLesson) {
         counter = Math.max(counter, parseDoubtNum(incD.id));
       }
 
-      const siblings = merged.doubts.filter((x) => (x.parent || null) === (incD.parent || null));
-      if (siblings.some((x) => x.seq === incD.seq) || !incD.seq) {
-        incD.seq = siblings.reduce((m, x) => Math.max(m, Number(x.seq || 0)), 0) + 1;
+      const numbered = incD.status !== 'held' && incD.kind !== 'btw';
+      if (numbered) {
+        const siblings = merged.doubts.filter((x) => (x.parent || null) === (incD.parent || null) && x.status !== 'held' && x.kind !== 'btw');
+        if (siblings.some((x) => x.seq === incD.seq) || !incD.seq) {
+          incD.seq = siblings.reduce((m, x) => Math.max(m, Number(x.seq || 0)), 0) + 1;
+        }
       }
 
       merged.doubts.push(incD);
@@ -511,7 +541,19 @@ export function createStore(root) {
     for (const n of names) {
       if (!ID_RE.test(n)) continue;
       const l = await load(n).catch(() => null);
-      if (l) out.push({ id: l.id, title: l.title, url: l.source?.url, updated: l.updated, doubts: (l.doubts || []).length });
+      if (l) {
+        const byId = new Map((l.doubts || []).map((x) => [x.id, x]));
+        const isExcluded = (d) => {
+          const seen = new Set();
+          for (let cur = d; cur && !seen.has(cur.id); cur = cur.parent ? byId.get(cur.parent) : null) {
+            seen.add(cur.id);
+            if (cur.status === 'deleted' || cur.status === 'held' || cur.kind === 'btw') return true;
+          }
+          return false;
+        };
+        const activeCount = (l.doubts || []).filter((d) => !isExcluded(d)).length;
+        out.push({ id: l.id, title: l.title, url: l.source?.url, updated: l.updated, doubts: activeCount });
+      }
     }
     out.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     return out.slice(0, limit);

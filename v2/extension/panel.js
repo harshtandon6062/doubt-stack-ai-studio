@@ -1,8 +1,9 @@
 // Doubt Stack v2 extension-owned side panel UI.
 // Authoritative home for:
 //   - All tool approval prompts (Allow once / Deny -> permission.reply with requestId)
+//   - Held doubts tray (Send, Send All, Edit, Drop) with send-time context
 //   - Seamless fallback drafts & Doubts moved from clipped, removing, unmounted, editor, or canvas pages
-//   - "Always use side panel" setting, Tutor model/effort settings, and full Lesson history
+//   - "Always use side panel" setting, Tutor model/effort settings, preferences.md, and full Lesson history
 (() => {
   const $ = (id) => document.getElementById(id);
 
@@ -16,16 +17,23 @@
   const preferencesInput = $('preferences-input');
   const preferencesSaveBtn = $('preferences-save');
   const preferencesStatusEl = $('preferences-status');
+  const askWholeSourceBtn = $('ask-whole-source-btn');
+  const askWholeAnswerBtn = $('ask-whole-answer-btn');
+  const askBtwBtn = $('ask-btw-btn');
   const bannersEl = $('banners');
   const approvalsEl = $('approvals-section');
+  const heldTrayEl = $('held-tray');
   const draftEl = $('draft-section');
   const doubtsEl = $('doubts-section');
   const emptyEl = $('empty-section');
   const recentEl = $('recent-lessons');
+  const undoToastEl = $('undo-toast');
 
   let activeTabId = null;
   let currentPayload = null;
   let lastDraftId = null;
+  let editingHeldId = null;
+  let focusedHeldId = null;
 
   const REASON_COPY = {
     removed: 'Moved here automatically because the page kept clearing the inline card.',
@@ -65,14 +73,38 @@
   }
 
   function labelOf(lesson, d) {
+    if (!d) return '';
+    if (d.status === 'held') return d.kind === 'btw' ? 'btw (held)' : 'Held';
+    const byId = (id) => lesson?.doubts?.find((x) => x.id === id) || null;
+    if (d.kind === 'btw') {
+      if (!d.parent) return 'btw';
+      const parts = [];
+      const seen = new Set();
+      for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
+        seen.add(x.id);
+        parts.unshift(x.kind === 'btw' && !x.parent ? 'btw' : (x.seq != null ? x.seq : 'btw'));
+      }
+      return parts.join('.');
+    }
     const parts = [];
     const seen = new Set();
-    const byId = (id) => lesson?.doubts?.find((x) => x.id === id) || null;
     for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
       seen.add(x.id);
-      parts.unshift(x.seq);
+      parts.unshift(x.seq != null ? x.seq : '?');
     }
     return parts.join('.');
+  }
+
+  function shortTitleOf(d) {
+    if (d?.title) return d.title;
+    let s = String(d?.turns?.[0]?.q || d?.heldQuestion || '').trim();
+    s = s.replace(/^\/btw\b\s*/i, '').replace(/\[[A-Z_]+(?::[^\]]*)?\]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^[\s\-—:]+/, '').replace(/[\s\-—:.,;]+$/, '').trim();
+    if (!s) s = String(d?.anchor?.label || d?.anchor?.quote || 'Untitled doubt').replace(/\s+/g, ' ').trim();
+    if (s.length <= 46) return s;
+    const cut = s.slice(0, 45);
+    const sp = cut.lastIndexOf(' ');
+    return (sp >= 18 ? cut.slice(0, sp) : cut).replace(/[\s\-—:.,;]+$/, '') + '…';
   }
 
   function formatToolLabel(t) {
@@ -83,7 +115,7 @@
   }
 
   function normalizeMode(m) {
-    return m === 'thread' ? 'thread' : (m === 'btw' ? 'btw' : 'full');
+    return m === 'btw' ? 'btw' : (m === 'thread' ? 'thread' : 'full');
   }
 
   function formatModeTag(mode) {
@@ -93,9 +125,17 @@
   }
 
   function defaultModeForDoubt(d) {
+    if (d?.kind === 'btw') return 'btw';
     const turns = d?.turns || [];
+    if (d?.promotedAt) {
+      for (let i = turns.length - 1; i >= 0; i--) {
+        const t = turns[i];
+        if (t?.mode && t.mode !== 'btw' && (!t.at || t.at >= d.promotedAt)) return normalizeMode(t.mode);
+      }
+      return 'full';
+    }
     for (let i = turns.length - 1; i >= 0; i--) {
-      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+      if (turns[i]?.mode && turns[i].mode !== 'btw') return normalizeMode(turns[i].mode);
     }
     return 'full';
   }
@@ -107,6 +147,25 @@
     tag.dataset.modeTag = norm;
     tag.textContent = formatModeTag(norm);
     return tag;
+  }
+
+  function buildAnchorBar(anchor) {
+    const bar = document.createElement('div');
+    bar.className = 'anchor-bar';
+    if (anchor?.kind === 'whole-source' || anchor?.kind === 'whole-answer') {
+      const badge = document.createElement('span');
+      badge.className = 'anchor-badge';
+      badge.dataset.anchorKind = anchor.kind;
+      badge.textContent = anchor.label || (anchor.kind === 'whole-source' ? 'Whole Source' : 'Whole answer');
+      bar.appendChild(badge);
+    }
+    const q = document.createElement('span');
+    q.className = 'card-quote';
+    const qText = anchor?.quote || '';
+    q.textContent = anchor?.kind === 'whole-source' ? qText : `“${qText}”`;
+    q.title = qText;
+    bar.appendChild(q);
+    return bar;
   }
 
   function saveInputs() {
@@ -149,40 +208,83 @@
     }
   }
 
-  function buildDraftComposer(draft, tabId) {
+  function buildDraftComposer(draft, tabId, { lockedBtw = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'composer';
-    let draftMode = normalizeMode(draft.mode);
+    let isBtw = lockedBtw || draft.kind === 'btw' || draft.mode === 'btw' || /^\s*\/btw\b/i.test(draft.text || '');
+    let draftMode = isBtw ? 'btw' : normalizeMode(draft.mode);
 
     const modeBar = document.createElement('div');
     modeBar.className = 'composer-mode-bar';
     const modeTag = buildModeTag(draftMode);
+    const toggles = document.createElement('div');
+    toggles.className = 'mode-toggles';
+
     const toggleLbl = document.createElement('label');
     toggleLbl.className = 'mode-toggle';
     const toggleCb = document.createElement('input');
     toggleCb.type = 'checkbox';
     toggleCb.dataset.action = 'toggle-mode';
     toggleCb.checked = draftMode === 'thread';
-    toggleCb.disabled = !!draft.submitting;
-    toggleCb.addEventListener('change', () => {
-      draftMode = toggleCb.checked ? 'thread' : 'full';
-      modeTag.dataset.modeTag = draftMode;
-      modeTag.textContent = formatModeTag(draftMode);
-      void send({ type: 'panel.draftUpdate', tabId, draftId: draft.id, mode: draftMode });
-    });
+    toggleCb.disabled = !!draft.submitting || isBtw;
     const toggleTxt = document.createElement('span');
     toggleTxt.textContent = 'Only this thread';
     toggleLbl.append(toggleCb, toggleTxt);
-    modeBar.append(modeTag, toggleLbl);
+
+    const btwLbl = document.createElement('label');
+    btwLbl.className = 'mode-toggle';
+    const btwCb = document.createElement('input');
+    btwCb.type = 'checkbox';
+    btwCb.dataset.action = 'toggle-btw';
+    btwCb.checked = isBtw;
+    btwCb.disabled = !!draft.submitting || lockedBtw;
+    const btwTxt = document.createElement('span');
+    btwTxt.textContent = '/btw (isolated)';
+    btwLbl.append(btwCb, btwTxt);
+
+    const syncModeUi = () => {
+      modeTag.dataset.modeTag = draftMode;
+      modeTag.textContent = formatModeTag(draftMode);
+      toggleCb.checked = draftMode === 'thread';
+      toggleCb.disabled = !!draft.submitting || isBtw;
+      toggleLbl.style.display = isBtw ? 'none' : '';
+      btwCb.checked = isBtw;
+      ta.placeholder = isBtw
+        ? 'Quick /btw — no Source or Doubt log sent (Enter to ask)'
+        : (draft.parentId
+          ? 'Ask a nested doubt about this sentence… (Enter to ask)'
+          : 'What’s unclear here? (Enter to ask, Shift+Enter for newline)');
+    };
+
+    toggleCb.addEventListener('change', () => {
+      draftMode = toggleCb.checked ? 'thread' : 'full';
+      isBtw = false;
+      syncModeUi();
+      void send({ type: 'panel.draftUpdate', tabId, draftId: draft.id, mode: draftMode, kind: 'normal' });
+    });
+
+    btwCb.addEventListener('change', () => {
+      isBtw = btwCb.checked;
+      draftMode = isBtw ? 'btw' : (toggleCb.checked ? 'thread' : 'full');
+      syncModeUi();
+      void send({ type: 'panel.draftUpdate', tabId, draftId: draft.id, mode: draftMode, kind: isBtw ? 'btw' : 'normal' });
+    });
+
+    toggles.append(toggleLbl, btwLbl);
+    modeBar.append(modeTag, toggles);
 
     const ta = document.createElement('textarea');
     ta.dataset.inputKey = `draft:${draft.id}`;
-    ta.placeholder = draft.parentId
-      ? 'Ask a nested doubt about this sentence… (Enter to ask)'
-      : 'What’s unclear here? (Enter to ask, Shift+Enter for newline)';
     ta.value = draft.text || '';
     ta.disabled = !!draft.submitting;
+    syncModeUi();
     ta.addEventListener('input', () => {
+      if (!lockedBtw && /^\s*\/btw(?:\s|$)/i.test(ta.value) && !isBtw) {
+        isBtw = true;
+        draftMode = 'btw';
+        syncModeUi();
+        void send({ type: 'panel.draftUpdate', tabId, draftId: draft.id, mode: 'btw', kind: 'btw' });
+      }
       void send({
         type: 'panel.draftUpdate',
         tabId,
@@ -194,7 +296,7 @@
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        if (!draft.submitting) void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode });
+        if (!draft.submitting) void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode, kind: isBtw ? 'btw' : 'normal' });
       } else if (e.key === 'Escape') {
         e.preventDefault();
         void send({ type: 'panel.draftCancel', tabId, draftId: draft.id });
@@ -217,14 +319,25 @@
     cancelBtn.disabled = !!draft.submitting;
     cancelBtn.addEventListener('click', () => void send({ type: 'panel.draftCancel', tabId, draftId: draft.id }));
 
+    const holdBtn = document.createElement('button');
+    holdBtn.type = 'button';
+    holdBtn.dataset.action = 'hold-draft';
+    holdBtn.textContent = 'Hold';
+    holdBtn.disabled = !!draft.submitting;
+    holdBtn.addEventListener('click', () => {
+      void send({ type: 'panel.holdDraft', tabId, question: ta.value, mode: draftMode, kind: isBtw ? 'btw' : 'normal' });
+    });
+
     const askBtn = document.createElement('button');
     askBtn.type = 'button';
     askBtn.className = 'btn-primary';
     askBtn.textContent = draft.submitting ? 'Asking…' : 'Ask';
     askBtn.disabled = !!draft.submitting;
-    askBtn.addEventListener('click', () => void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode }));
+    askBtn.addEventListener('click', () => {
+      void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode, kind: isBtw ? 'btw' : 'normal' });
+    });
 
-    btns.append(cancelBtn, askBtn);
+    btns.append(cancelBtn, holdBtn, askBtn);
     foot.append(hint, btns);
     wrap.append(modeBar, ta, foot);
     return wrap;
@@ -312,12 +425,185 @@
     }
   }
 
+  function renderHeldTray(lesson, tabId) {
+    if (!heldTrayEl) return;
+    heldTrayEl.textContent = '';
+    const held = (lesson?.doubts || []).filter((d) => d.status === 'held');
+    if (!held.length) {
+      heldTrayEl.hidden = true;
+      editingHeldId = null;
+      return;
+    }
+    heldTrayEl.hidden = false;
+
+    const head = document.createElement('div');
+    head.className = 'held-tray-head';
+    const title = document.createElement('span');
+    title.className = 'held-tray-title';
+    title.textContent = `Held doubts (${held.length})`;
+    const sendAllBtn = document.createElement('button');
+    sendAllBtn.type = 'button';
+    sendAllBtn.className = 'btn-primary btn-tiny';
+    sendAllBtn.dataset.action = 'send-all-held';
+    sendAllBtn.textContent = 'Send All';
+    sendAllBtn.addEventListener('click', () => {
+      void send({ type: 'panel.sendAllHeld', tabId, lessonId: lesson.id });
+    });
+    head.append(title, sendAllBtn);
+    heldTrayEl.appendChild(head);
+
+    const list = document.createElement('div');
+    list.className = 'held-list';
+
+    for (const d of held) {
+      const item = document.createElement('div');
+      item.className = focusedHeldId === d.id ? 'held-item held-focused' : 'held-item';
+      item.dataset.heldDoubtId = d.id;
+
+      const top = document.createElement('div');
+      top.className = 'held-item-top';
+      const topLeft = document.createElement('div');
+      topLeft.className = 'card-head-left';
+      const lbl = document.createElement('span');
+      lbl.className = 'card-label';
+      lbl.textContent = d.kind === 'btw' ? 'btw (held)' : 'Held';
+      const ttl = document.createElement('span');
+      ttl.className = 'card-title';
+      ttl.dataset.doubtTitle = '1';
+      ttl.textContent = shortTitleOf(d);
+      topLeft.append(lbl, ttl);
+      top.append(topLeft, buildModeTag(d.heldMode || (d.kind === 'btw' ? 'btw' : 'full')));
+      item.appendChild(top);
+
+      item.appendChild(buildAnchorBar(d.anchor));
+
+      if (editingHeldId === d.id) {
+        const editBox = document.createElement('div');
+        editBox.className = 'held-edit-box';
+        const ta = document.createElement('textarea');
+        ta.dataset.inputKey = `edit-held:${d.id}`;
+        ta.dataset.editHeldId = d.id;
+        ta.value = d.heldQuestion || '';
+
+        const editFoot = document.createElement('div');
+        editFoot.className = 'held-item-actions';
+        const cancelEdit = document.createElement('button');
+        cancelEdit.type = 'button';
+        cancelEdit.className = 'btn-ghost btn-tiny';
+        cancelEdit.dataset.action = 'cancel-held-edit';
+        cancelEdit.textContent = 'Cancel';
+        cancelEdit.addEventListener('click', () => {
+          editingHeldId = null;
+          render();
+        });
+        const saveEdit = document.createElement('button');
+        saveEdit.type = 'button';
+        saveEdit.className = 'btn-primary btn-tiny';
+        saveEdit.dataset.action = 'save-held-edit';
+        saveEdit.textContent = 'Save';
+        saveEdit.addEventListener('click', async () => {
+          editingHeldId = null;
+          await send({ type: 'panel.editHeld', lessonId: lesson.id, doubtId: d.id, question: ta.value });
+        });
+        editFoot.append(cancelEdit, saveEdit);
+        editBox.append(ta, editFoot);
+        item.appendChild(editBox);
+      } else {
+        const qText = document.createElement('div');
+        qText.className = 'held-item-question';
+        qText.textContent = d.heldQuestion || '';
+        item.appendChild(qText);
+
+        const actions = document.createElement('div');
+        actions.className = 'held-item-actions';
+
+        const dropBtn = document.createElement('button');
+        dropBtn.type = 'button';
+        dropBtn.className = 'btn-danger-ghost btn-tiny';
+        dropBtn.dataset.action = 'drop-held';
+        dropBtn.textContent = 'Drop';
+        dropBtn.addEventListener('click', () => {
+          void send({ type: 'panel.dropHeld', lessonId: lesson.id, doubtId: d.id });
+        });
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-tiny';
+        editBtn.dataset.action = 'edit-held';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => {
+          editingHeldId = d.id;
+          render();
+        });
+
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'btn-primary btn-tiny';
+        sendBtn.dataset.action = 'send-held';
+        sendBtn.textContent = 'Send';
+        sendBtn.addEventListener('click', () => {
+          void send({ type: 'panel.sendHeld', tabId, lessonId: lesson.id, doubtId: d.id });
+        });
+
+        actions.append(dropBtn, editBtn, sendBtn);
+        item.appendChild(actions);
+      }
+
+      list.appendChild(item);
+    }
+
+    heldTrayEl.appendChild(list);
+  }
+
+  function renderUndoToast(toast) {
+    if (!undoToastEl) return;
+    undoToastEl.textContent = '';
+    if (!toast) {
+      undoToastEl.hidden = true;
+      return;
+    }
+    undoToastEl.hidden = false;
+
+    const msg = document.createElement('span');
+    msg.className = 'undo-toast-msg';
+    const nestedCount = Math.max(0, Number(toast.count || 1) - 1);
+    const verb = toast.isBtwClose ? 'Closed' : 'Deleted';
+    const who = toast.label === 'btw' ? '/btw' : `Doubt ${toast.label}`;
+    const suffix = nestedCount > 0 ? ` (+${nestedCount} nested)` : '';
+    msg.textContent = `${verb} ${who} “${toast.title || ''}”${suffix}`;
+
+    const actions = document.createElement('div');
+    actions.className = 'undo-toast-actions';
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'btn-undo btn-tiny';
+    undoBtn.dataset.action = 'undo-delete';
+    undoBtn.textContent = 'Undo';
+    undoBtn.addEventListener('click', () => {
+      void send({ type: 'panel.undoDelete', lessonId: toast.lessonId, undoId: toast.id });
+    });
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'btn-dismiss';
+    dismissBtn.dataset.action = 'dismiss-undo';
+    dismissBtn.setAttribute('aria-label', 'Dismiss');
+    dismissBtn.textContent = '×';
+    dismissBtn.addEventListener('click', () => {
+      void send({ type: 'panel.dismissUndo', lessonId: toast.lessonId, undoId: toast.id });
+    });
+
+    actions.append(undoBtn, dismissBtn);
+    undoToastEl.append(msg, actions);
+  }
+
   function renderTurnsAndChildren(container, lesson, d, payload, tabId) {
     const followupDrafts = payload.followupDrafts || {};
     const nestedDraft = payload.draft && payload.draft.parentId === d.id && payload.draft.surface === 'panel'
       ? payload.draft
       : null;
     const busy = (d.turns || []).some((t) => t.st === 'pending' || t.st === 'streaming');
+    const isBtw = d.kind === 'btw';
 
     for (const turn of d.turns || []) {
       const tEl = document.createElement('div');
@@ -380,6 +666,28 @@
         tEl.appendChild(row);
       }
 
+      if ((turn.st === 'done' || turn.st === 'stopped') && turn.a) {
+        const ansFoot = document.createElement('div');
+        ansFoot.className = 'answer-foot';
+        const wholeBtn = document.createElement('button');
+        wholeBtn.type = 'button';
+        wholeBtn.className = 'btn-ghost btn-tiny';
+        wholeBtn.dataset.action = 'ask-whole-answer';
+        wholeBtn.textContent = 'Ask about this whole answer';
+        wholeBtn.addEventListener('click', () => {
+          void send({
+            type: 'panel.captureWholeAnswer',
+            tabId,
+            lessonId: lesson.id,
+            parentId: d.id,
+            turnId: turn.id,
+            surface: 'panel',
+          });
+        });
+        ansFoot.appendChild(wholeBtn);
+        tEl.appendChild(ansFoot);
+      }
+
       if (turn.st === 'error' || turn.st === 'interrupted') {
         const errBanner = document.createElement('div');
         errBanner.className = 'banner banner-error';
@@ -396,7 +704,7 @@
       container.appendChild(tEl);
     }
 
-    const kids = (lesson.doubts || []).filter((x) => x.parent === d.id);
+    const kids = (lesson.doubts || []).filter((x) => x.parent === d.id && x.status !== 'deleted' && x.status !== 'held');
     if (kids.length || nestedDraft) {
       const nestedWrap = document.createElement('div');
       nestedWrap.className = 'nested';
@@ -411,17 +719,29 @@
         left.className = 'card-head-left';
         const lbl = document.createElement('span');
         lbl.className = 'card-label';
-        lbl.textContent = `Doubt ${labelOf(lesson, kid)}`;
-        const q = document.createElement('span');
-        q.className = 'card-quote';
-        q.textContent = `“${kid.anchor?.quote || ''}”`;
-        left.append(lbl, q);
-        kh.appendChild(left);
+        lbl.textContent = kid.kind === 'btw' ? 'btw' : `Doubt ${labelOf(lesson, kid)}`;
+        const ttl = document.createElement('span');
+        ttl.className = 'card-title';
+        ttl.dataset.doubtTitle = '1';
+        ttl.textContent = shortTitleOf(kid);
+        left.append(lbl, ttl);
+
+        const kActions = document.createElement('div');
+        kActions.className = 'card-actions';
+        const delKid = document.createElement('button');
+        delKid.type = 'button';
+        delKid.className = 'btn-danger-ghost btn-tiny';
+        delKid.dataset.action = 'delete-doubt';
+        delKid.dataset.doubtId = kid.id;
+        delKid.textContent = 'Delete';
+        delKid.addEventListener('click', () => void send({ type: 'panel.deleteDoubt', lessonId: lesson.id, doubtId: kid.id }));
+        kActions.appendChild(delKid);
+        kh.append(left, kActions);
 
         const kb = document.createElement('div');
         kb.className = 'card-body';
         renderTurnsAndChildren(kb, lesson, kid, payload, tabId);
-        kc.append(kh, kb);
+        kc.append(kh, buildAnchorBar(kid.anchor), kb);
         nestedWrap.appendChild(kc);
       }
 
@@ -434,16 +754,13 @@
         left.className = 'card-head-left';
         const lbl = document.createElement('span');
         lbl.className = 'card-label';
-        lbl.textContent = 'Nested doubt';
-        const q = document.createElement('span');
-        q.className = 'card-quote';
-        q.textContent = `“${nestedDraft.anchor?.quote || ''}”`;
-        left.append(lbl, q);
+        lbl.textContent = isBtw ? 'Nested /btw' : 'Nested doubt';
+        left.appendChild(lbl);
         dh.appendChild(left);
         const db = document.createElement('div');
         db.className = 'card-body';
-        db.appendChild(buildDraftComposer(nestedDraft, tabId));
-        dc.append(dh, db);
+        db.appendChild(buildDraftComposer(nestedDraft, tabId, { lockedBtw: isBtw }));
+        dc.append(dh, buildAnchorBar(nestedDraft.anchor), db);
         nestedWrap.appendChild(dc);
       }
       container.appendChild(nestedWrap);
@@ -452,31 +769,40 @@
     if (!busy) {
       const comp = document.createElement('div');
       comp.className = 'composer';
-      let fMode = normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
+      let fMode = isBtw ? 'btw' : normalizeMode(followupDrafts[d.id]?.mode || defaultModeForDoubt(d));
 
       const fModeBar = document.createElement('div');
       fModeBar.className = 'composer-mode-bar';
       const fModeTag = buildModeTag(fMode);
-      const fToggleLbl = document.createElement('label');
-      fToggleLbl.className = 'mode-toggle';
-      const fToggleCb = document.createElement('input');
-      fToggleCb.type = 'checkbox';
-      fToggleCb.dataset.action = 'toggle-mode';
-      fToggleCb.checked = fMode === 'thread';
-      fToggleCb.addEventListener('change', () => {
-        fMode = fToggleCb.checked ? 'thread' : 'full';
-        fModeTag.dataset.modeTag = fMode;
-        fModeTag.textContent = formatModeTag(fMode);
-        void send({ type: 'panel.followupDraftUpdate', tabId, lessonId: lesson.id, doubtId: d.id, mode: fMode });
-      });
-      const fToggleTxt = document.createElement('span');
-      fToggleTxt.textContent = 'Only this thread';
-      fToggleLbl.append(fToggleCb, fToggleTxt);
-      fModeBar.append(fModeTag, fToggleLbl);
+      fModeBar.appendChild(fModeTag);
+
+      if (isBtw) {
+        const note = document.createElement('span');
+        note.className = 'hint';
+        note.textContent = 'Isolated /btw — click Keep for Full context';
+        fModeBar.appendChild(note);
+      } else {
+        const fToggleLbl = document.createElement('label');
+        fToggleLbl.className = 'mode-toggle';
+        const fToggleCb = document.createElement('input');
+        fToggleCb.type = 'checkbox';
+        fToggleCb.dataset.action = 'toggle-mode';
+        fToggleCb.checked = fMode === 'thread';
+        fToggleCb.addEventListener('change', () => {
+          fMode = fToggleCb.checked ? 'thread' : 'full';
+          fModeTag.dataset.modeTag = fMode;
+          fModeTag.textContent = formatModeTag(fMode);
+          void send({ type: 'panel.followupDraftUpdate', tabId, lessonId: lesson.id, doubtId: d.id, mode: fMode });
+        });
+        const fToggleTxt = document.createElement('span');
+        fToggleTxt.textContent = 'Only this thread';
+        fToggleLbl.append(fToggleCb, fToggleTxt);
+        fModeBar.appendChild(fToggleLbl);
+      }
 
       const ta = document.createElement('textarea');
       ta.dataset.inputKey = `followup:${d.id}`;
-      ta.placeholder = 'Ask a follow-up…';
+      ta.placeholder = isBtw ? 'Ask a follow-up in /btw…' : 'Ask a follow-up…';
       ta.value = followupDrafts[d.id]?.text || '';
       ta.addEventListener('input', () => {
         void send({
@@ -527,6 +853,12 @@
     const tabId = payload.tab?.id ?? activeTabId;
     pageTitleEl.textContent = payload.tab?.title || payload.tab?.url || 'Open a page and Alt+click any sentence';
 
+    // Quickbar availability
+    if (askWholeAnswerBtn) {
+      const hasAiAnswers = Array.isArray(payload.aiAnswers) && payload.aiAnswers.length > 0;
+      askWholeAnswerBtn.hidden = !hasAiAnswers;
+    }
+
     // Sync settings controls
     if (payload.settings) {
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
@@ -576,6 +908,9 @@
     // Extension-owned approvals (highest priority)
     renderApprovals(payload.approvals, payload.lesson);
 
+    // Held doubts tray
+    renderHeldTray(payload.lesson, tabId);
+
     // Panel-surfaced root draft
     let focusDraft = null;
     draftEl.textContent = '';
@@ -585,8 +920,9 @@
 
     if (panelRootDraft) {
       draftEl.hidden = false;
+      const isBtwDraft = panelRootDraft.kind === 'btw' || panelRootDraft.mode === 'btw';
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = isBtwDraft ? 'card card-btw' : 'card';
       card.dataset.cardKind = 'draft';
       card.dataset.draftId = panelRootDraft.id;
 
@@ -596,11 +932,8 @@
       left.className = 'card-head-left';
       const lbl = document.createElement('span');
       lbl.className = 'card-label';
-      lbl.textContent = 'New doubt';
-      const q = document.createElement('span');
-      q.className = 'card-quote';
-      q.textContent = `“${panelRootDraft.anchor?.quote || ''}”`;
-      left.append(lbl, q);
+      lbl.textContent = isBtwDraft ? 'New /btw' : 'New doubt';
+      left.appendChild(lbl);
       head.appendChild(left);
 
       const body = document.createElement('div');
@@ -613,7 +946,7 @@
         body.appendChild(note);
       }
       body.appendChild(buildDraftComposer(panelRootDraft, tabId));
-      card.append(head, body);
+      card.append(head, buildAnchorBar(panelRootDraft.anchor), body);
       draftEl.appendChild(card);
 
       if (lastDraftId !== panelRootDraft.id) {
@@ -625,10 +958,11 @@
       lastDraftId = null;
     }
 
-    // Doubts for current Lesson
+    // Active Doubts for current Lesson (exclude deleted & held)
     doubtsEl.textContent = '';
     const lesson = payload.lesson;
-    const roots = (lesson?.doubts || []).filter((d) => !d.parent);
+    const roots = (lesson?.doubts || []).filter((d) => !d.parent && d.status !== 'deleted' && d.status !== 'held');
+    const heldCount = (lesson?.doubts || []).filter((d) => d.status === 'held').length;
     const missingSet = new Set(payload.missing || []);
     const surfaces = payload.surfaces || {};
 
@@ -637,17 +971,26 @@
       const aPanel = surfaces[a.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
       const bPanel = surfaces[b.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
       if (aPanel !== bPanel) return aPanel - bPanel;
-      return (a.seq || 0) - (b.seq || 0);
+      const aSeq = a.seq != null ? a.seq : Number.MAX_SAFE_INTEGER;
+      const bSeq = b.seq != null ? b.seq : Number.MAX_SAFE_INTEGER;
+      if (aSeq !== bSeq) return aSeq - bSeq;
+      return String(a.created || '').localeCompare(String(b.created || ''));
     });
 
     for (const rootDoubt of sortedRoots) {
       const surf = surfaces[rootDoubt.id] || { surface: 'inline', reason: null };
       const isOnPanel = payload.settings?.alwaysSidePanel || surf.surface === 'panel';
       const isMissing = missingSet.has(rootDoubt.id);
+      const isBtw = rootDoubt.kind === 'btw';
 
       const card = document.createElement('div');
-      card.className = isOnPanel ? 'card' : 'card card-inline-mirror';
+      card.className = [
+        'card',
+        !isOnPanel ? 'card-inline-mirror' : '',
+        isBtw ? 'card-btw' : '',
+      ].filter(Boolean).join(' ');
       card.dataset.doubtId = rootDoubt.id;
+      card.dataset.doubtKind = isBtw ? 'btw' : 'normal';
       card.dataset.surface = isOnPanel ? 'panel' : 'inline';
 
       const head = document.createElement('div');
@@ -656,29 +999,66 @@
       left.className = 'card-head-left';
       const lbl = document.createElement('span');
       lbl.className = 'card-label';
-      lbl.textContent = `Doubt ${labelOf(lesson, rootDoubt)}`;
-      const q = document.createElement('span');
-      q.className = 'card-quote';
-      q.textContent = `“${rootDoubt.anchor?.quote || ''}”`;
-      q.title = rootDoubt.anchor?.quote || '';
-      left.append(lbl, q);
+      lbl.textContent = isBtw ? 'btw' : `Doubt ${labelOf(lesson, rootDoubt)}`;
+      const ttl = document.createElement('span');
+      ttl.className = 'card-title';
+      ttl.dataset.doubtTitle = '1';
+      ttl.textContent = shortTitleOf(rootDoubt);
+      ttl.title = ttl.textContent;
+      left.append(lbl, ttl);
 
       const actions = document.createElement('div');
       actions.className = 'card-actions';
-      if (isOnPanel && !payload.settings?.alwaysSidePanel && !isMissing) {
+      if (isOnPanel && !payload.settings?.alwaysSidePanel && !isMissing && !isBtw) {
         const inlineBtn = document.createElement('button');
         inlineBtn.type = 'button';
+        inlineBtn.className = 'btn-tiny';
         inlineBtn.dataset.action = 'show-inline';
         inlineBtn.textContent = 'Show inline';
         inlineBtn.addEventListener('click', () => {
           void send({ type: 'panel.showInline', tabId, lessonId: lesson.id, doubtId: rootDoubt.id });
         });
         actions.appendChild(inlineBtn);
-      } else if (!isOnPanel) {
+      } else if (!isOnPanel && !isBtw) {
         const tag = document.createElement('span');
         tag.className = 'hint';
         tag.textContent = 'Inline on page';
         actions.appendChild(tag);
+      }
+
+      if (isBtw) {
+        const keepBtn = document.createElement('button');
+        keepBtn.type = 'button';
+        keepBtn.className = 'btn-primary btn-tiny';
+        keepBtn.dataset.action = 'keep-btw';
+        keepBtn.textContent = 'Keep';
+        keepBtn.addEventListener('click', () => void send({ type: 'panel.keepBtw', tabId, lessonId: lesson.id, doubtId: rootDoubt.id }));
+
+        const gotItBtn = document.createElement('button');
+        gotItBtn.type = 'button';
+        gotItBtn.className = 'btn-tiny';
+        gotItBtn.dataset.action = 'close-btw';
+        gotItBtn.textContent = 'Got it';
+        gotItBtn.addEventListener('click', () => void send({ type: 'panel.closeBtw', lessonId: lesson.id, doubtId: rootDoubt.id }));
+
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'btn-ghost btn-tiny';
+        xBtn.dataset.action = 'close-btw';
+        xBtn.setAttribute('aria-label', 'Close /btw');
+        xBtn.textContent = '×';
+        xBtn.addEventListener('click', () => void send({ type: 'panel.closeBtw', lessonId: lesson.id, doubtId: rootDoubt.id }));
+
+        actions.append(keepBtn, gotItBtn, xBtn);
+      } else {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger-ghost btn-tiny';
+        delBtn.dataset.action = 'delete-doubt';
+        delBtn.dataset.doubtId = rootDoubt.id;
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', () => void send({ type: 'panel.deleteDoubt', lessonId: lesson.id, doubtId: rootDoubt.id }));
+        actions.appendChild(delBtn);
       }
       head.append(left, actions);
 
@@ -706,11 +1086,13 @@
       }
 
       renderTurnsAndChildren(body, lesson, rootDoubt, payload, tabId);
-      card.append(head, body);
+      card.append(head, buildAnchorBar(rootDoubt.anchor), body);
       doubtsEl.appendChild(card);
     }
 
-    const hasAnything = !!(panelRootDraft || sortedRoots.length || (payload.approvals || []).length);
+    renderUndoToast(payload.undoToast || null);
+
+    const hasAnything = !!(panelRootDraft || sortedRoots.length || heldCount > 0 || (payload.approvals || []).length);
     emptyEl.hidden = hasAnything;
     if (!hasAnything) void loadRecentLessons();
 
@@ -744,6 +1126,25 @@
       recentEl.appendChild(a);
     }
   }
+
+  // Quickbar actions
+  askWholeSourceBtn?.addEventListener('click', () => {
+    const tabId = currentPayload?.tab?.id ?? activeTabId;
+    if (tabId == null) return;
+    void send({ type: 'panel.captureWholeSource', tabId });
+  });
+
+  askWholeAnswerBtn?.addEventListener('click', () => {
+    const tabId = currentPayload?.tab?.id ?? activeTabId;
+    if (tabId == null) return;
+    void send({ type: 'panel.captureWholeAnswer', tabId });
+  });
+
+  askBtwBtn?.addEventListener('click', () => {
+    const tabId = currentPayload?.tab?.id ?? activeTabId;
+    if (tabId == null) return;
+    void send({ type: 'panel.startBtwDraft', tabId, surface: 'panel' });
+  });
 
   // Alt+click inside any panel Tutor answer opens a nested Doubt
   document.addEventListener('click', (e) => {
@@ -826,6 +1227,13 @@
     if (msg.type === 'ds.focusDoubt') {
       const card = document.querySelector(`[data-doubt-id="${msg.doubtId}"]`);
       card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (msg.type === 'ds.focusHeld') {
+      focusedHeldId = msg.doubtId;
+      render();
+      const item = document.querySelector(`[data-held-doubt-id="${msg.doubtId}"]`);
+      item?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       return;
     }
   });

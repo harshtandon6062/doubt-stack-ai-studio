@@ -58,11 +58,59 @@
   const isTerminalState = (st) => st === 'done' || st === 'stopped' || st === 'error' || st === 'interrupted';
   const now = () => new Date().toISOString();
 
-  const normalizeMode = (m) => (m === 'thread' ? 'thread' : 'full');
+  const normalizeMode = (m) => (m === 'btw' ? 'btw' : (m === 'thread' ? 'thread' : 'full'));
+
+  function parseBtwPrefix(raw) {
+    const text = String(raw || '').trim();
+    const m = /^\/btw(?:\s+([\s\S]*))?$/i.exec(text);
+    if (!m) return { isBtw: false, cleaned: text };
+    return { isBtw: true, cleaned: String(m[1] || '').trim() };
+  }
+
+  function generateShortTitle(question, anchor) {
+    let s = String(question || '').trim();
+    s = s.replace(/^\/btw\b\s*/i, '');
+    s = s.replace(/\[[A-Z_]+(?::[^\]]*)?\]/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = s.replace(/^[\s\-—:]+/, '').replace(/[\s\-—:.,;]+$/, '').trim();
+    if (!s) {
+      const fallback = String(anchor?.label || anchor?.quote || '').replace(/\s+/g, ' ').trim();
+      s = fallback || 'Untitled doubt';
+    }
+    const maxLen = 46;
+    if (s.length <= maxLen) return s;
+    const cut = s.slice(0, maxLen - 1);
+    const lastSpace = cut.lastIndexOf(' ');
+    const trimmed = (lastSpace >= 18 ? cut.slice(0, lastSpace) : cut).replace(/[\s\-—:.,;]+$/, '');
+    return trimmed + '…';
+  }
+
+  function passageKeyOf(anchor) {
+    if (!anchor) return 'unknown';
+    if (anchor.kind === 'whole-source') return 'whole-source';
+    if (anchor.kind === 'whole-answer') {
+      return 'whole-answer:' + String(anchor.answerId ?? anchor.answerIndex ?? (anchor.quote || '').slice(0, 60));
+    }
+    const q = String(anchor.quote || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const pre = String(anchor.prefix || '').replace(/\s+/g, ' ').trim().slice(-24).toLowerCase();
+    const suf = String(anchor.suffix || '').replace(/\s+/g, ' ').trim().slice(0, 24).toLowerCase();
+    return `passage:${q}||${pre}||${suf}`;
+  }
+
   const defaultModeForDoubt = (d) => {
+    if (d?.kind === 'btw') return 'btw';
     const turns = d?.turns || [];
+    if (d?.promotedAt) {
+      for (let i = turns.length - 1; i >= 0; i--) {
+        const t = turns[i];
+        if (t?.mode && t.mode !== 'btw' && (!t.at || t.at >= d.promotedAt)) {
+          return normalizeMode(t.mode);
+        }
+      }
+      return 'full';
+    }
     for (let i = turns.length - 1; i >= 0; i--) {
-      if (turns[i]?.mode) return normalizeMode(turns[i].mode);
+      if (turns[i]?.mode && turns[i].mode !== 'btw') return normalizeMode(turns[i].mode);
     }
     return 'full';
   };
@@ -70,6 +118,7 @@
   function createCoordinator(env) {
     const S = env.sourceUrl || globalThis.DSSourceUrl;
     const normUrl = (u) => (S ? S.normalizeSourceUrl(u) : String(u || ''));
+    const undoDurationMs = Math.max(50, Number(env.undoDurationMs || 10_000));
 
     const state = {
       port: null,
@@ -91,12 +140,16 @@
     const askingDoubts = new Set();         // `${lessonId}/${doubtUidOrId}`
 
     const tabs = new Map();                 // tabId -> { id, windowId, url, title, sourceKey }
+    const pageTextByTab = new Map();        // tabId -> string (latest captured Source text)
+    const aiAnswersByTab = new Map();       // tabId -> Array<{ answerId, answerIndex, label, excerpt, fullText }>
     const draftsByTab = new Map();          // tabId -> draft
     const doubtSurface = new Map();         // `${tabId}:${lessonId}:${doubtId}` -> { surface: 'inline'|'panel', reason }
-    const followupDrafts = new Map();       // `${tabId}:${lessonId}:${doubtId}` -> { text, caret }
+    const followupDrafts = new Map();       // `${tabId}:${lessonId}:${doubtId}` -> { text, caret, mode }
     const missingByTab = new Map();         // tabId -> Set<doubtId>
     const foundByTabFrame = new Map();      // tabId -> Map<frameId, Set<doubtId>>
     const openState = new Map();            // `${tabId}:${lessonId}:${doubtId}` -> boolean (default true)
+    const activeTabByGroup = new Map();     // `${tabId}:${lessonId}:${groupKey}` -> doubtId | '__draft__'
+    const undoToastByLesson = new Map();    // lessonId -> UndoToastRecord
 
     // Authoritative pending approvals: requestId -> { requestId, lessonId, doubtId, turnId, attempt, tool, input, description }
     const pendingApprovals = new Map();
@@ -242,12 +295,70 @@
     const byId = (lesson, id) => lesson?.doubts.find((d) => d.id === id) || null;
     const kidsOf = (lesson, id) => (lesson?.doubts || []).filter((d) => d.parent === id);
 
+    function isDeletedInLesson(lesson, d) {
+      const seen = new Set();
+      for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(lesson, x.parent) : null) {
+        seen.add(x.id);
+        if (x.status === 'deleted') return true;
+      }
+      return false;
+    }
+
+    function isBtwInLesson(lesson, d) {
+      const seen = new Set();
+      for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(lesson, x.parent) : null) {
+        seen.add(x.id);
+        if (x.kind === 'btw') return true;
+      }
+      return false;
+    }
+
+    function nextSiblingSeq(lesson, parentId) {
+      const pid = parentId || null;
+      // Include deleted tombstones so sibling numbers never shift and deleted numbers are never reused.
+      const siblings = (lesson?.doubts || []).filter(
+        (x) => (x.parent || null) === pid && x.status !== 'held' && x.kind !== 'btw',
+      );
+      return siblings.reduce((m, x) => Math.max(m, Number(x.seq || 0)), 0) + 1;
+    }
+
+    function collectSubtree(lesson, rootId, { includeDeleted = false } = {}) {
+      const root = byId(lesson, rootId);
+      if (!root) return [];
+      const out = [];
+      const queue = [root];
+      const seen = new Set();
+      while (queue.length) {
+        const cur = queue.shift();
+        if (!cur || seen.has(cur.id)) continue;
+        if (!includeDeleted && cur.status === 'deleted') continue;
+        seen.add(cur.id);
+        out.push(cur);
+        for (const child of kidsOf(lesson, cur.id)) {
+          if (!seen.has(child.id)) queue.push(child);
+        }
+      }
+      return out;
+    }
+
     function labelOf(lesson, d) {
+      if (!d) return '';
+      if (d.status === 'held') return d.kind === 'btw' ? 'btw (held)' : 'Held';
+      if (d.kind === 'btw') {
+        if (!d.parent) return 'btw';
+        const parts = [];
+        const seen = new Set();
+        for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(lesson, x.parent) : null) {
+          seen.add(x.id);
+          parts.unshift(x.kind === 'btw' && !x.parent ? 'btw' : (x.seq != null ? x.seq : 'btw'));
+        }
+        return parts.join('.');
+      }
       const parts = [];
       const seen = new Set();
       for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(lesson, x.parent) : null) {
         seen.add(x.id);
-        parts.unshift(x.seq);
+        parts.unshift(x.seq != null ? x.seq : (x.kind === 'btw' ? 'btw' : '?'));
       }
       return parts.join('.');
     }
@@ -310,9 +421,29 @@
           cur.id = md.id;
           cur.uid = md.uid || cur.uid || crypto.randomUUID();
           cur.parent = md.parent;
-          cur.seq = md.seq;
           if (!cur.snapshotId && md.snapshotId) cur.snapshotId = md.snapshotId;
           if (!cur.snapshotFile && md.snapshotFile) cur.snapshotFile = md.snapshotFile;
+          if (!cur.title && md.title) cur.title = md.title;
+          if (!cur.kind && md.kind) cur.kind = md.kind;
+          if (!cur.status && md.status) cur.status = md.status;
+          const mdRev = Number(md.metaRev || 0);
+          const curRev = Number(cur.metaRev || 0);
+          const mdUp = String(md.updatedAt || '');
+          const curUp = String(cur.updatedAt || '');
+          if (mdRev > curRev || (mdRev === curRev && mdUp >= curUp)) {
+            if (md.seq !== undefined) cur.seq = md.seq;
+            if (md.status !== undefined) cur.status = md.status;
+            if (md.kind !== undefined) cur.kind = md.kind;
+            if (md.title !== undefined) cur.title = md.title;
+            if (md.heldQuestion !== undefined) cur.heldQuestion = md.heldQuestion;
+            if (md.heldMode !== undefined) cur.heldMode = md.heldMode;
+            if (md.deletedAt !== undefined) cur.deletedAt = md.deletedAt;
+            if (md.promotedAt !== undefined) cur.promotedAt = md.promotedAt;
+            cur.metaRev = mdRev;
+            if (md.updatedAt) cur.updatedAt = md.updatedAt;
+          } else if (cur.seq === undefined && md.seq !== undefined) {
+            cur.seq = md.seq;
+          }
 
           const curTurnsById = new Map();
           (cur.turns || []).forEach((t, idx) => { if (t.id) curTurnsById.set(t.id, { t, idx }); });
@@ -342,6 +473,13 @@
           if (!md.uid) md.uid = crypto.randomUUID();
           nextDoubts.push(md);
         }
+      }
+      // Preserve newly created local doubts that have not yet been returned by an in-flight save.
+      const seenUids = new Set(nextDoubts.map((d) => d.uid).filter(Boolean));
+      const seenIds = new Set(nextDoubts.map((d) => d.id).filter(Boolean));
+      for (const cur of target.doubts || []) {
+        const already = (cur.uid && seenUids.has(cur.uid)) || (!cur.uid && seenIds.has(cur.id));
+        if (!already) nextDoubts.push(cur);
       }
       target.doubts = nextDoubts;
       return target;
@@ -504,11 +642,36 @@
       return out;
     }
 
+    function buildActiveTabsForTab(tabId, lessonId) {
+      const out = {};
+      if (!lessonId) return out;
+      const prefix = `${tabId}:${lessonId}:`;
+      for (const [k, v] of activeTabByGroup.entries()) {
+        if (k.startsWith(prefix)) out[k.slice(prefix.length)] = v;
+      }
+      return out;
+    }
+
+    function serializeUndoToast(toast) {
+      if (!toast) return null;
+      return {
+        id: toast.id,
+        lessonId: toast.lessonId,
+        rootDoubtId: toast.rootDoubtId,
+        label: toast.label,
+        title: toast.title,
+        count: toast.count,
+        isBtwClose: !!toast.isBtwClose,
+        createdAt: toast.createdAt,
+        expiresAt: toast.expiresAt,
+      };
+    }
+
     function buildSurfacesForTab(tabId, lesson) {
       const out = {};
       if (!lesson) return out;
       for (const d of lesson.doubts || []) {
-        if (!d.parent) out[d.id] = getSurfaceForDoubt(tabId, lesson, d);
+        if (!d.parent && d.status !== 'deleted' && d.status !== 'held') out[d.id] = getSurfaceForDoubt(tabId, lesson, d);
       }
       return out;
     }
@@ -531,6 +694,9 @@
         surfaces: buildSurfacesForTab(tabId, lesson),
         followupDrafts: buildFollowupDraftsForTab(tabId, lesson?.id),
         openState: buildOpenMapForTab(tabId, lesson?.id),
+        activeTabs: buildActiveTabsForTab(tabId, lesson?.id),
+        undoToast: lesson ? serializeUndoToast(undoToastByLesson.get(lesson.id)) : null,
+        aiAnswers: aiAnswersByTab.get(tabId) || [],
         missing,
         settings: { ...state.settings },
         helper: state.helper,
@@ -570,7 +736,8 @@
     function broadcastPanels(targetTabId = null) {
       const tabId = targetTabId ?? env.getActiveTabId?.();
       const payload = tabId != null ? buildTabPayload(tabId, { forPanel: true }) : {
-        tab: null, lesson: null, draft: null, surfaces: {}, followupDrafts: {}, openState: {},
+        tab: null, lesson: null, draft: null, surfaces: {}, followupDrafts: {}, openState: {}, activeTabs: {},
+        undoToast: null, aiAnswers: [],
         missing: [], settings: { ...state.settings }, helper: state.helper, helperError: state.helperError,
         limits: state.limits, loadError: null, recoveredFromBackup: false, approvals: [],
         preferences: state.preferences, preferencesPath: state.preferencesPath,
@@ -592,7 +759,48 @@
     }
 
     // ---------- Asking & Turn lifecycle ----------
-    async function askDraft(tabId, question, explicitMode = null) {
+    function createDraftForTab(tabId, opts) {
+      const tab = tabs.get(tabId);
+      const canonicalPageUrl = opts.source?.url || tab?.url || '';
+      const canonicalTitle = opts.source?.title || tab?.title || canonicalPageUrl;
+      const sk = opts.sourceKey || normUrl(canonicalPageUrl);
+      const parentLesson = opts.parentId ? (cache.get(opts.lessonId) || cacheBySource.get(sk)) : null;
+      const parentDoubt = (parentLesson && opts.parentId) ? byId(parentLesson, opts.parentId) : null;
+      const inheritedBtw = opts.kind === 'btw' || opts.mode === 'btw' || (parentDoubt && isBtwInLesson(parentLesson, parentDoubt));
+      const inheritedMode = inheritedBtw
+        ? 'btw'
+        : (opts.mode ? normalizeMode(opts.mode) : (parentDoubt ? defaultModeForDoubt(parentDoubt) : 'full'));
+      const usePanel = state.settings.alwaysSidePanel || opts.surface === 'panel';
+      const draft = {
+        id: crypto.randomUUID(),
+        tabId,
+        frameId: opts.frameId ?? 0,
+        parentId: opts.parentId || null,
+        lessonId: opts.lessonId || parentLesson?.id || null,
+        anchor: opts.anchor,
+        groupKey: opts.groupKey || passageKeyOf(opts.anchor),
+        source: { url: canonicalPageUrl, title: canonicalTitle },
+        sourceKey: sk,
+        sourceText: typeof opts.pageText === 'string' ? opts.pageText : (pageTextByTab.get(tabId) || ''),
+        text: typeof opts.text === 'string' ? opts.text : '',
+        caret: null,
+        kind: inheritedBtw ? 'btw' : 'normal',
+        mode: inheritedMode,
+        surface: usePanel ? 'panel' : 'inline',
+        fallbackReason: state.settings.alwaysSidePanel ? 'setting' : (opts.fallbackReason || null),
+        submitting: false,
+      };
+      draftsByTab.set(tabId, draft);
+      const activeLesson = parentLesson || cacheBySource.get(sk);
+      if (activeLesson && !draft.parentId && draft.groupKey) {
+        activeTabByGroup.set(`${tabId}:${activeLesson.id}:${draft.groupKey}`, '__draft__');
+      }
+      broadcastTab(tabId);
+      broadcastPanels(tabId);
+      return { ok: true, draft, usePanel };
+    }
+
+    async function askDraft(tabId, question, explicitMode = null, explicitKind = null) {
       const draft = draftsByTab.get(tabId);
       if (!draft || draft.submitting) return { ok: false, busy: true };
       const sk = draft.sourceKey;
@@ -617,17 +825,32 @@
       }
 
       const parent = draft.parentId ? byId(lesson, draft.parentId) : null;
-      const seq = (parent ? kidsOf(lesson, parent.id) : lesson.doubts.filter((d) => !d.parent)).length + 1;
+      const rawQuestion = String(question ?? draft.text ?? '').trim();
+      const parsed = parseBtwPrefix(rawQuestion);
+      const isBtw = explicitKind === 'btw'
+        || explicitMode === 'btw'
+        || draft.kind === 'btw'
+        || draft.mode === 'btw'
+        || parsed.isBtw
+        || (parent ? isBtwInLesson(lesson, parent) : false);
+      const qText = parsed.cleaned || (isBtw ? 'Quick question.' : 'Explain this passage.');
+      const kind = isBtw ? 'btw' : 'normal';
+      const seq = isBtw ? null : nextSiblingSeq(lesson, parent ? parent.id : null);
       const d = {
         id: 'd' + (++lesson.counter),
         uid: crypto.randomUUID(),
         parent: parent ? parent.id : null,
         seq,
+        status: 'active',
+        kind,
+        title: generateShortTitle(qText, draft.anchor),
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
-        snapshotId: parent ? (parent.snapshotId || null) : null,
-        snapshotFile: parent ? (parent.snapshotFile || null) : null,
+        snapshotId: isBtw ? null : (parent ? (parent.snapshotId || null) : null),
+        snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : null),
         created: now(),
+        updatedAt: now(),
+        metaRev: 1,
         turns: [],
       };
       lesson.doubts.push(d);
@@ -639,6 +862,7 @@
           reason: state.settings.alwaysSidePanel ? 'setting' : (draft.fallbackReason || null),
         });
         openState.set(`${tabId}:${lesson.id}:${d.id}`, true);
+        activeTabByGroup.set(`${tabId}:${lesson.id}:${passageKeyOf(d.anchor)}`, d.id);
       } else {
         openState.set(`${tabId}:${lesson.id}:${d.id}`, true);
       }
@@ -646,15 +870,369 @@
       if (draftsByTab.get(tabId) === draft) draftsByTab.delete(tabId);
       broadcastForLesson(lesson.id);
 
-      const qText = String(question || draft.text || '').trim() || 'Explain this passage.';
-      const mode = normalizeMode(explicitMode || draft.mode || (parent ? defaultModeForDoubt(parent) : 'full'));
+      const mode = isBtw
+        ? 'btw'
+        : normalizeMode(explicitMode || draft.mode || (parent ? defaultModeForDoubt(parent) : 'full'));
       await askTurn(lesson, d, qText, {
         mode,
-        sourceText: !parent ? draft.sourceText : null,
+        sourceText: (!parent && !isBtw) ? draft.sourceText : null,
         snapshotUrl: draft.source?.url || lesson.source?.url,
         snapshotTitle: draft.source?.title || lesson.source?.title,
       });
       return { ok: true, lessonId: lesson.id, doubtId: d.id };
+    }
+
+    async function holdDraft(tabId, question, explicitMode = null, explicitKind = null) {
+      const draft = draftsByTab.get(tabId);
+      if (!draft || draft.submitting) return { ok: false, busy: true };
+      const sk = draft.sourceKey;
+      if (!draft.parentId && loadErrorBySource.has(sk)) {
+        return { ok: false, error: loadErrorBySource.get(sk).message };
+      }
+      draft.submitting = true;
+      broadcastTab(tabId);
+      broadcastPanels(tabId);
+
+      let lesson;
+      try {
+        lesson = draft.parentId
+          ? (cache.get(draft.lessonId) || cacheBySource.get(sk))
+          : await ensureLesson(draft.source, sk);
+        if (!lesson) throw new Error('The Lesson for this doubt is no longer loaded.');
+      } catch (e) {
+        draft.submitting = false;
+        broadcastTab(tabId);
+        broadcastPanels(tabId);
+        return { ok: false, error: e.message };
+      }
+
+      const parent = draft.parentId ? byId(lesson, draft.parentId) : null;
+      const rawQuestion = String(question ?? draft.text ?? '').trim();
+      const parsed = parseBtwPrefix(rawQuestion);
+      const isBtw = explicitKind === 'btw'
+        || explicitMode === 'btw'
+        || draft.kind === 'btw'
+        || draft.mode === 'btw'
+        || parsed.isBtw
+        || (parent ? isBtwInLesson(lesson, parent) : false);
+      const qText = parsed.cleaned || 'Explain this passage.';
+      const kind = isBtw ? 'btw' : 'normal';
+      const heldMode = isBtw
+        ? 'btw'
+        : normalizeMode(explicitMode || draft.mode || (parent ? defaultModeForDoubt(parent) : 'full'));
+
+      const d = {
+        id: 'd' + (++lesson.counter),
+        uid: crypto.randomUUID(),
+        parent: parent ? parent.id : null,
+        seq: null,
+        status: 'held',
+        kind,
+        title: generateShortTitle(qText, draft.anchor),
+        heldQuestion: qText,
+        heldMode,
+        frameId: draft.frameId ?? 0,
+        anchor: draft.anchor,
+        snapshotId: parent ? (parent.snapshotId || null) : null,
+        snapshotFile: parent ? (parent.snapshotFile || null) : null,
+        created: now(),
+        updatedAt: now(),
+        metaRev: 1,
+        turns: [],
+      };
+      lesson.doubts.push(d);
+      if (draftsByTab.get(tabId) === draft) draftsByTab.delete(tabId);
+
+      try {
+        await save(lesson, {
+          sourceText: (!parent && !isBtw) ? draft.sourceText : null,
+          forDoubtUid: d.uid,
+          forDoubtId: d.id,
+          snapshotUrl: draft.source?.url || lesson.source?.url,
+          snapshotTitle: draft.source?.title || lesson.source?.title,
+        });
+      } catch (e) {
+        broadcastForLesson(lesson.id);
+        return { ok: false, error: e.message };
+      }
+
+      broadcastForLesson(lesson.id);
+      return { ok: true, lessonId: lesson.id, doubtId: d.id };
+    }
+
+    async function editHeld(lessonId, doubtId, question, mode = null) {
+      const lesson = cache.get(lessonId);
+      const d = byId(lesson, doubtId);
+      if (!lesson || !d || d.status !== 'held') return { ok: false };
+      const rawQ = String(question ?? d.heldQuestion ?? '').trim();
+      const parsed = parseBtwPrefix(rawQ);
+      const isBtw = parsed.isBtw || mode === 'btw' || (mode == null && d.kind === 'btw');
+      const cleaned = parsed.cleaned || d.heldQuestion || 'Explain this passage.';
+      d.kind = isBtw ? 'btw' : 'normal';
+      d.heldQuestion = cleaned;
+      d.heldMode = isBtw ? 'btw' : normalizeMode(mode || (d.heldMode === 'btw' ? 'full' : d.heldMode) || 'full');
+      d.title = generateShortTitle(cleaned, d.anchor);
+      d.metaRev = Number(d.metaRev || 0) + 1;
+      d.updatedAt = now();
+      await save(lesson);
+      broadcastForLesson(lesson.id);
+      return { ok: true, doubtId: d.id };
+    }
+
+    async function dropHeld(lessonId, doubtId) {
+      const lesson = cache.get(lessonId);
+      const d = byId(lesson, doubtId);
+      if (!lesson || !d || d.status !== 'held') return { ok: false };
+      d.status = 'deleted';
+      d.deletedAt = now();
+      d.metaRev = Number(d.metaRev || 0) + 1;
+      d.updatedAt = now();
+      await save(lesson);
+      broadcastForLesson(lesson.id);
+      return { ok: true, doubtId: d.id };
+    }
+
+    async function sendHeld(tabId, lessonId, doubtId, opts = {}) {
+      const lesson = cache.get(lessonId);
+      const d = byId(lesson, doubtId);
+      if (!lesson || !d || d.status !== 'held') return { ok: false };
+      const rawQ = String(opts.question !== undefined ? opts.question : (d.heldQuestion || '')).trim();
+      const parsed = parseBtwPrefix(rawQ);
+      const parent = d.parent ? byId(lesson, d.parent) : null;
+      const isBtw = d.kind === 'btw'
+        || parsed.isBtw
+        || opts.mode === 'btw'
+        || d.heldMode === 'btw'
+        || (parent ? isBtwInLesson(lesson, parent) : false);
+      const qText = parsed.cleaned || (isBtw ? 'Quick question.' : 'Explain this passage.');
+      const mode = isBtw ? 'btw' : normalizeMode(opts.mode || (d.heldMode === 'btw' ? 'full' : d.heldMode) || 'full');
+
+      d.kind = isBtw ? 'btw' : 'normal';
+      d.status = 'active';
+      d.seq = isBtw ? null : nextSiblingSeq(lesson, d.parent || null);
+      d.title = generateShortTitle(qText, d.anchor);
+      d.heldQuestion = '';
+      d.metaRev = Number(d.metaRev || 0) + 1;
+      d.updatedAt = now();
+
+      if (tabId != null) {
+        if (!parent) {
+          doubtSurface.set(`${tabId}:${lesson.id}:${d.id}`, {
+            surface: state.settings.alwaysSidePanel ? 'panel' : (opts.surface || 'inline'),
+            reason: state.settings.alwaysSidePanel ? 'setting' : null,
+          });
+          openState.set(`${tabId}:${lesson.id}:${d.id}`, true);
+          activeTabByGroup.set(`${tabId}:${lesson.id}:${passageKeyOf(d.anchor)}`, d.id);
+        } else {
+          openState.set(`${tabId}:${lesson.id}:${d.id}`, true);
+        }
+      }
+
+      broadcastForLesson(lesson.id);
+      // Context is built at send time inside helper from current lesson.json + preferences.md.
+      const fallbackSourceText = (!parent && !isBtw && !d.snapshotFile && tabId != null)
+        ? (pageTextByTab.get(tabId) || null)
+        : null;
+      return askTurn(lesson, d, qText, {
+        mode,
+        sourceText: fallbackSourceText,
+        snapshotUrl: lesson.source?.url,
+        snapshotTitle: lesson.source?.title,
+      });
+    }
+
+    async function sendAllHeld(tabId, lessonId) {
+      const lesson = cache.get(lessonId);
+      if (!lesson) return { ok: false };
+      const held = (lesson.doubts || []).filter((d) => d.status === 'held');
+      const sentIds = [];
+      for (const d of held) {
+        const res = await sendHeld(tabId, lessonId, d.id);
+        if (res.ok) sentIds.push(d.id);
+      }
+      return { ok: true, sentIds };
+    }
+
+    async function deleteSubtree(lessonId, doubtId, { isBtwClose = false } = {}) {
+      const lesson = cache.get(lessonId);
+      const root = byId(lesson, doubtId);
+      if (!lesson || !root || root.status === 'deleted') return { ok: false };
+      const subtree = collectSubtree(lesson, root.id, { includeDeleted: false });
+      if (!subtree.length) return { ok: false };
+
+      const prevSnapshots = subtree.map((x) => ({
+        id: x.id,
+        status: x.status || 'active',
+        deletedAt: x.deletedAt || null,
+        metaRev: Number(x.metaRev || 0),
+      }));
+      const rootLabel = labelOf(lesson, root);
+      const rootTitle = root.title || generateShortTitle(root.turns?.[0]?.q || root.heldQuestion, root.anchor);
+      const deletedSet = new Set(subtree.map((x) => x.id));
+      const ts = now();
+
+      for (const x of subtree) {
+        const active = (x.turns || []).find((t) => t.st === 'pending' || t.st === 'streaming');
+        if (active) {
+          post('stop', { lessonId: lesson.id, doubtId: x.id, turnId: active.id });
+        }
+        post('forget', { lessonId: lesson.id, doubtId: x.id });
+        for (const [reqId, p] of pendingApprovals.entries()) {
+          if (p.lessonId === lesson.id && p.doubtId === x.id) pendingApprovals.delete(reqId);
+        }
+        x.status = 'deleted';
+        x.deletedAt = ts;
+        x.metaRev = Number(x.metaRev || 0) + 1;
+        x.updatedAt = ts;
+      }
+
+      // Cancel any active draft whose parent was deleted.
+      for (const [tid, draft] of draftsByTab.entries()) {
+        if (draft.lessonId === lesson.id && draft.parentId && deletedSet.has(draft.parentId)) {
+          draftsByTab.delete(tid);
+        }
+      }
+
+      const prevToast = undoToastByLesson.get(lesson.id);
+      if (prevToast?.timer) clearTimeout(prevToast.timer);
+
+      const toast = {
+        id: crypto.randomUUID(),
+        lessonId: lesson.id,
+        rootDoubtId: root.id,
+        label: rootLabel,
+        title: rootTitle,
+        count: subtree.length,
+        isBtwClose: !!isBtwClose,
+        prevSnapshots,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + undoDurationMs,
+        timer: null,
+      };
+      toast.timer = setTimeout(() => {
+        if (undoToastByLesson.get(lesson.id)?.id === toast.id) {
+          undoToastByLesson.delete(lesson.id);
+          broadcastForLesson(lesson.id);
+        }
+      }, undoDurationMs);
+      if (typeof toast.timer?.unref === 'function') toast.timer.unref();
+      undoToastByLesson.set(lesson.id, toast);
+
+      broadcastForLesson(lesson.id);
+      await save(lesson);
+      broadcastForLesson(lesson.id);
+      return { ok: true, deletedIds: [...deletedSet], undoId: toast.id };
+    }
+
+    async function undoDelete(lessonId, undoId = null) {
+      const toast = undoToastByLesson.get(lessonId);
+      const lesson = cache.get(lessonId);
+      if (!toast || !lesson) return { ok: false };
+      if (undoId && toast.id !== undoId) return { ok: false };
+      if (toast.timer) clearTimeout(toast.timer);
+      undoToastByLesson.delete(lessonId);
+
+      const ts = now();
+      const restoredIds = [];
+      for (const snap of toast.prevSnapshots) {
+        const x = byId(lesson, snap.id);
+        if (!x) continue;
+        x.status = snap.status || 'active';
+        x.deletedAt = snap.deletedAt || null;
+        x.metaRev = Number(x.metaRev || 0) + 1;
+        x.updatedAt = ts;
+        restoredIds.push(x.id);
+      }
+
+      await save(lesson);
+      broadcastForLesson(lesson.id);
+      return { ok: true, restoredIds };
+    }
+
+    function dismissUndo(lessonId, undoId = null) {
+      const toast = undoToastByLesson.get(lessonId);
+      if (!toast) return { ok: false };
+      if (undoId && toast.id !== undoId) return { ok: false };
+      if (toast.timer) clearTimeout(toast.timer);
+      undoToastByLesson.delete(lessonId);
+      broadcastForLesson(lessonId);
+      return { ok: true };
+    }
+
+    async function keepBtw(lessonId, doubtId, tabId = null) {
+      const lesson = cache.get(lessonId);
+      let target = byId(lesson, doubtId);
+      if (!lesson || !target || target.status === 'deleted') return { ok: false };
+      // Walk up to the highest /btw ancestor so promoting a subtree promotes the whole /btw thread cleanly.
+      while (target.parent) {
+        const p = byId(lesson, target.parent);
+        if (p && p.kind === 'btw' && p.status !== 'deleted') target = p;
+        else break;
+      }
+      if (target.kind !== 'btw') return { ok: false };
+
+      const subtree = collectSubtree(lesson, target.id, { includeDeleted: false });
+      const ts = now();
+      const latestSnap = (lesson.snapshots && lesson.snapshots.length)
+        ? lesson.snapshots[lesson.snapshots.length - 1]
+        : null;
+
+      for (const node of subtree) {
+        node.kind = 'normal';
+        node.seq = nextSiblingSeq(lesson, node.parent || null);
+        node.promotedAt = ts;
+        node.metaRev = Number(node.metaRev || 0) + 1;
+        node.updatedAt = ts;
+        if (!node.snapshotId && latestSnap) {
+          node.snapshotId = latestSnap.id;
+          node.snapshotFile = latestSnap.file;
+        }
+        // Reset warm /btw backend process so subsequent Follow-ups run with Full context + full tools.
+        post('forget', { lessonId: lesson.id, doubtId: node.id });
+        // Reset any pending follow-up draft mode from 'btw' to 'full'.
+        for (const [k, v] of followupDrafts.entries()) {
+          if (k.endsWith(`:${lesson.id}:${node.id}`) && v?.mode === 'btw') {
+            followupDrafts.set(k, { ...v, mode: 'full' });
+          }
+        }
+      }
+
+      // Append completed turns in chronological order to the end of the Doubt log with fresh monotonic logSeq.
+      const completedTurns = [];
+      for (const node of subtree) {
+        for (const t of node.turns || []) {
+          if ((t.st === 'done' || t.st === 'stopped') && t.a && t.logSeq == null) {
+            completedTurns.push(t);
+          }
+        }
+      }
+      completedTurns.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+      for (const t of completedTurns) {
+        lesson.logSeqCounter = Number(lesson.logSeqCounter || 0) + 1;
+        t.logSeq = lesson.logSeqCounter;
+      }
+
+      const needSourceCapture = !latestSnap && tabId != null && pageTextByTab.get(tabId);
+      await save(lesson, {
+        sourceText: needSourceCapture ? pageTextByTab.get(tabId) : null,
+        forDoubtUid: target.uid,
+        forDoubtId: target.id,
+        snapshotUrl: lesson.source?.url,
+        snapshotTitle: lesson.source?.title,
+      });
+
+      // Ensure child nodes inherit bound snapshot if newly created on save.
+      if (target.snapshotFile) {
+        for (const node of subtree) {
+          if (!node.snapshotFile) {
+            node.snapshotId = target.snapshotId;
+            node.snapshotFile = target.snapshotFile;
+          }
+        }
+      }
+
+      broadcastForLesson(lesson.id);
+      return { ok: true, doubtId: target.id, seq: target.seq, label: labelOf(lesson, target) };
     }
 
     async function askTurn(lesson, d, question, opts = {}) {
@@ -663,6 +1241,7 @@
       if (isDoubtBusy(d) || askingDoubts.has(lockKey)) return { ok: false, busy: true };
       askingDoubts.add(lockKey);
 
+      const isBtw = d.kind === 'btw' || isBtwInLesson(lesson, d);
       const retryTurn = opts.retryTurn || null;
       const history = (d.turns || [])
         .filter((t) => t !== retryTurn && (t.st === 'done' || t.st === 'stopped') && t.a)
@@ -673,7 +1252,7 @@
         turn = retryTurn;
         turn.id = turn.id || ('t_' + crypto.randomUUID());
         turn.attempt = Number(turn.attempt || 1) + 1;
-        turn.mode = normalizeMode(opts.mode || turn.mode || defaultModeForDoubt(d));
+        turn.mode = isBtw ? 'btw' : normalizeMode(opts.mode || turn.mode || defaultModeForDoubt(d));
         turn.st = 'pending';
         turn.a = '';
         turn.takeaway = undefined;
@@ -689,12 +1268,16 @@
         turn.at = now();
         turn.updatedAt = now();
       } else {
-        lesson.logSeqCounter = Number(lesson.logSeqCounter || 0) + 1;
+        let logSeq = null;
+        if (!isBtw) {
+          lesson.logSeqCounter = Number(lesson.logSeqCounter || 0) + 1;
+          logSeq = lesson.logSeqCounter;
+        }
         turn = {
           id: 't_' + crypto.randomUUID(),
           attempt: 1,
-          logSeq: lesson.logSeqCounter,
-          mode: normalizeMode(opts.mode || defaultModeForDoubt(d)),
+          logSeq,
+          mode: isBtw ? 'btw' : normalizeMode(opts.mode || defaultModeForDoubt(d)),
           factCheckLevel: opts.factCheckLevel || lesson.factCheckLevel || 'Notice',
           q: question,
           a: '',
@@ -709,11 +1292,15 @@
         d.turns.push(turn);
       }
 
+      if (!d.title) {
+        d.title = generateShortTitle(turn.q, d.anchor);
+      }
+
       broadcastForLesson(lesson.id);
 
       try {
         const saved = await save(lesson, {
-          sourceText: opts.sourceText,
+          sourceText: isBtw ? null : opts.sourceText,
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: opts.snapshotUrl,
@@ -745,13 +1332,14 @@
         turnId: turn.id,
         attempt: turn.attempt,
         mode: turn.mode,
+        kind: isBtw ? 'btw' : 'normal',
         factCheckLevel: turn.factCheckLevel || lesson.factCheckLevel || 'Notice',
         doubtLogTokenBudget: Number(state.settings.doubtLogTokenBudget || 70000),
         question: turn.q,
-        source: lesson.source,
-        snapshotFile: d.snapshotFile || null,
-        path: pathOf(lesson, d),
-        anchor: d.anchor,
+        source: isBtw ? null : lesson.source,
+        snapshotFile: isBtw ? null : (d.snapshotFile || null),
+        path: isBtw ? (d.parent ? pathOf(lesson, d) : []) : pathOf(lesson, d),
+        anchor: isBtw ? null : d.anchor,
         history,
         model: turn.model,
         effort: turn.effort || '',
@@ -868,6 +1456,8 @@
 
     function removeTab(tabId) {
       tabs.delete(tabId);
+      pageTextByTab.delete(tabId);
+      aiAnswersByTab.delete(tabId);
       draftsByTab.delete(tabId);
       missingByTab.delete(tabId);
       foundByTabFrame.delete(tabId);
@@ -875,6 +1465,7 @@
       for (const k of [...doubtSurface.keys()]) if (k.startsWith(prefix)) doubtSurface.delete(k);
       for (const k of [...followupDrafts.keys()]) if (k.startsWith(prefix)) followupDrafts.delete(k);
       for (const k of [...openState.keys()]) if (k.startsWith(prefix)) openState.delete(k);
+      for (const k of [...activeTabByGroup.keys()]) if (k.startsWith(prefix)) activeTabByGroup.delete(k);
     }
 
     // ---------- Message router (strict sender trust boundary) ----------
@@ -969,8 +1560,19 @@
             if (d && (!msg.draftId || d.id === msg.draftId)) {
               if (typeof msg.text === 'string') d.text = msg.text;
               if (msg.caret !== undefined) d.caret = msg.caret;
+              let changed = false;
+              if (msg.kind !== undefined) {
+                d.kind = msg.kind === 'btw' ? 'btw' : 'normal';
+                if (d.kind === 'btw') d.mode = 'btw';
+                else if (d.mode === 'btw') d.mode = 'full';
+                changed = true;
+              }
               if (msg.mode !== undefined) {
                 d.mode = normalizeMode(msg.mode);
+                d.kind = d.mode === 'btw' ? 'btw' : 'normal';
+                changed = true;
+              }
+              if (changed) {
                 broadcastTab(msg.tabId);
                 broadcastPanels(msg.tabId);
               }
@@ -987,33 +1589,128 @@
             return { ok: true };
           }
           case 'panel.askDraft':
-            return askDraft(msg.tabId, msg.question, msg.mode);
+            return askDraft(msg.tabId, msg.question, msg.mode, msg.kind);
+          case 'panel.holdDraft':
+            return holdDraft(msg.tabId, msg.question, msg.mode, msg.kind);
+          case 'panel.editHeld':
+            return editHeld(msg.lessonId, msg.doubtId, msg.question, msg.mode);
+          case 'panel.dropHeld':
+            return dropHeld(msg.lessonId, msg.doubtId);
+          case 'panel.sendHeld':
+            return sendHeld(msg.tabId, msg.lessonId, msg.doubtId, { question: msg.question, mode: msg.mode, surface: msg.surface });
+          case 'panel.sendAllHeld':
+            return sendAllHeld(msg.tabId, msg.lessonId);
+          case 'panel.deleteDoubt':
+            return deleteSubtree(msg.lessonId, msg.doubtId, { isBtwClose: false });
+          case 'panel.closeBtw':
+            return deleteSubtree(msg.lessonId, msg.doubtId, { isBtwClose: true });
+          case 'panel.undoDelete':
+            return undoDelete(msg.lessonId, msg.undoId);
+          case 'panel.dismissUndo':
+            return dismissUndo(msg.lessonId, msg.undoId);
+          case 'panel.keepBtw':
+            return keepBtw(msg.lessonId, msg.doubtId, msg.tabId);
+          case 'panel.startBtwDraft': {
+            const tab = tabs.get(msg.tabId);
+            if (!tab) return { ok: false };
+            const anchor = msg.anchor || {
+              kind: 'whole-source',
+              quote: '',
+              label: 'Standalone /btw',
+              paragraph: '',
+            };
+            return createDraftForTab(msg.tabId, {
+              anchor,
+              parentId: msg.parentId || null,
+              lessonId: msg.lessonId || null,
+              surface: msg.surface || 'panel',
+              kind: 'btw',
+              mode: 'btw',
+              source: { url: tab.url, title: tab.title },
+              sourceKey: tab.sourceKey,
+              pageText: '',
+            });
+          }
+          case 'panel.captureWholeSource': {
+            const tab = tabs.get(msg.tabId);
+            if (!tab) return { ok: false };
+            const anchor = {
+              kind: 'whole-source',
+              quote: tab.title || tab.url,
+              label: 'Whole Source',
+              paragraph: '',
+            };
+            return createDraftForTab(msg.tabId, {
+              anchor,
+              surface: msg.surface || (state.settings.alwaysSidePanel ? 'panel' : 'inline'),
+              source: { url: tab.url, title: tab.title },
+              sourceKey: tab.sourceKey,
+              pageText: pageTextByTab.get(msg.tabId) || '',
+            });
+          }
+          case 'panel.captureWholeAnswer': {
+            const tab = tabs.get(msg.tabId);
+            if (!tab) return { ok: false };
+            if (msg.parentId && msg.lessonId) {
+              const lesson = cache.get(msg.lessonId);
+              const parent = byId(lesson, msg.parentId);
+              if (!lesson || !parent) return { ok: false };
+              const turn = msg.turnId
+                ? (parent.turns || []).find((t) => t.id === msg.turnId)
+                : [...(parent.turns || [])].reverse().find((t) => t.a);
+              const fullText = String(turn?.a || '').trim();
+              const excerpt = fullText.replace(/\s+/g, ' ').slice(0, 120) || 'Whole Tutor answer';
+              const anchor = {
+                kind: 'whole-answer',
+                quote: excerpt,
+                paragraph: fullText,
+                label: `Whole Tutor answer (Doubt ${labelOf(lesson, parent)})`,
+                answerId: turn?.id || parent.id,
+              };
+              return createDraftForTab(msg.tabId, {
+                anchor,
+                parentId: parent.id,
+                lessonId: lesson.id,
+                surface: msg.surface || 'panel',
+                source: { url: tab.url, title: tab.title },
+                sourceKey: tab.sourceKey,
+                pageText: null,
+              });
+            }
+            const answers = aiAnswersByTab.get(msg.tabId) || [];
+            const chosen = msg.answerId != null
+              ? answers.find((a) => String(a.answerId) === String(msg.answerId))
+              : (msg.answerIndex != null ? answers[Number(msg.answerIndex)] : answers[answers.length - 1]);
+            const anchor = msg.anchor || (chosen ? {
+              kind: 'whole-answer',
+              quote: chosen.excerpt,
+              paragraph: chosen.fullText,
+              label: chosen.label || `Whole answer #${(chosen.answerIndex ?? 0) + 1}`,
+              answerId: chosen.answerId,
+              answerIndex: chosen.answerIndex,
+            } : null);
+            if (!anchor) return { ok: false, error: 'No AI answer found on this page.' };
+            return createDraftForTab(msg.tabId, {
+              anchor,
+              surface: msg.surface || (state.settings.alwaysSidePanel ? 'panel' : 'inline'),
+              source: { url: tab.url, title: tab.title },
+              sourceKey: tab.sourceKey,
+              pageText: pageTextByTab.get(msg.tabId) || '',
+            });
+          }
           case 'panel.nestedDraft': {
             const lesson = cache.get(msg.lessonId);
             const tab = tabs.get(msg.tabId);
             if (!lesson || !tab) return { ok: false };
-            const parent = msg.parentId ? byId(lesson, msg.parentId) : null;
-            const draft = {
-              id: crypto.randomUUID(),
-              tabId: msg.tabId,
-              frameId: 0,
+            return createDraftForTab(msg.tabId, {
+              anchor: msg.anchor,
               parentId: msg.parentId,
               lessonId: lesson.id,
-              anchor: msg.anchor,
+              surface: 'panel',
               source: { url: tab.url, title: tab.title },
               sourceKey: tab.sourceKey,
-              sourceText: null,
-              text: '',
-              caret: null,
-              mode: parent ? defaultModeForDoubt(parent) : 'full',
-              surface: 'panel',
-              fallbackReason: null,
-              submitting: false,
-            };
-            draftsByTab.set(msg.tabId, draft);
-            broadcastTab(msg.tabId);
-            broadcastPanels(msg.tabId);
-            return { ok: true, draft };
+              pageText: null,
+            });
           }
           case 'panel.askFollowup': {
             const lesson = cache.get(msg.lessonId);
@@ -1022,7 +1719,9 @@
             const fKey = `${msg.tabId}:${lesson.id}:${d.id}`;
             const prevDraft = followupDrafts.get(fKey);
             followupDrafts.delete(fKey);
-            const mode = normalizeMode(msg.mode || prevDraft?.mode || defaultModeForDoubt(d));
+            const mode = d.kind === 'btw'
+              ? 'btw'
+              : normalizeMode(msg.mode || prevDraft?.mode || defaultModeForDoubt(d));
             return askTurn(lesson, d, msg.question, { mode });
           }
           case 'panel.followupDraftUpdate': {
@@ -1067,9 +1766,23 @@
         case 'cs.ready': {
           const tabUrl = sender.tab.url || msg.url || '';
           const tabTitle = sender.tab.title || msg.title || '';
+          if (senderFrameId === 0 && typeof msg.pageText === 'string' && msg.pageText) {
+            pageTextByTab.set(senderTabId, msg.pageText);
+          }
+          if (senderFrameId === 0 && Array.isArray(msg.aiAnswers)) {
+            aiAnswersByTab.set(senderTabId, msg.aiAnswers);
+          }
           setTabInfo(senderTabId, { url: tabUrl, title: tabTitle, windowId: sender.tab.windowId });
           await loadLessonForTab(senderTabId, tabUrl);
           return { ok: true, frameId: senderFrameId, payload: buildTabPayload(senderTabId, { forPanel: false }) };
+        }
+        case 'cs.aiAnswers': {
+          if (senderFrameId === 0) {
+            if (Array.isArray(msg.aiAnswers)) aiAnswersByTab.set(senderTabId, msg.aiAnswers);
+            if (typeof msg.pageText === 'string' && msg.pageText) pageTextByTab.set(senderTabId, msg.pageText);
+            broadcastPanels(senderTabId);
+          }
+          return { ok: true };
         }
         case 'cs.navigated': {
           // Only top-frame navigation changes the tab's canonical Source URL.
@@ -1090,43 +1803,72 @@
             ? (sender.tab.title || msg.source?.title || canonicalPageUrl)
             : (msg.source?.title || sender.tab.title || canonicalPageUrl);
           const sk = normUrl(canonicalPageUrl);
+          if (senderFrameId === 0 && typeof msg.pageText === 'string' && msg.pageText) {
+            pageTextByTab.set(senderTabId, msg.pageText);
+          }
           setTabInfo(senderTabId, { url: canonicalPageUrl, title: canonicalTitle, windowId: sender.tab.windowId });
-
-          const usePanel = state.settings.alwaysSidePanel || msg.surface === 'panel';
-          const parentLesson = msg.parentId ? (cache.get(msg.lessonId) || cacheBySource.get(sk)) : null;
-          const parentDoubt = (parentLesson && msg.parentId) ? byId(parentLesson, msg.parentId) : null;
-          const inheritedMode = msg.mode
-            ? normalizeMode(msg.mode)
-            : (parentDoubt ? defaultModeForDoubt(parentDoubt) : 'full');
-          const draft = {
-            id: crypto.randomUUID(),
-            tabId: senderTabId,
+          return createDraftForTab(senderTabId, {
             frameId: senderFrameId,
             parentId: msg.parentId || null,
             lessonId: msg.lessonId || null,
             anchor: msg.anchor,
+            groupKey: msg.groupKey,
             source: { url: canonicalPageUrl, title: canonicalTitle },
             sourceKey: sk,
-            sourceText: msg.pageText || '',
-            text: '',
-            caret: null,
-            mode: inheritedMode,
-            surface: usePanel ? 'panel' : 'inline',
-            fallbackReason: state.settings.alwaysSidePanel ? 'setting' : (msg.fallbackReason || null),
-            submitting: false,
-          };
-          draftsByTab.set(senderTabId, draft);
-          broadcastTab(senderTabId);
-          broadcastPanels(senderTabId);
-          return { ok: true, draft, usePanel };
+            pageText: msg.pageText || '',
+            mode: msg.mode,
+            kind: msg.kind,
+            surface: msg.surface,
+            fallbackReason: msg.fallbackReason,
+          });
+        }
+        case 'cs.newDoubtOnLine': {
+          const lesson = cache.get(msg.lessonId);
+          const refDoubt = byId(lesson, msg.doubtId);
+          const tab = tabs.get(senderTabId);
+          if (!lesson || !refDoubt || !tab) return { ok: false };
+          const anchor = refDoubt.anchor;
+          const groupKey = msg.groupKey || passageKeyOf(anchor);
+          return createDraftForTab(senderTabId, {
+            frameId: senderFrameId,
+            parentId: null,
+            lessonId: lesson.id,
+            anchor,
+            groupKey,
+            source: { url: tab.url, title: tab.title },
+            sourceKey: tab.sourceKey,
+            pageText: msg.pageText || pageTextByTab.get(senderTabId) || '',
+            surface: state.settings.alwaysSidePanel ? 'panel' : 'inline',
+          });
+        }
+        case 'cs.selectGroupTab': {
+          if (msg.lessonId && msg.groupKey && msg.tabValue) {
+            activeTabByGroup.set(`${senderTabId}:${msg.lessonId}:${msg.groupKey}`, msg.tabValue);
+            if (msg.tabValue !== '__draft__') {
+              openState.set(`${senderTabId}:${msg.lessonId}:${msg.tabValue}`, true);
+            }
+            broadcastTab(senderTabId);
+          }
+          return { ok: true };
         }
         case 'cs.draftUpdate': {
           const d = draftsByTab.get(senderTabId);
           if (d && (!msg.draftId || d.id === msg.draftId)) {
             if (typeof msg.text === 'string') d.text = msg.text;
             if (msg.caret !== undefined) d.caret = msg.caret;
+            let changed = false;
+            if (msg.kind !== undefined) {
+              d.kind = msg.kind === 'btw' ? 'btw' : 'normal';
+              if (d.kind === 'btw') d.mode = 'btw';
+              else if (d.mode === 'btw') d.mode = 'full';
+              changed = true;
+            }
             if (msg.mode !== undefined) {
               d.mode = normalizeMode(msg.mode);
+              d.kind = d.mode === 'btw' ? 'btw' : 'normal';
+              changed = true;
+            }
+            if (changed) {
               broadcastTab(senderTabId);
               broadcastPanels(senderTabId);
             }
@@ -1146,8 +1888,26 @@
           const d = draftsByTab.get(senderTabId);
           if (d && typeof msg.text === 'string') d.text = msg.text;
           if (d && msg.mode !== undefined) d.mode = normalizeMode(msg.mode);
-          return askDraft(senderTabId, msg.question ?? msg.text, msg.mode);
+          if (d && msg.kind !== undefined) d.kind = msg.kind === 'btw' ? 'btw' : 'normal';
+          return askDraft(senderTabId, msg.question ?? msg.text, msg.mode, msg.kind);
         }
+        case 'cs.holdDraft': {
+          const d = draftsByTab.get(senderTabId);
+          if (d && typeof msg.text === 'string') d.text = msg.text;
+          if (d && msg.mode !== undefined) d.mode = normalizeMode(msg.mode);
+          if (d && msg.kind !== undefined) d.kind = msg.kind === 'btw' ? 'btw' : 'normal';
+          return holdDraft(senderTabId, msg.question ?? msg.text, msg.mode, msg.kind);
+        }
+        case 'cs.deleteDoubt':
+          return deleteSubtree(msg.lessonId, msg.doubtId, { isBtwClose: false });
+        case 'cs.closeBtw':
+          return deleteSubtree(msg.lessonId, msg.doubtId, { isBtwClose: true });
+        case 'cs.undoDelete':
+          return undoDelete(msg.lessonId, msg.undoId);
+        case 'cs.dismissUndo':
+          return dismissUndo(msg.lessonId, msg.undoId);
+        case 'cs.keepBtw':
+          return keepBtw(msg.lessonId, msg.doubtId, senderTabId);
         case 'cs.followupDraftUpdate': {
           if (msg.lessonId && msg.doubtId) {
             const fKey = `${senderTabId}:${msg.lessonId}:${msg.doubtId}`;
@@ -1171,7 +1931,9 @@
           const fKey = `${senderTabId}:${lesson.id}:${d.id}`;
           const prev = followupDrafts.get(fKey);
           followupDrafts.delete(fKey);
-          const mode = normalizeMode(msg.mode || prev?.mode || defaultModeForDoubt(d));
+          const mode = d.kind === 'btw'
+            ? 'btw'
+            : normalizeMode(msg.mode || prev?.mode || defaultModeForDoubt(d));
           return askTurn(lesson, d, msg.question, { mode });
         }
         case 'cs.retryTurn': {
@@ -1256,7 +2018,11 @@
           const nextMissing = new Set();
           if (lesson) {
             for (const d of lesson.doubts || []) {
-              if (!d.parent && !unionFound.has(d.id)) nextMissing.add(d.id);
+              if (d.parent) continue;
+              if (d.status === 'deleted' || d.status === 'held') continue;
+              if (d.anchor?.kind === 'whole-source') continue;
+              if (d.kind === 'btw' && (!d.anchor?.quote || d.anchor?.kind === 'whole-source')) continue;
+              if (!unionFound.has(d.id)) nextMissing.add(d.id);
             }
           } else {
             for (const id of msg.missing || []) {
@@ -1294,6 +2060,11 @@
           env.sendToPanels({ type: 'ds.focusDoubt', tabId: senderTabId, doubtId: msg.doubtId });
           return { ok: true };
         }
+        case 'cs.focusHeld': {
+          broadcastPanels(senderTabId);
+          env.sendToPanels({ type: 'ds.focusHeld', tabId: senderTabId, doubtId: msg.doubtId });
+          return { ok: true };
+        }
       }
       return { ok: false };
     }
@@ -1324,5 +2095,5 @@
     };
   }
 
-  globalThis.DSCoordinator = { createCoordinator };
+  globalThis.DSCoordinator = { createCoordinator, generateShortTitle, passageKeyOf, parseBtwPrefix };
 })();

@@ -117,6 +117,14 @@ function formatShortSources(sources) {
 
 function anchorBlock(anchor) {
   if (!anchor) return '';
+  if (anchor.kind === 'whole-source') return '';
+  if (anchor.kind === 'whole-answer') {
+    const parts = [];
+    if (anchor.label) parts.push(`Anchor: ${clip(anchor.label, 120)}`);
+    const body = anchor.paragraph || anchor.quote || '';
+    if (body) parts.push(`<answer>\n${clip(body, 6000)}\n</answer>`);
+    return parts.join('\n\n');
+  }
   const parts = [];
   if (anchor.paragraph && anchor.paragraph !== anchor.quote) parts.push(`<paragraph>\n${clip(anchor.paragraph, 4000)}\n</paragraph>`);
   parts.push(`<passage>\n${clip(anchor.quote, 2000)}\n</passage>`);
@@ -126,12 +134,17 @@ function anchorBlock(anchor) {
 
 export function labelOf(lesson, d) {
   if (!d) return '';
+  if (d.kind === 'btw') return 'btw';
   const byId = (id) => (lesson?.doubts || []).find((x) => x.id === id) || null;
   const parts = [];
   const seen = new Set();
   for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
     seen.add(x.id);
-    parts.unshift(x.seq || 1);
+    if (x.kind === 'btw') {
+      parts.unshift('btw');
+    } else {
+      parts.unshift(x.seq || 1);
+    }
   }
   return parts.join('.');
 }
@@ -158,7 +171,24 @@ export function ancestorIdsOf(lesson, d) {
   return ids;
 }
 
-// Collect all non-deleted, non-Btw completed Turns across a Lesson in strict creation order.
+function hasExcludedAncestor(lesson, d) {
+  const byId = (id) => (lesson?.doubts || []).find((x) => x.id === id) || null;
+  const seen = new Set();
+  for (let x = d; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
+    seen.add(x.id);
+    if (x.status === 'deleted' || x.status === 'held' || x.kind === 'btw') return true;
+  }
+  return false;
+}
+
+// Return all Doubts eligible for Markdown exports and revision summaries
+// (excludes deleted, held, and /btw Doubts and their subtrees).
+export function collectExportableDoubts(lesson) {
+  if (!lesson || !Array.isArray(lesson.doubts)) return [];
+  return lesson.doubts.filter((d) => d && !hasExcludedAncestor(lesson, d));
+}
+
+// Collect all non-deleted, non-held, non-Btw completed Turns across a Lesson in strict creation order.
 // Never includes raw tool output or Tutor thinking.
 export function collectDoubtLogEntries(lesson, { excludeTurnId = null } = {}) {
   const entries = [];
@@ -166,10 +196,14 @@ export function collectDoubtLogEntries(lesson, { excludeTurnId = null } = {}) {
 
   let order = 0;
   for (const d of lesson.doubts) {
-    if (!d || d.status === 'deleted' || d.kind === 'btw') continue;
+    if (!d || hasExcludedAncestor(lesson, d)) continue;
     const label = labelOf(lesson, d);
     const thread = threadChainOf(lesson, d);
-    const passage = clip(d.anchor?.quote || '', 300);
+    const passage = d.anchor?.kind === 'whole-source'
+      ? `Whole Source: ${clip(d.anchor?.quote || lesson.source?.title || '', 240)}`
+      : d.anchor?.kind === 'whole-answer'
+        ? `Whole answer: ${clip(d.anchor?.quote || d.anchor?.label || '', 240)}`
+        : clip(d.anchor?.quote || '', 300);
     const turns = Array.isArray(d.turns) ? d.turns : [];
 
     turns.forEach((t, turnIndex) => {
@@ -293,6 +327,51 @@ export function stripCacheMarkers(blocks) {
   });
 }
 
+function buildBtwSubtreeEntries(lesson, doubt, { history = [], excludeTurnId = null } = {}) {
+  const out = [];
+  if (lesson && doubt) {
+    const byId = (id) => (lesson.doubts || []).find((x) => x.id === id) || null;
+    const chain = [];
+    const seen = new Set();
+    for (let x = doubt.parent ? byId(doubt.parent) : null; x && !seen.has(x.id); x = x.parent ? byId(x.parent) : null) {
+      seen.add(x.id);
+      if (x.kind === 'btw' && x.status !== 'deleted') chain.unshift(x);
+    }
+    chain.push(doubt);
+    for (const node of chain) {
+      if (node.status === 'deleted' || node.kind !== 'btw') continue;
+      (node.turns || []).forEach((t, idx) => {
+        if (!t || (excludeTurnId && t.id === excludeTurnId)) return;
+        if ((t.st !== 'done' && t.st !== 'stopped') || !t.a) return;
+        const parsed = t.takeaway ? { text: t.a, takeaway: t.takeaway } : parseTakeaway(t.a);
+        out.push({
+          entryId: `${node.id}:${t.id || idx}`,
+          doubtId: node.id,
+          turnId: t.id || String(idx),
+          turnIndex: idx,
+          q: clip(t.q, 2000),
+          a: clip(parsed.text, 8000),
+          takeaway: clip(parsed.takeaway || '', 400),
+        });
+      });
+    }
+    return out;
+  }
+  (history || []).forEach((t, idx) => {
+    if (!t.a) return;
+    out.push({
+      entryId: `btw-hist:${idx}`,
+      doubtId: null,
+      turnId: String(idx),
+      turnIndex: idx,
+      q: clip(t.q, 2000),
+      a: clip(t.a, 8000),
+      takeaway: '',
+    });
+  });
+  return out;
+}
+
 function buildThreadPathEntries(lesson, doubt, { path = [], history = [], excludeTurnId = null } = {}) {
   const out = [];
   if (lesson && doubt) {
@@ -305,7 +384,7 @@ function buildThreadPathEntries(lesson, doubt, { path = [], history = [], exclud
     }
     chain.push(doubt);
     for (const node of chain) {
-      if (node.status === 'deleted') continue;
+      if (node.status === 'deleted' || node.status === 'held') continue;
       const label = labelOf(lesson, node);
       const thread = threadChainOf(lesson, node);
       const passage = clip(node.anchor?.quote || '', 300);
@@ -380,6 +459,15 @@ function buildTailText({
   hasParent = false,
 }) {
   const parts = [];
+  if (mode === 'btw') {
+    parts.push('Focus: answering a standalone /btw side question. Use only your standing rules and student preferences — no Source, no Doubt log, and no Lesson library.');
+    if (includeAnchor && hasParent && anchor?.quote) {
+      parts.push(`The line from your earlier /btw answer that the student paused on:\n\n<passage>\n${clip(anchor.quote, 2000)}\n</passage>`);
+    }
+    parts.push(`Student's question: ${question}`);
+    return parts.join('\n\n');
+  }
+
   if (mode === 'thread') {
     parts.push(`Focus: answering in thread ${thread || label || '1'} (Doubt ${label || '1'}) using only the Source and this thread's Path.`);
   } else {
@@ -388,10 +476,20 @@ function buildTailText({
   parts.push(`Fact-check level: ${factCheckLevel || 'Notice'}`);
 
   if (includeAnchor && anchor) {
-    const intro = hasParent
-      ? "The passage from the tutor's answer above that the student paused on:"
-      : 'The passage the student paused on:';
-    parts.push(`${intro}\n\n${anchorBlock(anchor)}`);
+    if (anchor.kind === 'whole-source') {
+      parts.push('The student is asking about the entire Source above.');
+    } else if (anchor.kind === 'whole-answer') {
+      const intro = hasParent
+        ? "The student is asking about this entire Tutor answer above:"
+        : 'The student is asking about this entire AI answer:';
+      const ab = anchorBlock(anchor);
+      parts.push(ab ? `${intro}\n\n${ab}` : intro);
+    } else {
+      const intro = hasParent
+        ? "The passage from the tutor's answer above that the student paused on:"
+        : 'The passage the student paused on:';
+      parts.push(`${intro}\n\n${anchorBlock(anchor)}`);
+    }
   }
 
   if (collapsedCurrentThread.length) {
@@ -411,7 +509,9 @@ function hashPrefix(obj) {
 }
 
 // Assemble full cache-first content blocks for a cold/rebuilt Turn.
-// Order: Source snapshot -> append-only Doubt log (or Path in 'thread' mode) [single 1h bookmark] -> uncached tail.
+// Order:
+//   - Normal/thread: Source snapshot -> append-only Doubt log (or Path in 'thread' mode) [single 1h bookmark] -> uncached tail.
+//   - /btw: zero Source, zero Doubt log, zero library references -> only prior /btw subtree turns (if any) + question tail.
 export function buildPromptPayload({
   lesson = null,
   doubt = null,
@@ -423,12 +523,50 @@ export function buildPromptPayload({
   history = [],
   question = '',
   mode = 'full',
+  kind = null,
   factCheckLevel = 'Notice',
   tokenBudget = DEFAULT_TOKEN_BUDGET,
   excludeTurnId = null,
   disableCacheMarkers = false,
 } = {}) {
-  const normalizedMode = mode === 'thread' ? 'thread' : 'full';
+  const isBtw = mode === 'btw' || kind === 'btw' || doubt?.kind === 'btw';
+  const normalizedMode = isBtw ? 'btw' : (mode === 'thread' ? 'thread' : 'full');
+
+  if (normalizedMode === 'btw') {
+    const btwEntries = buildBtwSubtreeEntries(lesson, doubt, { history, excludeTurnId });
+    const hasBtwParent = !!(doubt?.parent && lesson?.doubts?.find((x) => x.id === doubt.parent)?.kind === 'btw');
+    const blocks = btwEntries.map((e) => ({
+      type: 'text',
+      text: `[Earlier in this /btw]\nStudent: ${e.q}\nTutor: ${e.a}`,
+    }));
+    blocks.push({
+      type: 'text',
+      text: buildTailText({
+        label: 'btw',
+        thread: 'btw',
+        mode: 'btw',
+        anchor: hasBtwParent ? (anchor || doubt?.anchor || null) : null,
+        question,
+        includeAnchor: hasBtwParent,
+        hasParent: hasBtwParent,
+      }),
+    });
+    const entryStates = btwEntries.map((e) => ({ entryId: e.entryId, collapsed: false }));
+    return {
+      contentBlocks: blocks,
+      mode: 'btw',
+      sourceHash: 'btw-isolated',
+      prefixSignature: hashPrefix({ mode: 'btw', entryStates }),
+      entryStates,
+      seenEntryIds: btwEntries.map((e) => e.entryId),
+      collapsedIds: [],
+      collapsedSet: new Set(),
+      collapseChanged: false,
+      totalLogTokens: 0,
+      entries: btwEntries,
+    };
+  }
+
   const effectiveSource = source || lesson?.source || {};
   const effectiveAnchor = anchor || doubt?.anchor || null;
   const label = doubt ? labelOf(lesson, doubt) : '1';
@@ -564,12 +702,32 @@ export function buildWarmFollowupBlocks({
   doubt = null,
   question = '',
   mode = 'full',
+  kind = null,
   factCheckLevel = 'Notice',
   seenEntryIds = new Set(),
   collapsedSet = new Set(),
   excludeTurnId = null,
 } = {}) {
-  const normalizedMode = mode === 'thread' ? 'thread' : 'full';
+  const isBtw = mode === 'btw' || kind === 'btw' || doubt?.kind === 'btw';
+  const normalizedMode = isBtw ? 'btw' : (mode === 'thread' ? 'thread' : 'full');
+  if (normalizedMode === 'btw') {
+    return {
+      contentBlocks: [{
+        type: 'text',
+        text: buildTailText({
+          label: 'btw',
+          thread: 'btw',
+          mode: 'btw',
+          anchor: null,
+          question,
+          includeAnchor: false,
+          hasParent: false,
+        }),
+      }],
+      deltaEntryStates: [],
+    };
+  }
+
   const label = doubt ? labelOf(lesson, doubt) : '1';
   const thread = doubt ? threadChainOf(lesson, doubt) : '1';
   const blocks = [];

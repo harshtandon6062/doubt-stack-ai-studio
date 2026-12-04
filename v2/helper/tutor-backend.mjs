@@ -21,7 +21,9 @@ import {
   stripCacheMarkers,
 } from './prompt.mjs';
 
-const TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
+export const DEFAULT_TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
+export const BTW_TOOLS = 'WebSearch,WebFetch';
+const TOOLS = DEFAULT_TOOLS;
 const DEFAULT_SETTINGS = {
   permissions: {
     allow: ['WebSearch'],
@@ -66,14 +68,15 @@ export function buildClaudeEnv(baseEnv = process.env) {
   };
 }
 
-export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS } = {}) {
+export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS, tools = TOOLS } = {}) {
   const resolvedModel = normalizeModel(model);
   const resolvedEffort = normalizeEffort(effort);
+  const resolvedTools = typeof tools === 'string' ? tools : TOOLS;
   const args = [
     '-p',
     '--restricted',
     '--strict-mcp-config',
-    '--tools', TOOLS,
+    '--tools', resolvedTools,
     '--system-prompt', systemPrompt,
     '--input-format', 'stream-json',
     '--output-format', 'stream-json',
@@ -106,21 +109,21 @@ export function createTutorBackend({
     rec.emit({ ...base, ...ev });
   }
 
-  function spawnFor(key, { cwd, model, effort, systemPrompt }, emit) {
-    const args = claudeArgs({ model, effort, systemPrompt });
+  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS }, emit) {
+    const args = claudeArgs({ model, effort, systemPrompt, tools });
     const t0 = Date.now();
     const isJsScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
     const bin = isJsScript ? process.execPath : claudePath;
     const spawnArgs = isJsScript ? [claudePath, ...args] : args;
     const child = spawn(bin, spawnArgs, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
-      key, child, cwd, model, effort, systemPrompt,
+      key, child, cwd, model, effort, systemPrompt, tools,
       warmMeta: null,
       busy: false, turn: null, pending: new Map(),
       lastUsed: t0, spawnedAt: t0, emit, stderr: '',
     };
     live.set(key, rec);
-    log(`spawn ${key} pid=${child.pid} model=${model} effort=${effort || 'default'} cwd=${cwd}`);
+    log(`spawn ${key} pid=${child.pid} model=${model} effort=${effort || 'default'} tools=${tools} cwd=${cwd}`);
 
     child.stderr.on('data', (d) => { rec.stderr = (rec.stderr + d).slice(-4000); });
     child.on('error', (e) => {
@@ -177,6 +180,7 @@ export function createTutorBackend({
       model: oldRec.model,
       effort: oldRec.effort,
       systemPrompt: oldRec.systemPrompt,
+      tools: oldRec.tools,
     }, emit);
 
     let content;
@@ -395,6 +399,7 @@ export function createTutorBackend({
       const model = normalizeModel(req.model);
       const effort = normalizeEffort(req.effort);
       const systemPrompt = req.systemPrompt ?? TUTOR_PROMPT;
+      const tools = typeof req.tools === 'string' ? req.tools : TOOLS;
 
       let rec = live.get(req.key);
       if (rec?.busy) {
@@ -407,7 +412,7 @@ export function createTutorBackend({
         });
       }
       if (rec) {
-        const settingsChanged = rec.model !== model || rec.effort !== effort || rec.systemPrompt !== systemPrompt;
+        const settingsChanged = rec.model !== model || rec.effort !== effort || rec.systemPrompt !== systemPrompt || rec.tools !== tools || rec.cwd !== req.cwd;
         const prefixInvalidated = typeof req.canReuseWarm === 'function' && !req.canReuseWarm(rec.warmMeta);
         if (settingsChanged || prefixInvalidated) {
           kill(req.key, settingsChanged ? 'settings or preferences changed' : 'prefix changed');
@@ -418,7 +423,7 @@ export function createTutorBackend({
       const warm = !!rec;
       if (!rec) {
         evictIfNeeded();
-        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt }, emit);
+        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools }, emit);
       }
       rec.emit = emit;
 
