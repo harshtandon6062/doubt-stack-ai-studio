@@ -86,7 +86,7 @@ Harsh's [manual Wikipedia report](manual-idle-report-2026-12-04.md) confirms rea
 
 **Version 0.0.3's idle fix is now confirmed:** Harsh reports that the error is fixed, and a subsequent real Chrome check passed after 36 seconds without a worker debugger. The worker restarted, the same iframe and exact draft remained, and further trusted typing worked. [Result](frame-idle-observations.json). The earlier local browser startup failures are documented as history in the report.
 
-**Version 0.0.4 corrects streaming scroll compensation.** Harsh narrowed the flicker to fast scrolling toward the growing answer's bottom. The old handler pinned that edge as soon as a sliver of the following paragraph became visible, forcing the reader downward. It could also animate repeated corrections on pages with smooth scrolling. It now waits until the card's bottom passes the viewport's middle reading line and applies necessary corrections instantly. Fast-scroll tests pass with two actual cards on Wikipedia and a smooth-scrolling fixture; stationary text below the card also stays steady on that fixture. [Diagnosis, before/after evidence and narrow retest](stream-scroll-report-2026-12-04.md). Harsh's visible-flicker confirmation is still pending.
+**Version 0.0.4's streaming fix is now manually confirmed on Wikipedia.** Harsh narrowed the flicker to fast scrolling toward the growing answer's bottom. The old handler pinned that edge as soon as a sliver of the following paragraph became visible, forcing the reader downward. It could also animate repeated corrections on pages with smooth scrolling. It now waits until the card's bottom passes the viewport's middle reading line and applies necessary corrections instantly. Fast-scroll tests pass with two actual cards on Wikipedia and a smooth-scrolling fixture; stationary text below the card also stays steady on that fixture. In response to the narrow retest request, Harsh confirmed that the flicker is fixed. [Diagnosis and before/after evidence](stream-scroll-report-2026-12-04.md).
 
 ## Decision still pending after the live report
 
@@ -96,9 +96,9 @@ Resizing and ordinary keyboard work look viable. Reinsertion is the unresolved c
 
 This is **not a resolved decision**. Ticket 22 stays claimed pending the remaining frame interaction comparison and Harsh's choice. The 2 Dec Shadow DOM fix restores the previous editor and caret after the probe's Remove button takes focus; it does not remove the frame reload gap.
 
-## Retry the corrected prototype
+## Continue the surface comparison
 
-In `chrome://extensions`, reload this prototype (it should show version **0.0.4**), then reload Wikipedia. Open a second card below the one streaming a long answer and repeat the fast scroll toward the upper answer's bottom. Confirm whether visible flicker is gone. Manual Wikipedia copying, both removal tests and the idle fix are already confirmed and need no repetition. Other-site frame interactions remain incomplete. Repeating this frame path in the policy-blocked `@Browser` session cannot supply that evidence.
+The current prototype is version **0.0.4**. Manual Wikipedia copying, both removal/caret tests, the idle fix and the streaming-flicker fix are confirmed; that narrow retest is complete. Remaining frame interactions on Claude, ChatGPT, Gmail and a real Claude artifact still need comparison before the final surface choice. Keep the earlier automated fast frame-reload typing gap in the tradeoff. Repeating this frame path in the policy-blocked `@Browser` session cannot supply the missing frame evidence.
 
 A stalled frame now reports **Host connected**, **frame load event**, and **card connected**, plus a timeout or disconnected-port message. Copy that status if it still fails. Inside the frame, a startup message shows whether its scripts began running. Neither the outer load event nor the existence of the shell proves the card scripts connected.
 

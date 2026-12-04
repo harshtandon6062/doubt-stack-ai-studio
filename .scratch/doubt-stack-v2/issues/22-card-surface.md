@@ -97,3 +97,9 @@ Harsh clarified the streaming trigger: growth initially goes down normally; a fa
 Real Chrome 158.0.8127.88 checks pass: two actual cards on Wikipedia, a two-card smooth-scrolling fixture, and stationary reading below a growing card on that fixture. The Wikipedia frame grew 3,280 px with **zero forced page scrolling** after the fast gesture; the stationary paragraph on the fixture stayed within 0 px. These are short geometry regressions, not proof that Harsh's visible flicker is eliminated on every page. [Diagnosis, raw evidence and narrow retest](../prototypes/card-surface/stream-scroll-report-2026-12-04.md).
 
 **Next:** reload extension 0.0.4 and Wikipedia, then repeat the fast-scroll gesture with a second card below the streaming one. Copying, removal and idle checks need no repetition for this report. Keep ticket 22 claimed pending that observation, the remaining site comparison and Harsh's surface choice.
+
+### Wikipedia streaming fix confirmed manually, 4 Dec 2026
+
+In response to the version 0.0.4 fast-scroll retest request, Harsh confirmed: **"yes it's fixed"**. The reported Wikipedia streaming flicker is now manually confirmed fixed, alongside the already-confirmed idle disconnect fix. This completes that narrow retest; no further Wikipedia copying, idle or end/middle-caret removal repetition is requested.
+
+The remaining frame interaction comparison on Claude, ChatGPT, Gmail and a real Claude artifact, the previously observed fast frame-reload typing gap, and the final surface decision are separate. This confirmation does not establish new results on those sites or choose the surface. Keep ticket 22 claimed pending the remaining comparison and Harsh's choice. [Updated streaming report](../prototypes/card-surface/stream-scroll-report-2026-12-04.md).
