@@ -51,6 +51,7 @@ function inspectContent(content) {
         type: b?.type || 'text',
         text: typeof b?.text === 'string' ? b.text : '',
         cache_control: b?.cache_control ? { ...b.cache_control } : null,
+        ...(b?.type === 'image' ? { mediaType: b.source?.media_type || '', sourceType: b.source?.type || '', dataLength: String(b.source?.data || '').length } : {}),
       }))
     : [{ index: 0, type: 'text', text: String(content ?? ''), cache_control: null }];
   const cacheMarkers = blocks
@@ -224,10 +225,17 @@ async function runTurn(content) {
     const takeaway = takeawayMatch
       ? takeawayMatch[1].trim()
       : `Core point for "${q || 'this passage'}".`;
+    // Picture Anchors: acknowledge inline image blocks and answer the one-line title request.
+    const images = inspected.blocks.filter((b) => b.type === 'image');
+    const imageNote = images.length
+      ? ` Saw ${images.length} inline image block(s) (${images.map((b) => `${b.mediaType} ${b.sourceType} ${b.dataLength} chars`).join(', ')}).`
+      : '';
+    const wantsTitle = /write "Picture title: </.test(tailText);
     chunks = [
       `Tutor answer (turn ${turnCount}, ${cwdName}): `,
       `regarding "${q}". `,
-      `This second sentence gives a clear anchor for nested doubts.${padStr}`,
+      `This second sentence gives a clear anchor for nested doubts.${padStr}${imageNote}`,
+      ...(wantsTitle ? [`\n\nPicture title: Fake ${/a frame of a video/.test(tailText) ? 'video still' : 'figure'} from turn ${turnCount}`] : []),
       `\n\nTakeaway: ${takeaway}`,
     ];
   }

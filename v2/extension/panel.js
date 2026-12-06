@@ -165,6 +165,7 @@
     q.textContent = anchor?.kind === 'whole-source' ? qText : `“${qText}”`;
     q.title = qText;
     bar.appendChild(q);
+    globalThis.DSPictureCapture?.decoratePanelAnchor(bar, anchor, currentPayload?.lesson);
     return bar;
   }
 
@@ -852,6 +853,7 @@
 
     const tabId = payload.tab?.id ?? activeTabId;
     pageTitleEl.textContent = payload.tab?.title || payload.tab?.url || 'Open a page and Alt+click any sentence';
+    globalThis.DSPictureCapture?.renderPanelPictures(payload.lesson);
 
     // Quickbar availability
     if (askWholeAnswerBtn) {
@@ -1273,6 +1275,10 @@
       if (tabId === activeTabId && (info.url || info.title)) void refreshState();
     });
   }
+
+  // Picture Anchors: Picture / Snip buttons and saved-picture previews (picture-capture.js).
+  globalThis.DSPictureCapture?.installPanel({ quickbar: $('quickbar'), send, getTabId: () => activeTabId });
+  globalThis.DSPictureCapture?.setPanelRerender(() => render());
 
   void refreshState();
 })();

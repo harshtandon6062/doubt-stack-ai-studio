@@ -2,7 +2,7 @@
 // Holds the authoritative DSCoordinator (native messaging port, Lesson cache, drafts,
 // fallback routing, and strict extension-owned approval gate).
 // Calls sidePanel.open() synchronously inside user-gesture handlers before any await.
-importScripts('source-url.js', 'coordinator.js');
+importScripts('source-url.js', 'coordinator.js', 'picture-capture.js');
 
 const PANEL_URL_PREFIX = chrome.runtime.getURL('panel.html');
 let activeTabId = null;
@@ -50,18 +50,36 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
 
 void coordinator.init();
 
+// Picture Anchors: captureVisibleTab + crop, panel-started picker, saved picture read/rename.
+const pictureService = globalThis.DSPictureCapture.createPictureService({
+  coordinator,
+  isPanelSender: (sender) => {
+    // Same rule as the coordinator: extension-owned panel.html (side panel, or opened as a top-level tab).
+    if (sender?.id && sender.id !== chrome.runtime.id) return false;
+    if (typeof sender?.url !== 'string' || !sender.url.startsWith(PANEL_URL_PREFIX)) return false;
+    if (sender.tab) return typeof sender.tab.url === 'string' && sender.tab.url.startsWith(PANEL_URL_PREFIX) && (sender.frameId ?? 0) === 0;
+    return true;
+  },
+  getActiveTabId: () => activeTabId,
+  captureVisibleTab: (windowId) => chrome.tabs.captureVisibleTab(windowId, { format: 'png' }),
+  cropImage: (dataUrl, box, viewport) => globalThis.DSPictureCapture.cropDataUrl(dataUrl, box, viewport),
+  sendToTab: (tabId, msg) => chrome.tabs.sendMessage(tabId, msg, { frameId: 0 }),
+});
+
 chrome.runtime.onInstalled.addListener(async () => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'ds-ask', title: 'Ask a doubt about “%s”', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'ds-ask-whole-source', title: 'Ask a doubt about the whole Source', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'ds-ask-whole-answer', title: 'Ask a doubt about this whole answer', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'ds-ask-picture', title: 'Ask a doubt about this picture', contexts: ['image', 'video'] });
+    chrome.contextMenus.create({ id: 'ds-snip-picture', title: 'Snip a region and ask a doubt', contexts: ['page', 'image', 'video'] });
   });
   for (const tab of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*', 'file:///*'] })) {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
     }).catch(() => {});
   }
 });
@@ -86,6 +104,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (pictureService.handles(msg)) {
+    pictureService.handle(msg, sender).then(reply);
+    return true;
+  }
   // Open side panel synchronously inside user-gesture messages BEFORE any await!
   if (sender.tab) {
     const tab = sender.tab;
@@ -129,6 +151,8 @@ async function triggerContentCapture(tab, frameId, messageType, via) {
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'ask-selection') void triggerContentCapture(tab, undefined, 'capture-selection', 'shortcut');
+  if (command === 'pick-picture') void triggerContentCapture(tab, 0, 'start-picture-picker', 'shortcut');
+  if (command === 'snip-picture') void triggerContentCapture(tab, 0, 'start-picture-snip', 'shortcut');
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -136,4 +160,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'ds-ask') void triggerContentCapture(tab, info.frameId ?? 0, 'capture-selection', 'context-menu');
   if (info.menuItemId === 'ds-ask-whole-source') void triggerContentCapture(tab, 0, 'capture-whole-source', 'context-menu');
   if (info.menuItemId === 'ds-ask-whole-answer') void triggerContentCapture(tab, info.frameId ?? 0, 'capture-whole-answer', 'context-menu');
+  if (info.menuItemId === 'ds-ask-picture') void triggerContentCapture(tab, 0, 'picture-pick-context', 'context-menu');
+  if (info.menuItemId === 'ds-snip-picture') void triggerContentCapture(tab, 0, 'start-picture-snip', 'context-menu');
 });

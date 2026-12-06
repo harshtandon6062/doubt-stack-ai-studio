@@ -35,3 +35,6 @@ fi
 
 echo "==> Running unpacked-extension Chrome E2E..."
 node "$HERE/e2e-chrome.mjs"
+
+echo "==> Running Picture Anchor Chrome E2E..."
+node "$HERE/e2e-pictures.mjs"

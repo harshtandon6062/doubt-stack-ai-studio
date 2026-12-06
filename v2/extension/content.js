@@ -19,6 +19,7 @@
   const S = globalThis.DSSurface;
   const C = globalThis.DSShadowCard;
   const U = globalThis.DSSourceUrl;
+  const P = globalThis.DSPictureCapture || null; // Picture Anchors (picture-capture.js)
   if (!T || !S || !C) return;
 
   const REMOVAL_LIMIT = 5;
@@ -112,6 +113,20 @@
 
     if (held.length) CSS.highlights.set('doubtstack-held', new Highlight(...held));
     else CSS.highlights.delete('doubtstack-held');
+
+    if (P) {
+      const regionItems = [];
+      for (const [did, rec] of anchorRanges.entries()) {
+        if (rec.kind !== 'picture') continue;
+        regionItems.push({ key: did, el: rec.el, relBox: rec.anchor?.picture?.relBox, label: P.pictureLabel(rec.anchor, currentPayload?.lesson), active: openState[did] !== false });
+      }
+      const dr = currentPayload?.draft;
+      if (dr?.anchor?.kind === 'picture' && !dr.parentId && window === window.top) {
+        const el = P.findPictureElement(dr.anchor);
+        if (el) regionItems.push({ key: '__draft__', el, relBox: dr.anchor.picture.relBox, label: 'New picture', active: true, pending: true });
+      }
+      P.renderRegions(regionItems);
+    }
 
     if (pendingRange && T.rangeAlive(pendingRange) && currentPayload?.draft && !currentPayload.draft.parentId && currentPayload.draft.surface === 'inline') {
       CSS.highlights.set('doubtstack-pending', new Highlight(pendingRange));
@@ -360,6 +375,11 @@
     if (draft?.anchor?.kind === 'whole-answer') {
       return S.resolveAiAnswerBlock(draft.anchor, document);
     }
+    if (draft?.anchor?.kind === 'picture') {
+      if (pendingBlock && pendingBlock.isConnected) return pendingBlock;
+      const el = P?.findPictureElement(draft.anchor);
+      return el ? P.placementBlockFor(el) : null;
+    }
     if (pendingBlock && pendingBlock.isConnected) return pendingBlock;
     if (pendingRange && T.rangeAlive(pendingRange)) {
       const res = S.resolvePlacementBlock(pendingRange);
@@ -440,6 +460,21 @@
         const el = S.resolveAiAnswerBlock(d.anchor, document);
         if (el && el.isConnected) {
           anchorRanges.set(d.id, { range: null, block: el, kind: 'whole-answer' });
+          found.push(d.id);
+        } else {
+          anchorRanges.delete(d.id);
+          missing.push(d.id);
+        }
+        continue;
+      }
+
+      // Picture Anchor: redraw the region over its element (top frame only); missing -> panel fallback.
+      if (d.anchor?.kind === 'picture') {
+        if (window !== window.top) continue;
+        const el = P?.findPictureElement(d.anchor);
+        const block = el ? P.placementBlockFor(el) : null;
+        if (block) {
+          anchorRanges.set(d.id, { range: null, block, kind: 'picture', el, anchor: d.anchor });
           found.push(d.id);
         } else {
           anchorRanges.delete(d.id);
@@ -1052,7 +1087,27 @@
       reply?.({ ok });
       return;
     }
+    if (msg.type === 'start-picture-picker' || msg.type === 'start-picture-snip' || msg.type === 'picture-pick-context') {
+      if (!P || window !== window.top) return;
+      void capturePicture(msg.type === 'start-picture-snip' ? 'snip' : msg.type === 'picture-pick-context' ? 'context' : 'element');
+      reply?.({ ok: true });
+      return;
+    }
   });
+
+  async function capturePicture(mode) {
+    const res = await P.startCapture(mode);
+    if (!res) return;
+    pendingRange = null;
+    pendingBlock = res.block;
+    void send({
+      type: 'cs.capture',
+      surface: 'inline',
+      anchor: res.anchor,
+      source: { url: location.href, title: document.title || location.href },
+      pageText: extractPageText(),
+    });
+  }
 
   // ---------- SPA navigation tracking (top frame only) ----------
   if (window === window.top) {

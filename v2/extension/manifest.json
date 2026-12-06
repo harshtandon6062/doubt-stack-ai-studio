@@ -22,6 +22,7 @@
         "sentence.js",
         "surface.js",
         "shadow-card.js",
+        "picture-capture.js",
         "content.js"
       ],
       "css": ["content.css"],
@@ -32,6 +33,14 @@
     "ask-selection": {
       "suggested_key": { "default": "Alt+Shift+D" },
       "description": "Ask a doubt about the selected text"
+    },
+    "pick-picture": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "Pick a picture, diagram, chart, or video to ask about"
+    },
+    "snip-picture": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Snip a region of the page to ask about"
     }
   }
 }

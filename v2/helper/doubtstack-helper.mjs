@@ -22,6 +22,7 @@ import {
   buildWarmFollowupBlocks,
   stripCacheMarkers,
 } from './prompt.mjs';
+import * as pictures from './pictures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = process.env.DOUBTSTACK_CONFIG || path.join(here, '..', 'config.json');
@@ -222,6 +223,7 @@ async function handle(msg) {
         forDoubtId: msg.forDoubtId,
         url: msg.snapshotUrl,
         title: msg.snapshotTitle,
+        prepare: (disk, incoming, dir) => pictures.persistPendingPictures(incoming, disk, dir),
       });
       return send({
         type: 'saved',
@@ -232,6 +234,17 @@ async function handle(msg) {
         idRemap: res.idRemap,
         snapshot: res.snapshot,
       });
+    }
+    case 'picture.read': {
+      const lesson = await store.load(msg.lessonId);
+      const entry = pictures.findPictureEntry(lesson, { handle: msg.handle });
+      if (!entry) throw new Error(`No picture ${msg.handle} in this Lesson.`);
+      const buf = await pictures.readPicture(store.dirOf(msg.lessonId), entry.path);
+      return send({ type: 'picture', req: msg.req, entry, dataUrl: `data:image/png;base64,${buf.toString('base64')}` });
+    }
+    case 'picture.rename': {
+      const res = await pictures.setPictureTitle(store, msg.lessonId, msg.handle, msg.title, 'student');
+      return send({ type: 'picture', req: msg.req, entry: res.entry, library: res.lesson.library || [] });
     }
     case 'lesson.list':
       return send({ type: 'lessons', req: msg.req, lessons: await store.list(msg.limit) });
@@ -256,6 +269,13 @@ async function handle(msg) {
         ? ''
         : await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
       const factCheckLevel = msg.factCheckLevel || lesson?.factCheckLevel || 'Notice';
+      // Picture Anchors: resolve @pic-N from the library and attach the PNG inline (no Read round trip).
+      const askAnchor = isBtw ? null : pictures.resolvePictureAnchor(msg.anchor || doubt?.anchor, lesson);
+      const pictureHandle = pictures.isPictureAnchor(askAnchor) ? askAnchor.picture.handle : null;
+      const pictureBlock = pictureHandle
+        ? await pictures.buildPictureImageBlock(cwd, askAnchor).catch((e) => { log(`picture read failed: ${e.message}`); return null; })
+        : null;
+      if (msg.anchor?.picture?.dataUrl) msg.anchor = askAnchor;
       const tokenBudget = Number(msg.doubtLogTokenBudget || config.doubtLogTokenBudget || DEFAULT_TOKEN_BUDGET);
 
       const coldPayload = buildPromptPayload({
@@ -265,7 +285,7 @@ async function handle(msg) {
         sourceText,
         snapshotFile,
         path: isBtw ? [] : (msg.path || []),
-        anchor: msg.anchor || doubt?.anchor,
+        anchor: askAnchor,
         history: msg.history || [],
         question: msg.question,
         mode,
@@ -290,7 +310,10 @@ async function handle(msg) {
         mode,
         canReuseWarm: (warmMeta) => isWarmPrefixCompatible(warmMeta, coldPayload),
         buildColdContent: ({ disableCacheMarkers = false } = {}) => ({
-          content: disableCacheMarkers ? stripCacheMarkers(coldPayload.contentBlocks) : coldPayload.contentBlocks,
+          content: pictures.withPictureBlock(
+            disableCacheMarkers ? stripCacheMarkers(coldPayload.contentBlocks) : coldPayload.contentBlocks,
+            pictureBlock,
+          ),
           nextWarmMeta: {
             mode: coldPayload.mode,
             sourceHash: coldPayload.sourceHash,
@@ -358,6 +381,12 @@ async function handle(msg) {
           }
         } else if (ev.ev === 'done') {
           activeState.delete(activeKey);
+          let pictureTitle = '';
+          if (pictureHandle) {
+            const picParsed = pictures.extractPictureTitle(ev.text);
+            pictureTitle = picParsed.title;
+            ev = { ...ev, text: picParsed.text };
+          }
           const doneTurnId = ev.turnId ?? msg.turnId;
           const doneAttempt = ev.attempt ?? msg.attempt ?? 1;
           const patch = {
@@ -370,6 +399,12 @@ async function handle(msg) {
           checkpointChain = checkpointChain
             .then(() => store.patchTurn(msg.lessonId, msg.doubtId, doneTurnId, patch, doneAttempt))
             .catch((e) => log(`done turn patch failed: ${e.message}`));
+          if (pictureTitle) {
+            checkpointChain = checkpointChain
+              .then(() => pictures.setPictureTitle(store, msg.lessonId, pictureHandle, pictureTitle, 'tutor'))
+              .then(() => { ev = { ...ev, pictureTitle: { handle: pictureHandle, title: pictureTitle } }; })
+              .catch((e) => log(`picture title save failed: ${e.message}`));
+          }
           checkpointChain.finally(() => {
             send({
               type: 'ev',

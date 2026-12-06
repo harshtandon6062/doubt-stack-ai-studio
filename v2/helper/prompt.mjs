@@ -3,6 +3,7 @@
 // Prompts are built from saved Turns, ~/DoubtStack/preferences.md, and immutable
 // Source snapshots — never by editing the Source to mark the Anchor or trusting live DOM.
 import crypto from 'node:crypto';
+import { pictureAnchorText } from './pictures.mjs';
 
 export const DEFAULT_TOKEN_BUDGET = 70_000;
 export const MAX_CACHE_LOOKBACK_BLOCKS = 20;
@@ -478,6 +479,8 @@ function buildTailText({
   if (includeAnchor && anchor) {
     if (anchor.kind === 'whole-source') {
       parts.push('The student is asking about the entire Source above.');
+    } else if (anchor.kind === 'picture') {
+      parts.push(pictureAnchorText(anchor));
     } else if (anchor.kind === 'whole-answer') {
       const intro = hasParent
         ? "The student is asking about this entire Tutor answer above:"

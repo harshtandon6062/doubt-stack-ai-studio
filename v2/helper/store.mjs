@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { normalizeSourceUrl, sourceKey } from './source-url.mjs';
+import { mergeLibrary } from './pictures.mjs';
 
 export { normalizeSourceUrl, sourceKey };
 
@@ -143,6 +144,9 @@ export function mergeLessons(diskLesson, incomingLesson) {
   if (!merged.title && incomingLesson.title) merged.title = incomingLesson.title;
   if (!merged.source && incomingLesson.source) merged.source = clone(incomingLesson.source);
   if (incomingLesson.factCheckLevel) merged.factCheckLevel = incomingLesson.factCheckLevel;
+  if (Array.isArray(merged.library) || Array.isArray(incomingLesson.library)) {
+    merged.library = mergeLibrary(merged.library, incomingLesson.library);
+  }
   if (incomingLesson.created && (!merged.created || incomingLesson.created < merged.created)) merged.created = incomingLesson.created;
   if (Array.isArray(merged.collapsedLogEntries) || Array.isArray(incomingLesson.collapsedLogEntries)) {
     merged.collapsedLogEntries = [...new Set([
@@ -484,6 +488,8 @@ export function createStore(root) {
       const bakFile = path.join(dir, 'lesson.json.bak');
 
       const existing = await loadWithMeta(lesson.id);
+      // Optional hook run under the lock with disk state (e.g. persisting pending pictures).
+      if (typeof opts.prepare === 'function') await opts.prepare(existing.lesson, lesson, dir);
       const { lesson: merged, idRemap } = mergeLessons(existing.lesson, lesson);
 
       if (existing.lesson) {

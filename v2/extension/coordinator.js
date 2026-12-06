@@ -402,6 +402,7 @@
       }
       target.updated = merged.updated || target.updated;
       if (Array.isArray(merged.snapshots)) target.snapshots = merged.snapshots;
+      if (Array.isArray(merged.library)) target.library = merged.library;
 
       const byUid = new Map();
       const byOldId = new Map();
@@ -424,6 +425,8 @@
           if (!cur.snapshotId && md.snapshotId) cur.snapshotId = md.snapshotId;
           if (!cur.snapshotFile && md.snapshotFile) cur.snapshotFile = md.snapshotFile;
           if (!cur.title && md.title) cur.title = md.title;
+          // Picture Anchors: once the helper saved the PNG, drop the transient data URL for @pic-N.
+          if (md.anchor?.picture?.handle && cur.anchor?.picture && !cur.anchor.picture.handle) cur.anchor = md.anchor;
           if (!cur.kind && md.kind) cur.kind = md.kind;
           if (!cur.status && md.status) cur.status = md.status;
           const mdRev = Number(md.metaRev || 0);
@@ -2092,6 +2095,8 @@
       handleMessage,
       broadcastTab,
       broadcastPanels,
+      broadcastForLesson,
+      callHelper: call,
     };
   }
 

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Picture Anchor Fixtures</title>
+  <style>
+    body { font-family: Georgia, serif; max-width: 760px; margin: 24px auto; padding: 0 20px; background: #fff; color: #1d1c1a; line-height: 1.55; }
+    figure { margin: 18px 0; }
+    figcaption { font-size: 14px; color: #555; }
+    .chart-wrap { padding: 4px 0; }
+    canvas, video, img, svg { display: inline; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <h1>Reading figures with Doubt Stack</h1>
+  <p id="intro-p">This page holds one image, one SVG diagram, one canvas chart, and one video so picture Anchors can be tested end to end.</p>
+
+  <figure id="img-fig">
+    <img id="photo" width="240" height="120" alt="Green square beside a blue square"
+      src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Crect width='120' height='120' fill='%2300aa00'/%3E%3Crect x='120' width='120' height='120' fill='%230000ff'/%3E%3C/svg%3E">
+    <figcaption>Figure 1. Two coloured squares.</figcaption>
+  </figure>
+
+  <p id="before-svg">The encoder diagram below shows tokens flowing into attention and then into the feed-forward block.</p>
+  <figure id="svg-fig">
+    <svg id="diagram" width="320" height="140" viewBox="0 0 320 140" xmlns="http://www.w3.org/2000/svg">
+      <title>Encoder block diagram</title>
+      <rect x="10" y="40" width="90" height="50" fill="#ffe08a" stroke="#333"/>
+      <text x="55" y="70" text-anchor="middle" font-size="14">Tokens</text>
+      <rect x="120" y="40" width="90" height="50" fill="#a8d8ff" stroke="#333"/>
+      <text x="165" y="70" text-anchor="middle" font-size="14">Attention</text>
+      <rect x="230" y="40" width="80" height="50" fill="#c8f0c0" stroke="#333"/>
+      <text x="270" y="70" text-anchor="middle" font-size="14">FFN</text>
+    </svg>
+    <figcaption>Figure 2. One encoder block.</figcaption>
+  </figure>
+  <p id="after-svg">Each block adds a residual connection around both sublayers.</p>
+
+  <div class="chart-wrap" id="chart-wrap">
+    <canvas id="chart" width="300" height="150" aria-label="Revenue bar chart"></canvas>
+  </div>
+  <p id="after-chart">The tallest red bar is the third quarter, which had the most revenue.</p>
+
+  <div id="video-wrap">
+    <video id="clip" width="240" height="120" muted playsinline aria-label="Moving dot clip"></video>
+  </div>
+  <p id="after-video">The dot moves left to right once per second.</p>
+
+  <script>
+    // Canvas chart: white background, three bars; the third (red) bar spans x 200..260, y 30..140.
+    const c = document.getElementById('chart');
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 300, 150);
+    g.fillStyle = '#3366cc'; g.fillRect(40, 90, 60, 50);
+    g.fillStyle = '#3366cc'; g.fillRect(120, 60, 60, 80);
+    g.fillStyle = '#dd2222'; g.fillRect(200, 30, 60, 110);
+
+    // Video: a live stream from an animated offscreen canvas, so currentTime advances without a media file.
+    const src = document.createElement('canvas');
+    src.width = 240; src.height = 120;
+    const sg = src.getContext('2d');
+    let t0 = performance.now();
+    (function draw() {
+      const t = ((performance.now() - t0) / 1000) % 1;
+      sg.fillStyle = '#222'; sg.fillRect(0, 0, 240, 120);
+      sg.fillStyle = '#ffcc00'; sg.beginPath(); sg.arc(20 + t * 200, 60, 14, 0, Math.PI * 2); sg.fill();
+      requestAnimationFrame(draw);
+    })();
+    const v = document.getElementById('clip');
+    try {
+      v.srcObject = src.captureStream(30);
+      v.play().catch(() => {});
+    } catch {}
+
+    window.removeChart = () => document.getElementById('chart').remove();
+  </script>
+</body>
+</html>
