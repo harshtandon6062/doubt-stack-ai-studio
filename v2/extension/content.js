@@ -12,7 +12,8 @@
 //   - Unmounted passages report missing -> auto-fallback to panel; remounted rows restore inline cleanly.
 (() => {
   if (globalThis.__doubtStackV2Content) return;
-  if (location.protocol === 'chrome-extension:') return;
+  if (location.protocol === 'chrome-extension:' && !globalThis.DSReaderRuntime) return;
+  const runtime = globalThis.DSReaderRuntime || chrome.runtime;
   globalThis.__doubtStackV2Content = true;
 
   const T = globalThis.DSText;
@@ -59,14 +60,14 @@
 
   function send(msg) {
     try {
-      return chrome.runtime.sendMessage(msg).catch(() => null);
+      return runtime.sendMessage(msg).catch(() => null);
     } catch {
       return Promise.resolve(null);
     }
   }
 
   function extractPageText() {
-    const clone = document.body ? document.body.cloneNode(true) : null;
+    const clone = (globalThis.DSReaderRuntime?.root || document.body)?.cloneNode(true) || null;
     if (!clone) return '';
     for (const el of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript, template')) {
       el.remove();
@@ -1045,7 +1046,7 @@
   }
 
   // ---------- Messages from background coordinator ----------
-  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'ds.tabState') {
       currentPayload = msg.payload;

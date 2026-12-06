@@ -459,7 +459,10 @@
               const mtAtt = Number(mt.attempt || 1);
               const ctAtt = Number(ct.attempt || 1);
               if (!curBusy && (mtAtt > ctAtt || (mtAtt === ctAtt && turnStateRank(mt.st) >= turnStateRank(ct.st) && (mt.a || '').length >= (ct.a || '').length))) {
+                // An older save reply may predate /btw Keep assigning its log sequence.
+                const logSeq = ct.logSeq;
                 Object.assign(ct, mt);
+                if (ct.logSeq == null && logSeq != null) ct.logSeq = logSeq;
               }
               nextTurns.push(ct);
             } else {
@@ -495,6 +498,7 @@
         const res = await call('lesson.save', {
           lesson,
           sourceText: typeof opts.sourceText === 'string' ? opts.sourceText : null,
+          sourceAsset: opts.sourceAsset || null,
           forDoubtUid: opts.forDoubtUid || null,
           forDoubtId: opts.forDoubtId || null,
           snapshotUrl: opts.snapshotUrl || lesson.source?.url || null,
@@ -785,6 +789,7 @@
         source: { url: canonicalPageUrl, title: canonicalTitle },
         sourceKey: sk,
         sourceText: typeof opts.pageText === 'string' ? opts.pageText : (pageTextByTab.get(tabId) || ''),
+        snapshotId: opts.snapshotId || null,
         text: typeof opts.text === 'string' ? opts.text : '',
         caret: null,
         kind: inheritedBtw ? 'btw' : 'normal',
@@ -849,8 +854,8 @@
         title: generateShortTitle(qText, draft.anchor),
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
-        snapshotId: isBtw ? null : (parent ? (parent.snapshotId || null) : null),
-        snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : null),
+        snapshotId: isBtw ? null : (parent ? (parent.snapshotId || null) : draft.snapshotId),
+        snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : lesson.snapshots?.find(s => s.id === draft.snapshotId)?.file || null),
         created: now(),
         updatedAt: now(),
         metaRev: 1,
@@ -878,7 +883,7 @@
         : normalizeMode(explicitMode || draft.mode || (parent ? defaultModeForDoubt(parent) : 'full'));
       await askTurn(lesson, d, qText, {
         mode,
-        sourceText: (!parent && !isBtw) ? draft.sourceText : null,
+        sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
         snapshotUrl: draft.source?.url || lesson.source?.url,
         snapshotTitle: draft.source?.title || lesson.source?.title,
       });
@@ -936,8 +941,8 @@
         heldMode,
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
-        snapshotId: parent ? (parent.snapshotId || null) : null,
-        snapshotFile: parent ? (parent.snapshotFile || null) : null,
+        snapshotId: parent ? (parent.snapshotId || null) : draft.snapshotId,
+        snapshotFile: parent ? (parent.snapshotFile || null) : lesson.snapshots?.find(s => s.id === draft.snapshotId)?.file || null,
         created: now(),
         updatedAt: now(),
         metaRev: 1,
@@ -948,7 +953,7 @@
 
       try {
         await save(lesson, {
-          sourceText: (!parent && !isBtw) ? draft.sourceText : null,
+          sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: draft.source?.url || lesson.source?.url,
@@ -1766,6 +1771,21 @@
       if (senderTabId == null) return { ok: false };
 
       switch (msg.type) {
+        case 'cs.readerLoad': {
+          if (!sender.reader) return { ok: false };
+          const source = { url: sender.tab.url, title: sender.tab.title };
+          setTabInfo(senderTabId, { ...source, windowId: sender.tab.windowId });
+          const lesson = await ensureLesson(source);
+          const result = await call('lesson.readerAsset', { id: lesson.id, format: msg.format });
+          return { ok: true, asset: result.asset || null };
+        }
+        case 'cs.readerSnapshot': {
+          if (!sender.reader) return { ok: false };
+          const lesson = await ensureLesson({ url: sender.tab.url, title: msg.title || sender.tab.title });
+          const result = await save(lesson, { sourceText: msg.pageText, sourceAsset: msg.asset });
+          pageTextByTab.set(senderTabId, msg.pageText);
+          return { ok: true, snapshot: result.res.snapshot };
+        }
         case 'cs.ready': {
           const tabUrl = sender.tab.url || msg.url || '';
           const tabTitle = sender.tab.title || msg.title || '';
@@ -1811,6 +1831,7 @@
           }
           setTabInfo(senderTabId, { url: canonicalPageUrl, title: canonicalTitle, windowId: sender.tab.windowId });
           return createDraftForTab(senderTabId, {
+            snapshotId: sender.reader ? msg.snapshotId : null,
             frameId: senderFrameId,
             parentId: msg.parentId || null,
             lessonId: msg.lessonId || null,
@@ -1833,6 +1854,7 @@
           const anchor = refDoubt.anchor;
           const groupKey = msg.groupKey || passageKeyOf(anchor);
           return createDraftForTab(senderTabId, {
+            snapshotId: sender.reader ? msg.snapshotId : null,
             frameId: senderFrameId,
             parentId: null,
             lessonId: lesson.id,

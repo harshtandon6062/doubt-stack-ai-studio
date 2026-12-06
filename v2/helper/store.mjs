@@ -437,12 +437,24 @@ export function createStore(root) {
   }
 
   async function ensureSnapshot(dir, lesson, sourceText, opts = {}) {
-    if (typeof sourceText !== 'string' || !sourceText.length) return null;
-    const snapId = snapshotIdOf(sourceText);
+    if (typeof sourceText !== 'string' || (!sourceText.length && !opts.sourceAsset)) return null;
+    const asset = opts.sourceAsset;
+    let assetBytes = null;
+    if (asset) {
+      if (!['pdf', 'html'].includes(asset.type) || typeof asset.data !== 'string') throw new Error('Invalid reader Source copy.');
+      assetBytes = Buffer.from(asset.data, 'base64');
+      if (asset.type === 'pdf' && assetBytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Invalid PDF Source copy.');
+    }
+    const snapId = snapshotIdOf(asset ? `${sourceText}\0${asset.type}\0${crypto.createHash('sha256').update(assetBytes).digest('hex')}` : sourceText);
+    const assetRel = asset ? `snapshots/${snapId}.${asset.type}` : null;
     const snapRel = `snapshots/${snapId}.txt`;
     const snapDir = path.join(dir, 'snapshots');
     const snapAbs = path.join(dir, snapRel);
     await fs.mkdir(snapDir, { recursive: true });
+    if (assetRel) {
+      try { await fs.access(path.join(dir, assetRel)); }
+      catch { await writeAtomic(path.join(dir, assetRel), assetBytes); }
+    }
     try {
       await fs.access(snapAbs);
     } catch {
@@ -465,8 +477,11 @@ export function createStore(root) {
         url: opts.url || lesson.source?.url || '',
         title: opts.title || lesson.source?.title || '',
         bytes: Buffer.byteLength(sourceText, 'utf8'),
+        ...(assetRel ? { assetFile: assetRel, assetType: asset.type } : {}),
       });
     }
+
+    if (asset) lesson.readerSnapshots = { ...lesson.readerSnapshots, [asset.type]: snapId };
 
     // Bind target Doubt to this immutable snapshot (if not already bound to an earlier one).
     if (opts.forDoubtUid || opts.forDoubtId) {
@@ -582,6 +597,17 @@ export function createStore(root) {
     return preferencesPath;
   }
 
+  async function readReaderAsset(lessonId, format) {
+    const lesson = await load(lessonId);
+    const selected = lesson?.readerSnapshots?.[format];
+    const snap = [...(lesson?.snapshots || [])].reverse().find(s => s.assetType === format && s.assetFile && (!selected || s.id === selected));
+    if (!snap) return null;
+    // Derive the filename from validated metadata, never from a caller-supplied path.
+    if (!/^snap-[a-f0-9]{12}$/.test(snap.id) || !['pdf', 'html'].includes(format)) throw new Error('Invalid saved reader snapshot.');
+    const data = await fs.readFile(path.join(dirOf(lessonId), 'snapshots', `${snap.id}.${format}`));
+    return { type: format, data: data.toString('base64'), snapshotId: snap.id };
+  }
+
   async function readSourceSnapshot(lessonId, snapshotFile = null) {
     const dir = dirOf(lessonId);
     const candidates = [];
@@ -625,7 +651,7 @@ export function createStore(root) {
 
   return {
     root, dirOf, preferencesPath, readPreferences, writePreferences,
-    readSourceSnapshot, setCollapsedLogEntries,
+    readSourceSnapshot, readReaderAsset, setCollapsedLogEntries,
     findBySource, findBySourceWithMeta, load, loadWithMeta,
     save, saveWithResult, patchTurn, list, newId,
   };

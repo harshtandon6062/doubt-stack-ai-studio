@@ -58,6 +58,8 @@
 
   function isBlock(el) {
     if (!(el instanceof Element)) return false;
+    // PDF.js positions each glyph run absolutely; the page text layer is the prose block.
+    if (globalThis.DSReaderRuntime && el.tagName === 'SPAN' && el.closest('.textLayer')) return false;
     if (BLOCK_TAGS.has(el.tagName)) return true;
     const d = getComputedStyle(el).display;
     return !(d.startsWith('inline') || d === 'contents' || d === 'ruby' || d === 'none');
@@ -262,7 +264,7 @@
       let e = text.indexOf('\n', at);
       if (e < 0) e = text.length;
       span = [s, e];
-    } else if (WHOLE_TAGS.has(block.tagName) || (!streaming && norm(text).length <= 140)) {
+    } else if (WHOLE_TAGS.has(block.tagName) || (!streaming && !globalThis.DSReaderRuntime && norm(text).length <= 140)) {
       span = [0, text.length];
     } else {
       span = sentenceSpans(text).find(([s, e]) => at >= s && at < e) || [0, text.length];

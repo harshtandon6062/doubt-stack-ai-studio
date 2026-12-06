@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doubt Stack · PDF reader</title>
+  <link rel="stylesheet" href="content.css">
+  <link rel="stylesheet" href="pdf-viewer.css">
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/marked.min.js"></script>
+  <script src="gdocs.js"></script>
+  <script src="source-url.js"></script>
+  <script src="sentence.js"></script>
+  <script src="surface.js"></script>
+  <script src="shadow-card.js"></script>
+  <script type="module" src="pdf-viewer.js"></script>
+</head>
+<body>
+  <header data-ds-ui>
+    <strong>Doubt Stack</strong>
+    <a id="original" target="_blank" rel="noopener noreferrer">Open original Source</a>
+    <button id="mode" hidden>HTML reader</button>
+    <button id="reload" hidden>Reload from Doc</button>
+    <button id="panel">Open side panel</button>
+    <button id="retry" hidden>Retry</button>
+    <span id="status" role="status">Loading Source…</span>
+    <p>Alt+click a sentence to ask a Doubt, or select text and press Alt+Shift+D.</p>
+  </header>
+  <main id="source" aria-label="Saved Source"></main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+:root { color-scheme: light; --reader-bg: #e7e9ed; --reader-ink: #192330; --reader-paper: white; --reader-border: #b9c0ca; --reader-mark: #ffca55; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--reader-bg); color: var(--reader-ink); font: 16px/1.5 system-ui, sans-serif; }
+header { padding: 12px 20px; background: var(--reader-paper); border-bottom: 1px solid var(--reader-border); }
+header p { margin: 8px 0 0; }
+button, header a { margin: 4px 8px; font: inherit; }
+#status { display: block; overflow-wrap: anywhere; }
+#source { width: max-content; min-width: min(100%, 700px); margin: 24px auto; }
+.pdf-page { position: relative; background: var(--reader-paper); margin: 0 auto 24px; box-shadow: 0 2px 12px #0002; }
+.pdf-page canvas { display: block; }
+.textLayer { position: absolute; inset: 0; text-align: initial; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; z-index: 1; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: #1878d966; }
+.textLayer ::highlight(doubtstack), .textLayer ::highlight(doubtstack-active), .textLayer ::highlight(doubtstack-pending) { background: #ffca5580; color: transparent; }
+.textLayer ::highlight(doubtstack-held) { background: #a3a3ff80; color: transparent; }
+#source.html-reader { width: min(820px, 100%); min-width: 0; padding: 28px; background: var(--reader-paper); overflow-wrap: anywhere; }
+.html-reader img { max-width: 100%; }
+.html-reader table { display: block; overflow: auto; }

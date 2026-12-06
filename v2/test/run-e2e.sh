@@ -38,3 +38,6 @@ node "$HERE/e2e-chrome.mjs"
 
 echo "==> Running Picture Anchor Chrome E2E..."
 node "$HERE/e2e-pictures.mjs"
+
+echo "==> Running PDF / Google Docs Chrome E2E..."
+node "$HERE/e2e-pdf-gdocs.mjs"

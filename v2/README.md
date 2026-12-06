@@ -36,3 +36,42 @@ bash v2/test/run-e2e.sh --real-claude
    ```
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `v2/extension/`.
 3. Open any article, docs page, or AI chat and **Alt+click** any sentence (or select text and press `Alt+Shift+D`).
+
+## PDFs and Google Docs
+
+Open the extension on a Google Doc to read its authenticated PDF export in the
+bundled PDF.js viewer. For web or local PDFs, choose **Open PDF / Google Doc reader**
+in the side panel. The reader also accepts extensionless PDF URLs. For local PDFs,
+Chrome → Extensions → Doubt Stack → Details → **Allow access to file URLs** must be
+enabled; the reader explains this inline when access is off.
+
+The viewer supports Alt+click sentence Anchors, selected-text Anchors with
+Alt+Shift+D, highlights, inline Doubts and side-panel placement. PDF cards sit below
+their page so the PDF layout stays intact. Google Docs also offers **HTML reader**
+(a DOMPurify-cleaned, reflowing text copy) and **Reload from Doc** in both modes.
+Ordinary reopen reads the saved copy; Reload fetches a new copy. PDF/cleaned HTML
+files and their extracted text are saved together under the Lesson's `snapshots/`;
+earlier Doubts retain their original snapshot binding.
+
+PDF.js is pinned to **5.4.624**, Apache 2.0. Its worker, fonts, CMaps, ICC profile and
+WASM decoders are bundled locally. See `extension/vendor/pdfjs/README.md` for
+provenance and checksum. No CDN is needed to render a saved PDF.
+
+Offline fixtures and redirect tests run in `run-offline.sh`. Run the focused real
+Chrome checks (isolated native host, fake Tutor, real file-permission toggle):
+
+```bash
+node v2/test/e2e-pdf-gdocs.mjs
+```
+
+For optional live authenticated exports, use a **closed, dedicated signed-in test
+profile**; the suite installs its temporary native host there. It never edits the Doc.
+
+```bash
+DS_PDF_CHROME_PROFILE=/path/to/test-profile \
+DS_PDF_LIVE_DOC=https://docs.google.com/document/d/DOC_ID/edit \
+node v2/test/e2e-pdf-gdocs.mjs
+```
+
+The live check verifies the PDF redirect to Google's export host, PDF.js rendering,
+and the HTML export. It does not print or check in the Doc's contents or export URLs.

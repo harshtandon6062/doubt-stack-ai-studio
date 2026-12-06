@@ -217,8 +217,11 @@ async function handle(msg) {
     }
     case 'lesson.newId':
       return send({ type: 'lesson.id', req: msg.req, id: store.newId(msg.source) });
+    case 'lesson.readerAsset':
+      return send({ type: 'reader.asset', req: msg.req, asset: await store.readReaderAsset(msg.id, msg.format) });
     case 'lesson.save': {
       const res = await store.saveWithResult(msg.lesson, msg.sourceText, {
+        sourceAsset: msg.sourceAsset,
         forDoubtUid: msg.forDoubtUid,
         forDoubtId: msg.forDoubtId,
         url: msg.snapshotUrl,

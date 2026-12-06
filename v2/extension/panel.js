@@ -34,6 +34,7 @@
   let lastDraftId = null;
   let editingHeldId = null;
   let focusedHeldId = null;
+  const openedReaderTabs = new Set();
 
   const REASON_COPY = {
     removed: 'Moved here automatically because the page kept clearing the inline card.',
@@ -853,6 +854,16 @@
 
     const tabId = payload.tab?.id ?? activeTabId;
     pageTitleEl.textContent = payload.tab?.title || payload.tab?.url || 'Open a page and Alt+click any sentence';
+    let readerButton = $('reader-open');
+    if (!readerButton) {
+      readerButton = document.createElement('button');
+      readerButton.id = 'reader-open';
+      readerButton.textContent = 'Open PDF / Google Doc reader';
+      readerButton.onclick = () => void send({ type: 'panel.readerOpen', tabId: activeTabId });
+      pageTitleEl.after(readerButton);
+    }
+    readerButton.hidden = !/^https?:|^file:/.test(payload.tab?.url || '');
+
     globalThis.DSPictureCapture?.renderPanelPictures(payload.lesson);
 
     // Quickbar availability
@@ -1248,6 +1259,11 @@
         if (tab && !tab.url?.startsWith(`${location.origin}/panel.html`)) {
           activeTabId = tab.id;
           tabInfo = { url: tab.url, title: tab.title, windowId: tab.windowId };
+          if (/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\//.test(tab.url || '') && !openedReaderTabs.has(tab.id)) {
+            openedReaderTabs.add(tab.id);
+            void send({ type: 'panel.readerOpen', tabId: tab.id });
+          }
+
         }
       }
     } catch {}

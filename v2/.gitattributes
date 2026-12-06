@@ -1,0 +1,3 @@
+# Preserve upstream licensing and minified distribution files byte for byte.
+extension/vendor/pdfjs/** -whitespace
+test/fixtures/*.pdf binary

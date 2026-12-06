@@ -2,7 +2,7 @@
 // Holds the authoritative DSCoordinator (native messaging port, Lesson cache, drafts,
 // fallback routing, and strict extension-owned approval gate).
 // Calls sidePanel.open() synchronously inside user-gesture handlers before any await.
-importScripts('source-url.js', 'coordinator.js', 'picture-capture.js');
+importScripts('source-url.js', 'coordinator.js', 'picture-capture.js', 'gdocs.js');
 
 const PANEL_URL_PREFIX = chrome.runtime.getURL('panel.html');
 let activeTabId = null;
@@ -33,6 +33,7 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
   getActiveTabId: () => activeTabId,
   sendToTab: (tabId, msg) => {
     chrome.tabs.sendMessage(tabId, msg).catch(() => {});
+    readerIntegration.deliver(tabId, msg);
   },
   sendToPanels: (msg) => {
     chrome.runtime.sendMessage(msg).catch(() => {});
@@ -48,6 +49,7 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
   },
 });
 
+const readerIntegration = DSReader.install({ coordinator, openPanelSync });
 void coordinator.init();
 
 // Picture Anchors: captureVisibleTab + crop, panel-started picker, saved picture read/rename.
@@ -88,14 +90,16 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
   chrome.tabs.get(tabId).then((t) => {
     if (t.url?.startsWith(PANEL_URL_PREFIX)) return;
     activeTabId = tabId;
-    coordinator.setTabInfo(t.id, { url: t.url, title: t.title, windowId: t.windowId });
+    const sourceTab = readerIntegration.tabInfo(t);
+    coordinator.setTabInfo(t.id, { url: sourceTab.url, title: t.title, windowId: t.windowId });
   }).catch(() => {});
 });
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (tab.url?.startsWith(PANEL_URL_PREFIX)) return;
   if (info.url || info.title) {
-    coordinator.setTabInfo(tabId, { url: tab.url, title: tab.title, windowId: tab.windowId });
+    const sourceTab = readerIntegration.tabInfo(tab);
+    coordinator.setTabInfo(tabId, { url: sourceTab.url, title: tab.title, windowId: tab.windowId });
   }
 });
 
@@ -126,7 +130,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return;
     }
   }
-  coordinator.handleMessage(msg, sender).then(
+  readerIntegration.handleMessage(msg, sender).then(
     (res) => reply(res),
     (err) => reply({ ok: false, error: err?.message || String(err) }),
   );
@@ -139,6 +143,10 @@ async function triggerContentCapture(tab, frameId, messageType, via) {
     openPanelSync(tab.id, tab.windowId).then((ok) => {
       chrome.storage.session.set({ lastOpen: { ok, at: Date.now(), via } }).catch(() => {});
     });
+  }
+  if (tab.url?.startsWith(chrome.runtime.getURL('pdf-viewer.html'))) {
+    readerIntegration.deliver(tab.id, { type: messageType });
+    return;
   }
   try {
     const opts = frameId != null ? { frameId } : undefined;

@@ -7,6 +7,7 @@
   "minimum_chrome_version": "128",
   "permissions": ["sidePanel", "nativeMessaging", "storage", "contextMenus", "scripting"],
   "host_permissions": ["<all_urls>"],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "panel.html" },
   "action": { "default_title": "Open Doubt Stack" },
