@@ -4,6 +4,7 @@ A study reader for learning with Claude: tap any confusing sentence to open a do
 
 - **v1 reference:** `src/doubt-stack.html` (standalone claude.ai artifact) with Playwright tests in `tests/`. See `CLAUDE.md` for architecture and constraints.
 - **v2 planning:** tracked as a Wayfinder map and decision tickets under `.scratch/doubt-stack-v2/`.
+- **VS Code idea:** [code reading with a persistent Doubt tree](.scratch/doubt-stack-vscode/idea.md), recorded for exploration.
 
 ## AI Studio setup files
 
