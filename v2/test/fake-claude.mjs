@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fake `claude -p --input-format stream-json --output-format stream-json --include-partial-messages`
 // binary for offline Doubt Stack v2 tests (no subscription, internet, or personal Chrome profile needed).
+import fs from 'node:fs';
 import readline from 'node:readline';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -82,6 +83,11 @@ async function runTurn(content) {
   const slowMatch = /\[SLOW:(\d+)\]/.exec(tailText) || /\[SLOW:(\d+)\]/.exec(textIn);
   const chunkMs = slowMatch ? Number(slowMatch[1]) : defaultDelayMs;
 
+  const thinkMatch = /\[THINK:([^\]]+)\]/.exec(tailText);
+  if (thinkMatch) {
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: thinkMatch[1] } } });
+  }
+
   if (/\[CRASH\]/.test(tailText)) {
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Partial before crash. ' } } });
     await sleep(Math.max(10, chunkMs));
@@ -156,8 +162,152 @@ async function runTurn(content) {
       ? `Allowed fetch of ${url}.\n\nTakeaway: Fetched ${url} with approval.`
       : `Denied fetch of ${url}.\n\nTakeaway: Fetch of ${url} was denied.`;
     send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-wf', name: 'WebFetch', input: { url } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-wf', is_error: decision?.behavior !== 'allow', content: verdict }] } });
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: verdict } } });
     send({ type: 'result', subtype: 'success', result: verdict, usage: { input_tokens: 120, output_tokens: 20 }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const sfMatch = /\[SEARCH_AND_FETCH:([^|\]]+)\|([^|\]]+)\|([^\]]+)\]/.exec(tailText);
+  if (sfMatch) {
+    const [, query, resultUrl, fetchUrl] = sfMatch;
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-ws-sf', name: 'WebSearch', input: { query } }] } });
+    send({
+      type: 'user',
+      message: {
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'tu-ws-sf',
+          content: JSON.stringify([{ title: 'Search Result', url: resultUrl }]),
+        }],
+      },
+    });
+    const reqId = 'sf-' + crypto.randomUUID();
+    const waitDecision = new Promise((resolve) => permWaiters.set(reqId, resolve));
+    send({
+      type: 'control_request',
+      request_id: reqId,
+      request: { subtype: 'can_use_tool', tool_name: 'WebFetch', input: { url: fetchUrl }, description: `Fetch ${fetchUrl}` },
+    });
+    const decision = await waitDecision;
+    const verdict = decision?.behavior === 'allow'
+      ? `Search+Fetch allowed for ${fetchUrl}.\n\nTakeaway: Fetched ${fetchUrl}.`
+      : `Search+Fetch denied for ${fetchUrl}.\n\nTakeaway: Fetch denied for ${fetchUrl}.`;
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-wf-sf', name: 'WebFetch', input: { url: fetchUrl } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-wf-sf', is_error: decision?.behavior !== 'allow', content: verdict }] } });
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: verdict } } });
+    send({ type: 'result', subtype: 'success', result: verdict, usage: { input_tokens: 120, output_tokens: 20, server_tool_use: { web_search_requests: 1 } }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const readMatch = /\[READ_TOOL:([^\]]+)\]/.exec(tailText);
+  if (readMatch) {
+    const filePath = readMatch[1];
+    const reqId = 'rd-' + crypto.randomUUID();
+    const waitDecision = new Promise((resolve) => permWaiters.set(reqId, resolve));
+    send({
+      type: 'control_request',
+      request_id: reqId,
+      request: { subtype: 'can_use_tool', tool_name: 'Read', input: { file_path: filePath }, description: `Read ${filePath}` },
+    });
+    const decision = await waitDecision;
+    let body = '';
+    let isErr = false;
+    if (decision?.behavior === 'allow') {
+      try {
+        const snippet = fs.readFileSync(filePath, 'utf8').slice(0, 300);
+        body = `Read allowed: ${snippet}`;
+      } catch (e) {
+        body = `Read allowed (missing): ${e.message}`;
+      }
+    } else {
+      isErr = true;
+      body = `Read denied: ${decision?.message || 'Blocked'}`;
+    }
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-rd', name: 'Read', input: { file_path: filePath } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-rd', is_error: isErr, content: body }] } });
+    const out = `${body}\n\nTakeaway: ${isErr ? 'Read was blocked by policy.' : 'Read completed.'}`;
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
+    send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 100, output_tokens: 20 }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const writeMatch = /\[SCRATCH_WRITE:([^\]]+)\]/.exec(tailText);
+  if (writeMatch) {
+    const filePath = writeMatch[1];
+    const reqId = 'wr-' + crypto.randomUUID();
+    const waitDecision = new Promise((resolve) => permWaiters.set(reqId, resolve));
+    send({
+      type: 'control_request',
+      request_id: reqId,
+      request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: filePath, content: 'scratch' }, description: `Write ${filePath}` },
+    });
+    const decision = await waitDecision;
+    const ok = decision?.behavior === 'allow';
+    const body = ok ? `Write allowed: ${filePath}` : `Write denied: ${decision?.message || 'Blocked'}`;
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-wr', name: 'Write', input: { file_path: filePath } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-wr', is_error: !ok, content: body }] } });
+    const out = `${body}\n\nTakeaway: ${ok ? 'Wrote to scratch.' : 'Write blocked.'}`;
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
+    send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 100, output_tokens: 20 }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const netMatch = /\[BLOCKED_NET:([^\]]+)\]/.exec(tailText);
+  if (netMatch) {
+    const host = netMatch[1];
+    const reqId = 'net-' + crypto.randomUUID();
+    const waitDecision = new Promise((resolve) => permWaiters.set(reqId, resolve));
+    send({
+      type: 'control_request',
+      request_id: reqId,
+      request: { subtype: 'can_use_tool', tool_name: 'SandboxNetworkAccess', input: { host }, description: `Connect to ${host}` },
+    });
+    const decision = await waitDecision;
+    const ok = decision?.behavior === 'allow';
+    const body = ok ? `Network allowed: ${host}` : `Network blocked: ${host}`;
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-net', name: 'SandboxNetworkAccess', input: { host } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-net', is_error: !ok, content: body }] } });
+    const out = `${body}\n\nTakeaway: ${body}.`;
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
+    send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 100, output_tokens: 20 }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const traceDemoMatch = /\[TRACE_DEMO:([^\]]+)\]/.exec(tailText);
+  if (traceDemoMatch) {
+    const blockedUrl = traceDemoMatch[1];
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'Checking scratch notes and verifying external reference.' } } });
+    const wrReq = 'wr-demo-' + crypto.randomUUID();
+    const wrWait = new Promise((resolve) => permWaiters.set(wrReq, resolve));
+    send({
+      type: 'control_request',
+      request_id: wrReq,
+      request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'scratch/work.txt', content: 'draft' }, description: 'Write scratch/work.txt' },
+    });
+    await wrWait;
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-demo-wr', name: 'Write', input: { file_path: 'scratch/work.txt' } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-demo-wr', content: 'Wrote scratch/work.txt' }] } });
+
+    const wfReq = 'wf-demo-' + crypto.randomUUID();
+    const wfWait = new Promise((resolve) => permWaiters.set(wfReq, resolve));
+    send({
+      type: 'control_request',
+      request_id: wfReq,
+      request: { subtype: 'can_use_tool', tool_name: 'WebFetch', input: { url: blockedUrl }, description: `Fetch ${blockedUrl}` },
+    });
+    const wfDecision = await wfWait;
+    const allowed = wfDecision?.behavior === 'allow';
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu-demo-wf', name: 'WebFetch', input: { url: blockedUrl } }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu-demo-wf', is_error: !allowed, content: allowed ? 'Fetched page' : 'Denied by student' }] } });
+    const out = `Trace demo finished (${allowed ? 'allowed' : 'denied'} ${blockedUrl}).\n\nTakeaway: Recorded full turn trace.`;
+    send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
+    send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 140, output_tokens: 24 }, total_cost_usd: 0 });
     activeAbort = null;
     return;
   }
@@ -179,8 +329,11 @@ async function runTurn(content) {
       model,
       effort,
       tools: toolsArg,
+      args,
+      settings: parsedSettings,
       cwd: process.cwd(),
       systemPrompt,
+      hasGhToken: Boolean(process.env.GH_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PAT),
       env: {
         DISABLE_AUTOUPDATER: process.env.DISABLE_AUTOUPDATER || '',
         DISABLE_COMPACT: process.env.DISABLE_COMPACT || '',

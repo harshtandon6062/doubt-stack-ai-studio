@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000 },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -403,6 +403,10 @@
       target.updated = merged.updated || target.updated;
       if (Array.isArray(merged.snapshots)) target.snapshots = merged.snapshots;
       if (Array.isArray(merged.library)) target.library = merged.library;
+      if (merged.libraryCounters && typeof merged.libraryCounters === 'object') target.libraryCounters = merged.libraryCounters;
+      if (merged.privacy === 'private' || merged.privacy === 'public') target.privacy = merged.privacy;
+      if (merged.topicId !== undefined) target.topicId = merged.topicId;
+      if (Array.isArray(merged.chatCitations)) target.chatCitations = merged.chatCitations;
 
       const byUid = new Map();
       const byOldId = new Map();
@@ -459,10 +463,11 @@
               const mtAtt = Number(mt.attempt || 1);
               const ctAtt = Number(ct.attempt || 1);
               if (!curBusy && (mtAtt > ctAtt || (mtAtt === ctAtt && turnStateRank(mt.st) >= turnStateRank(ct.st) && (mt.a || '').length >= (ct.a || '').length))) {
-                // An older save reply may predate /btw Keep assigning its log sequence.
-                const logSeq = ct.logSeq;
+                const prevLogSeq = ct.logSeq;
+                const prevTraceFile = ct.traceFile;
                 Object.assign(ct, mt);
-                if (ct.logSeq == null && logSeq != null) ct.logSeq = logSeq;
+                if (ct.logSeq == null && prevLogSeq != null) ct.logSeq = prevLogSeq;
+                if (!ct.traceFile && prevTraceFile) ct.traceFile = prevTraceFile;
               }
               nextTurns.push(ct);
             } else {
@@ -855,7 +860,7 @@
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
         snapshotId: isBtw ? null : (parent ? (parent.snapshotId || null) : draft.snapshotId),
-        snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : lesson.snapshots?.find(s => s.id === draft.snapshotId)?.file || null),
+        snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : lesson.snapshots?.find((s) => s.id === draft.snapshotId)?.file || null),
         created: now(),
         updatedAt: now(),
         metaRev: 1,
@@ -942,7 +947,7 @@
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
         snapshotId: parent ? (parent.snapshotId || null) : draft.snapshotId,
-        snapshotFile: parent ? (parent.snapshotFile || null) : lesson.snapshots?.find(s => s.id === draft.snapshotId)?.file || null,
+        snapshotFile: parent ? (parent.snapshotFile || null) : lesson.snapshots?.find((s) => s.id === draft.snapshotId)?.file || null,
         created: now(),
         updatedAt: now(),
         metaRev: 1,
@@ -1343,6 +1348,7 @@
         kind: isBtw ? 'btw' : 'normal',
         factCheckLevel: turn.factCheckLevel || lesson.factCheckLevel || 'Notice',
         doubtLogTokenBudget: Number(state.settings.doubtLogTokenBudget || 70000),
+        crossLessonReading: state.settings.crossLessonReading !== false,
         question: turn.q,
         source: isBtw ? null : lesson.source,
         snapshotFile: isBtw ? null : (d.snapshotFile || null),
@@ -1416,6 +1422,7 @@
             usage: m.usage,
             model: m.model || turn.model,
             tools: m.tools || turn.tools,
+            traceFile: m.traceFile || turn.traceFile,
             updatedAt: now(),
           });
           for (const [reqId, p] of pendingApprovals.entries()) {
@@ -1429,6 +1436,7 @@
             err: m.message + (m.stderr ? `\n\n${m.stderr}` : ''),
             a: m.text || turn.a,
             timing: m.timing,
+            traceFile: m.traceFile || turn.traceFile,
             updatedAt: now(),
           });
           for (const [reqId, p] of pendingApprovals.entries()) {
@@ -1763,6 +1771,90 @@
             if (!lesson || !d || !active) return { ok: false };
             post('stop', { lessonId: lesson.id, doubtId: d.id, turnId: active.id });
             return { ok: true };
+          }
+          case 'panel.attachLibraryItem': {
+            try {
+              const r = await call('library.attach', {
+                lessonId: msg.lessonId,
+                item: msg.item,
+                largeFileThresholdBytes: msg.largeFileThresholdBytes,
+              });
+              if (r.lesson) {
+                const cached = cache.get(r.lesson.id);
+                if (cached) applyMergedLesson(cached, r.lesson);
+                else registerLesson(r.lesson);
+                broadcastForLesson(r.lesson.id);
+              }
+              return { ok: true, item: r.item, lesson: r.lesson, privacy: r.privacy };
+            } catch (e) {
+              return { ok: false, code: e.code || undefined, error: e.message };
+            }
+          }
+          case 'panel.removeLibraryItem': {
+            try {
+              const r = await call('library.remove', { lessonId: msg.lessonId, handle: msg.handle });
+              if (r.lesson) {
+                const cached = cache.get(r.lesson.id);
+                if (cached) applyMergedLesson(cached, r.lesson);
+                else registerLesson(r.lesson);
+                broadcastForLesson(r.lesson.id);
+              }
+              return { ok: true, removed: r.removed, lesson: r.lesson, privacy: r.privacy };
+            } catch (e) {
+              return { ok: false, error: e.message };
+            }
+          }
+          case 'panel.renameLibraryItem': {
+            try {
+              const r = await call('library.rename', { lessonId: msg.lessonId, handle: msg.handle, title: msg.title });
+              if (r.lesson) {
+                const cached = cache.get(r.lesson.id);
+                if (cached) applyMergedLesson(cached, r.lesson);
+                else registerLesson(r.lesson);
+                broadcastForLesson(r.lesson.id);
+              }
+              return { ok: true, item: r.item, lesson: r.lesson };
+            } catch (e) {
+              return { ok: false, error: e.message };
+            }
+          }
+          case 'panel.listLibrary': {
+            try {
+              const r = await call('library.list', { lessonId: msg.lessonId });
+              return { ok: true, library: r.library, privacy: r.privacy, crossLessons: r.crossLessons };
+            } catch (e) {
+              return { ok: false, error: e.message };
+            }
+          }
+          case 'panel.getTrace': {
+            try {
+              const r = await call('trace.get', {
+                lessonId: msg.lessonId,
+                traceFile: msg.traceFile || null,
+                turnId: msg.turnId || null,
+                attempt: msg.attempt || 1,
+              });
+              return { ok: true, trace: r.trace };
+            } catch (e) {
+              return { ok: false, error: e.message };
+            }
+          }
+          case 'panel.githubRead': {
+            try {
+              const r = await call('github.read', {
+                action: msg.action,
+                repo: msg.repo,
+                filePath: msg.filePath,
+                dirPath: msg.dirPath,
+                ref: msg.ref,
+                number: msg.number,
+                query: msg.query,
+                turnId: msg.turnId || null,
+              });
+              return { ok: true, ...r };
+            } catch (e) {
+              return { ok: false, code: e.code || undefined, error: e.message };
+            }
           }
         }
       }

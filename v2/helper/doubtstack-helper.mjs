@@ -23,6 +23,24 @@ import {
   stripCacheMarkers,
 } from './prompt.mjs';
 import * as pictures from './pictures.mjs';
+import {
+  attachLibraryItem,
+  removeLibraryItem,
+  renameLibraryItem,
+  parseAtReferences,
+  sortCrossLessons,
+  getReadableRootsForLesson,
+  buildLibraryIndexBlock,
+} from './library.mjs';
+import {
+  classifyLessonPrivacy,
+  createTurnWebFetchTracker,
+  buildToolPolicySettings,
+  isSecretPath,
+  isWithinDir,
+} from './privacy.mjs';
+import { runReadOnlyGitHub } from './github.mjs';
+import { createTurnTrace, saveTurnTrace, readTurnTrace } from './trace.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const configPath = process.env.DOUBTSTACK_CONFIG || path.join(here, '..', 'config.json');
@@ -43,6 +61,7 @@ console.log = console.info = console.warn = console.error = (...a) => log(a.join
 const env = { ...process.env };
 env.PATH = [path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin', env.PATH || ''].join(':');
 const claudePath = config.claudePath || process.env.DOUBTSTACK_CLAUDE_BIN || 'claude';
+const ghPath = config.ghPath || process.env.DOUBTSTACK_GH_BIN || 'gh';
 
 const maxLive = Number(process.env.DOUBTSTACK_MAX_LIVE || config.maxLive || 4);
 const idleMs = Number(process.env.DOUBTSTACK_IDLE_MS || config.idleMs || 10 * 60 * 1000);
@@ -51,6 +70,7 @@ const idleCheckMs = Number(process.env.DOUBTSTACK_IDLE_CHECK_MS || 60_000);
 const store = createStore(root);
 const backend = createTutorBackend({ claudePath, log, env, maxLive, idleMs, idleCheckMs });
 const reassembler = createChunkReassembler();
+const activeTraces = new Map(); // turnId -> TurnTrace
 
 function send(obj) {
   try {
@@ -251,6 +271,79 @@ async function handle(msg) {
     }
     case 'lesson.list':
       return send({ type: 'lessons', req: msg.req, lessons: await store.list(msg.limit) });
+    case 'library.attach': {
+      const { lesson, result: item } = await store.updateLesson(msg.lessonId, (l, dir) =>
+        attachLibraryItem({
+          lesson: l,
+          lessonDir: dir,
+          item: msg.item,
+          largeFileThresholdBytes: msg.largeFileThresholdBytes,
+        }),
+      );
+      return send({ type: 'library.attached', req: msg.req, item, lesson, privacy: lesson.privacy });
+    }
+    case 'library.remove': {
+      const { lesson, result: removed } = await store.updateLesson(msg.lessonId, (l) =>
+        removeLibraryItem(l, msg.handle),
+      );
+      return send({ type: 'library.removed', req: msg.req, removed, lesson, privacy: lesson.privacy });
+    }
+    case 'library.rename': {
+      const { lesson, result: item } = await store.updateLesson(msg.lessonId, (l) =>
+        renameLibraryItem(l, msg.handle, msg.title),
+      );
+      return send({ type: 'library.renamed', req: msg.req, item, lesson });
+    }
+    case 'library.list': {
+      const lesson = await store.load(msg.lessonId).catch(() => null);
+      const allLessons = await store.list(200).catch(() => []);
+      return send({
+        type: 'library.list',
+        req: msg.req,
+        library: lesson?.library || [],
+        privacy: classifyLessonPrivacy(lesson),
+        crossLessons: sortCrossLessons(allLessons, lesson),
+      });
+    }
+    case 'github.read': {
+      const trace = msg.turnId ? activeTraces.get(msg.turnId) : null;
+      try {
+        const res = await runReadOnlyGitHub(msg, { ghPath, env });
+        trace?.addGitHubRead({
+          action: msg.action,
+          repo: msg.repo,
+          filePath: msg.filePath || null,
+          dirPath: msg.dirPath || null,
+          ref: msg.ref || null,
+          number: msg.number ?? null,
+          query: msg.query || null,
+          ok: true,
+        });
+        return send({ type: 'github.result', req: msg.req, ...res });
+      } catch (e) {
+        trace?.addGitHubRead({
+          action: msg.action,
+          repo: msg.repo,
+          filePath: msg.filePath || null,
+          dirPath: msg.dirPath || null,
+          ref: msg.ref || null,
+          number: msg.number ?? null,
+          query: msg.query || null,
+          ok: false,
+          error: e.message,
+        });
+        throw e;
+      }
+    }
+    case 'trace.get': {
+      const lessonDir = store.dirOf(msg.lessonId);
+      const trace = await readTurnTrace(lessonDir, {
+        traceFile: msg.traceFile || null,
+        turnId: msg.turnId || null,
+        attempt: msg.attempt || 1,
+      });
+      return send({ type: 'trace', req: msg.req, trace });
+    }
     case 'ask': {
       const key = keyOf(msg.lessonId, msg.doubtId);
       const activeKey = `${msg.lessonId}/${msg.doubtId}/${msg.turnId || ''}`;
@@ -281,6 +374,164 @@ async function handle(msg) {
       if (msg.anchor?.picture?.dataUrl) msg.anchor = askAnchor;
       const tokenBudget = Number(msg.doubtLogTokenBudget || config.doubtLogTokenBudget || DEFAULT_TOKEN_BUDGET);
 
+      // Snapshot Lesson privacy, cross-Lesson reading setting, @ refs, and readable roots at Turn start
+      // so policy never shifts mid-Turn.
+      const lessonPrivacy = classifyLessonPrivacy(lesson || { source: msg.source });
+      const crossLessonReading = msg.crossLessonReading !== undefined ? !!msg.crossLessonReading : true;
+      const atReferences = parseAtReferences(msg.question || '');
+      const allLessons = isBtw ? [] : await store.list(200).catch(() => []);
+      const readableRoots = isBtw
+        ? { readableFolders: [], readableFiles: [], readableLessonDirs: [], readableLessons: [], readableLessonMap: new Map() }
+        : getReadableRootsForLesson({
+            lesson,
+            rootDir: root,
+            allLessons,
+            crossLessonReading,
+            referencedHandles: atReferences,
+          });
+      const libraryIndex = isBtw
+        ? { text: '', listedLessons: [], referencedHandles: [] }
+        : buildLibraryIndexBlock({
+            lesson,
+            rootDir: root,
+            allLessons,
+            crossLessonReading,
+            referencedHandles: atReferences,
+          });
+      const toolSettings = buildToolPolicySettings({
+        privacy: lessonPrivacy,
+        lessonDir: isBtw ? null : cwd,
+        readableFolders: readableRoots.readableFolders,
+        readableFiles: readableRoots.readableFiles,
+        readableLessonDirs: readableRoots.readableLessonDirs,
+        isBtw,
+      });
+      const chatCitations = [
+        ...(Array.isArray(lesson?.source?.citations) ? lesson.source.citations : []),
+        ...(Array.isArray(msg.source?.citations) ? msg.source.citations : []),
+        ...(Array.isArray(lesson?.chatCitations) ? lesson.chatCitations : []),
+        ...(lesson?.library || [])
+          .filter((it) => it?.kind === 'chat' && Array.isArray(it.citations))
+          .flatMap((it) => it.citations),
+      ];
+      const webFetchTracker = createTurnWebFetchTracker({
+        privacy: lessonPrivacy,
+        question: msg.question || '',
+        chatCitations,
+      });
+      const traceTurnId = msg.turnId || `t-${Date.now()}`;
+      const traceAttempt = msg.attempt || 1;
+      const turnTrace = isBtw ? null : createTurnTrace({
+        lessonId: msg.lessonId,
+        doubtId: msg.doubtId,
+        turnId: traceTurnId,
+        attempt: traceAttempt,
+        mode,
+        privacy: lessonPrivacy,
+        model: msg.model || DEFAULT_MODEL,
+        effort: msg.effort || '',
+        question: msg.question || '',
+        crossLessonReading,
+        atReferences,
+        listedLessons: libraryIndex.listedLessons,
+      });
+      const toolUseNameById = new Map();
+
+      const appendLibraryIndex = (blocks) => {
+        if (!libraryIndex.text) return blocks;
+        if (!Array.isArray(blocks) || !blocks.length) {
+          return typeof blocks === 'string' ? `${blocks}\n\n${libraryIndex.text}` : blocks;
+        }
+        const copy = blocks.map((b) => ({ ...b }));
+        const last = copy[copy.length - 1];
+        if (last && typeof last.text === 'string' && !last.cache_control) {
+          last.text = `${last.text}\n\n${libraryIndex.text}`;
+        } else {
+          copy.push({ type: 'text', text: libraryIndex.text });
+        }
+        return copy;
+      };
+
+      const evaluateToolRequest = ({ tool, input }) => {
+        if (tool === 'WebSearch') {
+          return { action: 'allow', source: 'policy', reason: 'WebSearch always runs automatically' };
+        }
+        if (tool === 'WebFetch') {
+          const decision = webFetchTracker.decide(input?.url || '');
+          if (decision.action === 'allow') {
+            return { action: 'allow', source: 'policy', reason: decision.reason };
+          }
+          return { action: 'prompt', reason: decision.reason };
+        }
+        if (tool === 'Read' || tool === 'Glob' || tool === 'Grep') {
+          const rawTarget = String(input?.file_path || input?.path || '').trim();
+          const absTarget = rawTarget ? path.resolve(cwd, rawTarget) : cwd;
+          if (isSecretPath(absTarget) || isSecretPath(rawTarget)) {
+            return {
+              action: 'deny',
+              source: 'policy',
+              reason: 'secret file denied',
+              message: 'Access to secret files is blocked by Doubt Stack policy.',
+            };
+          }
+          if (!isBtw && isWithinDir(absTarget, cwd)) {
+            return { action: 'allow', source: 'policy', reason: 'within current Lesson folder' };
+          }
+          for (const folder of readableRoots.readableFolders) {
+            if (isWithinDir(absTarget, folder)) {
+              return { action: 'allow', source: 'policy', reason: 'attached read-only folder' };
+            }
+          }
+          for (const file of readableRoots.readableFiles) {
+            if (absTarget === file) {
+              return { action: 'allow', source: 'policy', reason: 'linked read-only file' };
+            }
+          }
+          for (const lDir of readableRoots.readableLessonDirs) {
+            if (isWithinDir(absTarget, lDir)) {
+              const meta = readableRoots.readableLessonMap.get(lDir);
+              turnTrace?.addCrossLessonRead({
+                lessonId: meta?.id || path.basename(lDir),
+                title: meta?.title || path.basename(lDir),
+                path: rawTarget || absTarget,
+                tool,
+              });
+              return { action: 'allow', source: 'policy', reason: 'readable saved Lesson (read-only)' };
+            }
+          }
+          return {
+            action: 'deny',
+            source: 'policy',
+            reason: 'outside readable Lesson roots',
+            message: 'Path is outside this Lesson and its readable attachments.',
+          };
+        }
+        if (tool === 'Write' || tool === 'Edit' || tool === 'NotebookEdit') {
+          const rawTarget = String(input?.file_path || input?.path || '').trim();
+          const absTarget = rawTarget ? path.resolve(cwd, rawTarget) : '';
+          const scratchDir = path.join(cwd, 'scratch');
+          if (!isBtw && absTarget && isWithinDir(absTarget, scratchDir) && !isSecretPath(absTarget)) {
+            turnTrace?.addScratchWrite({ tool, path: rawTarget });
+            return { action: 'allow', source: 'policy', reason: 'scratch/ write inside Lesson' };
+          }
+          return {
+            action: 'deny',
+            source: 'policy',
+            reason: 'read-only folder boundary',
+            message: 'Tutor may only write inside this Lesson\'s scratch/ folder; student folders are read-only.',
+          };
+        }
+        if (tool === 'SandboxNetworkAccess' || /network/i.test(String(tool || ''))) {
+          return {
+            action: 'deny',
+            source: 'policy',
+            reason: 'direct sandbox network access blocked',
+            message: 'Direct sandbox network access is blocked.',
+          };
+        }
+        return { action: 'prompt', reason: 'requires student confirmation' };
+      };
+
       const coldPayload = buildPromptPayload({
         lesson,
         doubt,
@@ -309,12 +560,24 @@ async function handle(msg) {
         key,
         cwd,
         tools: isBtw ? BTW_TOOLS : DEFAULT_TOOLS,
+        settings: toolSettings,
         systemPrompt,
         mode,
+        evaluateToolRequest,
+        onContentBuilt: ({ systemPrompt: sp, content, warm }) => {
+          turnTrace?.setContextSent({ systemPrompt: sp, content, warm });
+        },
+        onToolResult: ({ toolUseId, content }) => {
+          if (toolUseId && toolUseNameById.get(toolUseId) === 'WebSearch') {
+            webFetchTracker.recordWebSearchResult(content);
+          }
+        },
         canReuseWarm: (warmMeta) => isWarmPrefixCompatible(warmMeta, coldPayload),
         buildColdContent: ({ disableCacheMarkers = false } = {}) => ({
           content: pictures.withPictureBlock(
-            disableCacheMarkers ? stripCacheMarkers(coldPayload.contentBlocks) : coldPayload.contentBlocks,
+            appendLibraryIndex(
+              disableCacheMarkers ? stripCacheMarkers(coldPayload.contentBlocks) : coldPayload.contentBlocks,
+            ),
             pictureBlock,
           ),
           nextWarmMeta: {
@@ -338,7 +601,7 @@ async function handle(msg) {
             excludeTurnId: msg.turnId,
           });
           return {
-            content: warmRes.contentBlocks,
+            content: appendLibraryIndex(warmRes.contentBlocks),
             nextWarmMeta: {
               ...warmMeta,
               seenStates: [...(warmMeta?.seenStates || []), ...warmRes.deltaEntryStates],
@@ -359,6 +622,7 @@ async function handle(msg) {
 
       backend.ask(askReq, (ev) => {
         if (ev.ev === 'start') {
+          if (turnTrace) activeTraces.set(traceTurnId, turnTrace);
           activeState.set(activeKey, {
             lessonId: msg.lessonId,
             doubtId: msg.doubtId,
@@ -369,6 +633,8 @@ async function handle(msg) {
             lastCheckpointAt: Date.now(),
             dirty: false,
           });
+        } else if (ev.ev === 'thinking') {
+          turnTrace?.addThinking(ev.text);
         } else if (ev.ev === 'text') {
           const rec = activeState.get(activeKey);
           if (rec) {
@@ -377,13 +643,43 @@ async function handle(msg) {
             if (Date.now() - rec.lastCheckpointAt >= CHECKPOINT_MS) checkpointActive(rec);
           }
         } else if (ev.ev === 'tool') {
+          if (ev.id && ev.name) toolUseNameById.set(ev.id, ev.name);
+          turnTrace?.addToolCall({
+            id: ev.id,
+            name: ev.name,
+            input: ev.input,
+            parentToolUseId: ev.parentToolUseId || null,
+          });
           const rec = activeState.get(activeKey);
           if (rec) {
             rec.tools.push({ name: ev.name, input: ev.input });
             rec.dirty = true;
           }
+        } else if (ev.ev === 'tool_result') {
+          turnTrace?.addToolResult({ toolUseId: ev.toolUseId, content: ev.content, isError: false });
+        } else if (ev.ev === 'tool_error') {
+          turnTrace?.addToolResult({ toolUseId: ev.toolUseId, content: ev.message, isError: true });
+        } else if (ev.ev === 'decision') {
+          const target = ev.input?.url || ev.input?.file_path || ev.input?.path || ev.input?.host || ev.input?.query || '';
+          turnTrace?.addDecision({
+            requestId: ev.requestId,
+            tool: ev.tool,
+            target,
+            decision: ev.decision,
+            source: ev.source,
+            reason: ev.reason,
+          });
+          if (ev.decision === 'deny' && (ev.tool === 'WebFetch' || ev.tool === 'SandboxNetworkAccess' || /network/i.test(String(ev.tool || '')))) {
+            turnTrace?.addBlockedNetwork({
+              tool: ev.tool,
+              url: ev.input?.url || null,
+              host: ev.input?.host || null,
+              reason: ev.reason || 'Denied',
+            });
+          }
         } else if (ev.ev === 'done') {
           activeState.delete(activeKey);
+          activeTraces.delete(traceTurnId);
           let pictureTitle = '';
           if (pictureHandle) {
             const picParsed = pictures.extractPictureTitle(ev.text);
@@ -399,7 +695,22 @@ async function handle(msg) {
           };
           if (ev.takeaway) patch.takeaway = ev.takeaway;
           if (Array.isArray(ev.sources) && ev.sources.length) patch.sources = ev.sources;
+          let traceFile = null;
+          const saveTracePromise = turnTrace
+            ? (() => {
+                turnTrace.finish({
+                  status: ev.stopped ? 'stopped' : 'done',
+                  timing: ev.timing || null,
+                  usage: ev.usage || null,
+                  model: ev.model || null,
+                });
+                return saveTurnTrace(store.dirOf(msg.lessonId), turnTrace)
+                  .then((rel) => { traceFile = rel; patch.traceFile = rel; })
+                  .catch((e) => log(`save trace failed: ${e.message}`));
+              })()
+            : Promise.resolve();
           checkpointChain = checkpointChain
+            .then(() => saveTracePromise)
             .then(() => store.patchTurn(msg.lessonId, msg.doubtId, doneTurnId, patch, doneAttempt))
             .catch((e) => log(`done turn patch failed: ${e.message}`));
           if (pictureTitle) {
@@ -416,11 +727,41 @@ async function handle(msg) {
               turnId: doneTurnId,
               attempt: doneAttempt,
               ...ev,
+              ...(traceFile ? { traceFile } : {}),
             });
           });
           return;
         } else if (ev.ev === 'error') {
-          if (!ev.busy) activeState.delete(activeKey);
+          if (!ev.busy) {
+            activeState.delete(activeKey);
+            activeTraces.delete(traceTurnId);
+            if (turnTrace) {
+              turnTrace.finish({ status: 'error', error: ev.message, timing: ev.timing || null });
+              saveTurnTrace(store.dirOf(msg.lessonId), turnTrace)
+                .then((rel) => {
+                  send({
+                    type: 'ev',
+                    lessonId: msg.lessonId,
+                    doubtId: msg.doubtId,
+                    turnId: ev.turnId ?? msg.turnId,
+                    attempt: ev.attempt ?? msg.attempt ?? 1,
+                    ...ev,
+                    traceFile: rel,
+                  });
+                })
+                .catch(() => {
+                  send({
+                    type: 'ev',
+                    lessonId: msg.lessonId,
+                    doubtId: msg.doubtId,
+                    turnId: ev.turnId ?? msg.turnId,
+                    attempt: ev.attempt ?? msg.attempt ?? 1,
+                    ...ev,
+                  });
+                });
+              return;
+            }
+          }
         }
         send({
           type: 'ev',

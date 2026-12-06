@@ -20,6 +20,7 @@ import {
   extractSources,
   stripCacheMarkers,
 } from './prompt.mjs';
+import { stripGitHubTokensFromEnv } from './github.mjs';
 
 export const DEFAULT_TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
 export const BTW_TOOLS = 'WebSearch,WebFetch';
@@ -61,7 +62,7 @@ export function isCacheMarker400Error(m) {
 
 export function buildClaudeEnv(baseEnv = process.env) {
   return {
-    ...baseEnv,
+    ...stripGitHubTokensFromEnv(baseEnv),
     DISABLE_AUTOUPDATER: '1',
     DISABLE_COMPACT: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -109,15 +110,16 @@ export function createTutorBackend({
     rec.emit({ ...base, ...ev });
   }
 
-  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS }, emit) {
-    const args = claudeArgs({ model, effort, systemPrompt, tools });
+  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS, settings = DEFAULT_SETTINGS }, emit) {
+    const settingsJson = JSON.stringify(settings);
+    const args = claudeArgs({ model, effort, systemPrompt, tools, settings });
     const t0 = Date.now();
     const isJsScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
     const bin = isJsScript ? process.execPath : claudePath;
     const spawnArgs = isJsScript ? [claudePath, ...args] : args;
     const child = spawn(bin, spawnArgs, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
-      key, child, cwd, model, effort, systemPrompt, tools,
+      key, child, cwd, model, effort, systemPrompt, tools, settings, settingsJson,
       warmMeta: null,
       busy: false, turn: null, pending: new Map(),
       lastUsed: t0, spawnedAt: t0, emit, stderr: '',
@@ -181,6 +183,7 @@ export function createTutorBackend({
       effort: oldRec.effort,
       systemPrompt: oldRec.systemPrompt,
       tools: oldRec.tools,
+      settings: oldRec.settings,
     }, emit);
 
     let content;
@@ -216,6 +219,7 @@ export function createTutorBackend({
       cacheMarkerFallback: true,
     };
 
+    req.onContentBuilt?.({ systemPrompt: oldRec.systemPrompt, content, warm: false });
     fresh.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
   }
 
@@ -241,7 +245,59 @@ export function createTutorBackend({
           type: 'control_response',
           response: { subtype: 'success', request_id: m.request_id, response },
         }) + '\n');
+        emitTurn(rec, {
+          ev: 'decision',
+          requestId: m.request_id,
+          tool: toolName,
+          input: m.request.input,
+          decision: 'allow',
+          source: 'policy',
+          reason: 'WebSearch always runs automatically',
+        });
         return;
+      }
+      if (typeof turn?.req?.evaluateToolRequest === 'function') {
+        const verdict = turn.req.evaluateToolRequest({
+          tool: toolName,
+          input: m.request.input,
+          requestId: m.request_id,
+          description: m.request.description,
+        });
+        if (verdict?.action === 'allow') {
+          const response = { behavior: 'allow', updatedInput: m.request.input };
+          rec.child.stdin.write(JSON.stringify({
+            type: 'control_response',
+            response: { subtype: 'success', request_id: m.request_id, response },
+          }) + '\n');
+          emitTurn(rec, {
+            ev: 'decision',
+            requestId: m.request_id,
+            tool: toolName,
+            input: m.request.input,
+            decision: 'allow',
+            source: verdict.source || 'policy',
+            reason: verdict.reason || '',
+          });
+          return;
+        }
+        if (verdict?.action === 'deny') {
+          const denyMsg = verdict.message || 'Blocked by Doubt Stack policy.';
+          const response = { behavior: 'deny', message: denyMsg };
+          rec.child.stdin.write(JSON.stringify({
+            type: 'control_response',
+            response: { subtype: 'success', request_id: m.request_id, response },
+          }) + '\n');
+          emitTurn(rec, {
+            ev: 'decision',
+            requestId: m.request_id,
+            tool: toolName,
+            input: m.request.input,
+            decision: 'deny',
+            source: verdict.source || 'policy',
+            reason: verdict.reason || denyMsg,
+          });
+          return;
+        }
       }
       // WebFetch and other gated tools prompt in extension-owned side panel UI.
       rec.pending.set(m.request_id, {
@@ -284,7 +340,13 @@ export function createTutorBackend({
       for (const c of m.message?.content || []) {
         if (c.type === 'tool_use') {
           turn.tools.push({ id: c.id, name: c.name, input: c.input });
-          emitTurn(rec, { ev: 'tool', id: c.id, name: c.name, input: c.input });
+          emitTurn(rec, {
+            ev: 'tool',
+            id: c.id,
+            name: c.name,
+            input: c.input,
+            parentToolUseId: m.parent_tool_use_id || null,
+          });
         }
       }
       return;
@@ -292,6 +354,7 @@ export function createTutorBackend({
     if (m.type === 'user') {
       for (const c of m.message?.content || []) {
         if (c.type === 'tool_result') {
+          turn.req?.onToolResult?.({ toolUseId: c.tool_use_id, content: c.content, isError: !!c.is_error });
           const text = String(typeof c.content === 'string' ? c.content : JSON.stringify(c.content));
           if (c.is_error) {
             emitTurn(rec, { ev: 'tool_error', toolUseId: c.tool_use_id, message: text.slice(0, 300) });
@@ -400,6 +463,8 @@ export function createTutorBackend({
       const effort = normalizeEffort(req.effort);
       const systemPrompt = req.systemPrompt ?? TUTOR_PROMPT;
       const tools = typeof req.tools === 'string' ? req.tools : TOOLS;
+      const settings = req.settings || DEFAULT_SETTINGS;
+      const settingsJson = JSON.stringify(settings);
 
       let rec = live.get(req.key);
       if (rec?.busy) {
@@ -412,7 +477,12 @@ export function createTutorBackend({
         });
       }
       if (rec) {
-        const settingsChanged = rec.model !== model || rec.effort !== effort || rec.systemPrompt !== systemPrompt || rec.tools !== tools || rec.cwd !== req.cwd;
+        const settingsChanged = rec.model !== model
+          || rec.effort !== effort
+          || rec.systemPrompt !== systemPrompt
+          || rec.tools !== tools
+          || rec.cwd !== req.cwd
+          || rec.settingsJson !== settingsJson;
         const prefixInvalidated = typeof req.canReuseWarm === 'function' && !req.canReuseWarm(rec.warmMeta);
         if (settingsChanged || prefixInvalidated) {
           kill(req.key, settingsChanged ? 'settings or preferences changed' : 'prefix changed');
@@ -423,7 +493,7 @@ export function createTutorBackend({
       const warm = !!rec;
       if (!rec) {
         evictIfNeeded();
-        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools }, emit);
+        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools, settings }, emit);
       }
       rec.emit = emit;
 
@@ -459,6 +529,7 @@ export function createTutorBackend({
         retriedWithoutMarkers: false,
         cacheMarkerFallback: false,
       };
+      req.onContentBuilt?.({ systemPrompt, content, warm });
       emitTurn(rec, { ev: 'start', warm, pid: rec.child.pid });
       rec.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
     },
@@ -475,6 +546,15 @@ export function createTutorBackend({
         type: 'control_response',
         response: { subtype: 'success', request_id: requestId, response },
       }) + '\n');
+      emitTurn(r, {
+        ev: 'decision',
+        requestId,
+        tool: entry.tool,
+        input: entry.input,
+        decision: allow ? 'allow' : 'deny',
+        source: 'panel',
+        reason: allow ? 'Allowed by student in panel' : 'Denied by student in panel',
+      });
       return true;
     },
     stop(key, turnId = null) {

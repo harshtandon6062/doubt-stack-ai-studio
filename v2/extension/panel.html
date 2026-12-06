@@ -44,6 +44,10 @@
       <input id="always-panel-toggle" type="checkbox">
       <span>Always use side panel instead of inline cards</span>
     </label>
+    <label class="setting-check">
+      <input id="cross-lesson-reading-toggle" type="checkbox" checked>
+      <span>Allow Tutor to read other saved Lessons (same Topic first)</span>
+    </label>
     <div class="prefs-box">
       <label for="preferences-input" class="prefs-label">Tutor preferences (~/DoubtStack/preferences.md)</label>
       <textarea id="preferences-input" rows="4" placeholder="Personal instructions sent at the cached top of every Lesson…"></textarea>
@@ -58,9 +62,12 @@
     <button id="ask-whole-source-btn" type="button" class="btn-chip" data-action="ask-whole-source">Whole Source</button>
     <button id="ask-whole-answer-btn" type="button" class="btn-chip" data-action="ask-whole-answer" hidden>Whole answer</button>
     <button id="ask-btw-btn" type="button" class="btn-chip btn-chip-btw" data-action="start-btw">/btw</button>
+    <button id="library-toggle" type="button" class="btn-chip" data-action="toggle-library" aria-expanded="false" hidden>Library</button>
+    <span id="lesson-privacy-badge" class="privacy-badge" data-lesson-privacy="" hidden></span>
   </div>
 
   <main id="app" class="main">
+    <section id="library-drawer" class="library-drawer" data-library-drawer="1" hidden></section>
     <div id="banners" class="stack"></div>
     <section id="approvals-section" class="stack" hidden></section>
     <section id="held-tray" class="held-tray" data-held-tray="1" hidden></section>

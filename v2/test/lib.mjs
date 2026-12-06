@@ -12,6 +12,7 @@ export const V2_ROOT = path.resolve(HERE, '..');
 export const EXT_DIR = path.join(V2_ROOT, 'extension');
 export const HELPER_JS = path.join(V2_ROOT, 'helper', 'doubtstack-helper.mjs');
 export const FAKE_CLAUDE = path.join(HERE, 'fake-claude.mjs');
+export const FAKE_GH = path.join(HERE, 'fake-gh.mjs');
 export const PAGES_DIR = path.join(HERE, 'pages');
 
 const MIME = {
@@ -94,14 +95,16 @@ export function findHeadlessChromium() {
 }
 
 // Creates a native-messaging-compatible Port backed by a real doubtstack-helper.mjs OS process.
-export function spawnHelperPort({ dataDir, claudeBin = FAKE_CLAUDE }) {
+export function spawnHelperPort({ dataDir, claudeBin = FAKE_CLAUDE, ghBin = FAKE_GH, extraEnv = {} }) {
   const child = spawn(process.execPath, [HELPER_JS], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: {
       ...process.env,
+      ...extraEnv,
       DOUBTSTACK_DIR: dataDir,
       DOUBTSTACK_DATA: dataDir,
       DOUBTSTACK_CLAUDE_BIN: claudeBin,
+      ...(ghBin ? { DOUBTSTACK_GH_BIN: ghBin } : {}),
       DOUBTSTACK_IDLE_MS: String(10 * 60 * 1000),
     },
   });

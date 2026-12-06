@@ -403,7 +403,7 @@ test('WebSearch runs automatically without prompting; WebFetch prompts for appro
     const url = 'https://example.com/tools-test';
     const { id } = await helper.call('lesson.newId', { source: { url, title: 'Tools Test' } });
     const lesson = {
-      v: 2, id, title: 'Tools Test', source: { url, title: 'Tools Test' }, counter: 1,
+      v: 2, id, title: 'Tools Test', privacy: 'private', source: { kind: 'chat', url, title: 'Tools Test' }, counter: 1,
       doubts: [{ id: 'd1', uid: 'u1', parent: null, seq: 1, anchor: { quote: 'Check facts.' }, turns: [{ id: 't1', attempt: 1, q: '[WEBSEARCH:hash table load factor]', a: '', st: 'pending' }] }],
     };
     await helper.call('lesson.save', { lesson });

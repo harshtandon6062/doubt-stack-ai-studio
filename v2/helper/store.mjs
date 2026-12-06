@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { normalizeSourceUrl, sourceKey } from './source-url.mjs';
+import { classifyLessonPrivacy } from './privacy.mjs';
 import { mergeLibrary } from './pictures.mjs';
 
 export { normalizeSourceUrl, sourceKey };
@@ -87,6 +88,9 @@ function pickBetterTurn(a, b) {
   if (chosen.logSeq == null && (a.logSeq != null || b.logSeq != null)) {
     chosen.logSeq = b.logSeq ?? a.logSeq;
   }
+  if (!chosen.traceFile && (a.traceFile || b.traceFile)) {
+    chosen.traceFile = b.traceFile || a.traceFile;
+  }
   return chosen;
 }
 
@@ -129,12 +133,37 @@ function parseDoubtNum(id) {
   return m ? Number(m[1]) : 0;
 }
 
+function mergeLibraryItems(diskItems = [], incItems = []) {
+  const out = mergeLibrary(diskItems, incItems);
+  const byHandle = new Map(out.map((e) => [String(e.handle).toLowerCase(), e]));
+  for (const inc of Array.isArray(incItems) ? incItems : []) {
+    if (!inc || typeof inc.handle !== 'string') continue;
+    const cur = byHandle.get(inc.handle.toLowerCase());
+    if (!cur) continue;
+    const curTs = String(cur.updatedAt || cur.attachedAt || '');
+    const incTs = String(inc.updatedAt || inc.attachedAt || '');
+    if (incTs && incTs > curTs && !inc.titleUpdatedAt && !cur.titleUpdatedAt) {
+      Object.assign(cur, clone(inc));
+    }
+  }
+  return out;
+}
+
+function mergeLibraryCounters(diskCounters = {}, incCounters = {}) {
+  const out = { ...(diskCounters && typeof diskCounters === 'object' ? diskCounters : {}) };
+  for (const [k, v] of Object.entries(incCounters && typeof incCounters === 'object' ? incCounters : {})) {
+    out[k] = Math.max(Number(out[k] || 0), Number(v || 0));
+  }
+  return out;
+}
+
 // Lossless structural merge of two copies of the same Lesson (e.g. from two Chrome windows).
 export function mergeLessons(diskLesson, incomingLesson) {
   if (!diskLesson) {
     const copy = clone(incomingLesson);
     copy.doubts = (copy.doubts || []).map((d) => ({ ...d, uid: d.uid || crypto.randomUUID() }));
     copy.snapshots = mergeSnapshots([], copy.snapshots || []);
+    copy.privacy = classifyLessonPrivacy(copy);
     return { lesson: copy, idRemap: {} };
   }
 
@@ -143,10 +172,20 @@ export function mergeLessons(diskLesson, incomingLesson) {
   merged.snapshots = mergeSnapshots(merged.snapshots || [], incomingLesson.snapshots || []);
   if (!merged.title && incomingLesson.title) merged.title = incomingLesson.title;
   if (!merged.source && incomingLesson.source) merged.source = clone(incomingLesson.source);
-  if (incomingLesson.factCheckLevel) merged.factCheckLevel = incomingLesson.factCheckLevel;
+  if (incomingLesson.topicId !== undefined && incomingLesson.topicId !== null) merged.topicId = incomingLesson.topicId;
   if (Array.isArray(merged.library) || Array.isArray(incomingLesson.library)) {
-    merged.library = mergeLibrary(merged.library, incomingLesson.library);
+    merged.library = mergeLibraryItems(merged.library, incomingLesson.library);
   }
+  if (merged.libraryCounters || incomingLesson.libraryCounters) {
+    merged.libraryCounters = mergeLibraryCounters(merged.libraryCounters, incomingLesson.libraryCounters);
+  }
+  if (Array.isArray(merged.chatCitations) || Array.isArray(incomingLesson.chatCitations)) {
+    merged.chatCitations = [...new Set([
+      ...(Array.isArray(merged.chatCitations) ? merged.chatCitations : []),
+      ...(Array.isArray(incomingLesson.chatCitations) ? incomingLesson.chatCitations : []),
+    ])];
+  }
+  if (incomingLesson.factCheckLevel) merged.factCheckLevel = incomingLesson.factCheckLevel;
   if (incomingLesson.created && (!merged.created || incomingLesson.created < merged.created)) merged.created = incomingLesson.created;
   if (Array.isArray(merged.collapsedLogEntries) || Array.isArray(incomingLesson.collapsedLogEntries)) {
     merged.collapsedLogEntries = [...new Set([
@@ -257,6 +296,7 @@ export function mergeLessons(diskLesson, incomingLesson) {
   }
 
   merged.counter = counter;
+  merged.privacy = classifyLessonPrivacy(merged);
   return { lesson: merged, idRemap };
 }
 
@@ -573,7 +613,15 @@ export function createStore(root) {
           return false;
         };
         const activeCount = (l.doubts || []).filter((d) => !isExcluded(d)).length;
-        out.push({ id: l.id, title: l.title, url: l.source?.url, updated: l.updated, doubts: activeCount });
+        out.push({
+          id: l.id,
+          title: l.title,
+          url: l.source?.url,
+          updated: l.updated,
+          doubts: activeCount,
+          topicId: l.topicId || null,
+          privacy: classifyLessonPrivacy(l),
+        });
       }
     }
     out.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
@@ -600,7 +648,7 @@ export function createStore(root) {
   async function readReaderAsset(lessonId, format) {
     const lesson = await load(lessonId);
     const selected = lesson?.readerSnapshots?.[format];
-    const snap = [...(lesson?.snapshots || [])].reverse().find(s => s.assetType === format && s.assetFile && (!selected || s.id === selected));
+    const snap = [...(lesson?.snapshots || [])].reverse().find((s) => s.assetType === format && s.assetFile && (!selected || s.id === selected));
     if (!snap) return null;
     // Derive the filename from validated metadata, never from a caller-supplied path.
     if (!/^snap-[a-f0-9]{12}$/.test(snap.id) || !['pdf', 'html'].includes(format)) throw new Error('Invalid saved reader snapshot.');
@@ -649,9 +697,33 @@ export function createStore(root) {
     });
   }
 
+  async function updateLesson(lessonId, mutator) {
+    const dir = dirOf(lessonId);
+    return withLock(dir, async () => {
+      const existing = await loadWithMeta(lessonId);
+      if (!existing.lesson) {
+        const err = new Error(`Saved Lesson "${lessonId}" not found.`);
+        err.code = 'LESSON_NOT_FOUND';
+        throw err;
+      }
+      const lesson = existing.lesson;
+      const result = await mutator(lesson, dir);
+      lesson.privacy = classifyLessonPrivacy(lesson, { recompute: true });
+      lesson.updated = new Date().toISOString();
+      const mainFile = path.join(dir, 'lesson.json');
+      const bakFile = path.join(dir, 'lesson.json.bak');
+      try {
+        const curRaw = await fs.readFile(mainFile, 'utf8');
+        if (isValidLesson(JSON.parse(curRaw))) await writeAtomic(bakFile, curRaw);
+      } catch {}
+      await writeAtomic(mainFile, JSON.stringify(lesson, null, 2));
+      return { lesson, result, dir };
+    });
+  }
+
   return {
     root, dirOf, preferencesPath, readPreferences, writePreferences,
-    readSourceSnapshot, readReaderAsset, setCollapsedLogEntries,
+    readSourceSnapshot, readReaderAsset, setCollapsedLogEntries, updateLesson,
     findBySource, findBySourceWithMeta, load, loadWithMeta,
     save, saveWithResult, patchTurn, list, newId,
   };

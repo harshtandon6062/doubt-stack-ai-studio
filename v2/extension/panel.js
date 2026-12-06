@@ -14,12 +14,16 @@
   const effortSelect = $('effort-select');
   const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
+  const crossLessonReadingToggle = $('cross-lesson-reading-toggle');
   const preferencesInput = $('preferences-input');
   const preferencesSaveBtn = $('preferences-save');
   const preferencesStatusEl = $('preferences-status');
   const askWholeSourceBtn = $('ask-whole-source-btn');
   const askWholeAnswerBtn = $('ask-whole-answer-btn');
   const askBtwBtn = $('ask-btw-btn');
+  const libraryToggleBtn = $('library-toggle');
+  const privacyBadgeEl = $('lesson-privacy-badge');
+  const libraryDrawerEl = $('library-drawer');
   const bannersEl = $('banners');
   const approvalsEl = $('approvals-section');
   const heldTrayEl = $('held-tray');
@@ -35,6 +39,9 @@
   let editingHeldId = null;
   let focusedHeldId = null;
   const openedReaderTabs = new Set();
+  let libraryOpen = false;
+  const openTraces = new Set(); // `${lessonId}:${turnId}:a${attempt}`
+  const traceCache = new Map(); // key -> { loading, trace, error }
 
   const REASON_COPY = {
     removed: 'Moved here automatically because the page kept clearing the inline card.',
@@ -210,6 +217,397 @@
     }
   }
 
+  // Lightweight @ reference picker listing Lesson library items by stable numbered handle
+  // (@pic-4, @file-2, etc.) and title with NO thumbnails.
+  function attachAtPicker(ta, container) {
+    const pickerEl = document.createElement('div');
+    pickerEl.className = 'at-picker';
+    pickerEl.dataset.atPicker = '1';
+    pickerEl.setAttribute('role', 'listbox');
+    pickerEl.hidden = true;
+    container.appendChild(pickerEl);
+
+    let matches = [];
+    let activeIdx = 0;
+    let activeRange = null; // { start, end }
+
+    const close = () => {
+      matches = [];
+      activeRange = null;
+      activeIdx = 0;
+      pickerEl.hidden = true;
+      pickerEl.textContent = '';
+    };
+
+    const insertHandle = (item) => {
+      if (!item || !activeRange) return;
+      const before = ta.value.slice(0, activeRange.start);
+      const after = ta.value.slice(activeRange.end);
+      const inserted = `${item.handle} `;
+      ta.value = before + inserted + after;
+      const pos = before.length + inserted.length;
+      try { ta.setSelectionRange(pos, pos); } catch {}
+      close();
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus({ preventScroll: true });
+    };
+
+    const renderPicker = () => {
+      pickerEl.textContent = '';
+      if (!matches.length) {
+        pickerEl.hidden = true;
+        return;
+      }
+      pickerEl.hidden = false;
+      matches.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = idx === activeIdx ? 'at-picker-item active' : 'at-picker-item';
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', String(idx === activeIdx));
+        btn.dataset.atHandle = item.handle;
+
+        const left = document.createElement('span');
+        left.className = 'at-picker-left';
+        const h = document.createElement('span');
+        h.className = 'at-picker-handle';
+        h.textContent = item.handle;
+        const t = document.createElement('span');
+        t.className = 'at-picker-title';
+        t.textContent = item.title || item.handle;
+        left.append(h, t);
+
+        const kind = document.createElement('span');
+        kind.className = 'at-picker-kind';
+        kind.textContent = item.kind || '';
+
+        btn.append(left, kind);
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          insertHandle(item);
+        });
+        pickerEl.appendChild(btn);
+      });
+    };
+
+    const refresh = () => {
+      const items = Array.isArray(currentPayload?.lesson?.library) ? currentPayload.lesson.library : [];
+      if (!items.length) {
+        close();
+        return;
+      }
+      const caret = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+      const prefix = ta.value.slice(0, caret);
+      const m = /(?:^|\s)(@[A-Za-z0-9_-]*)$/.exec(prefix);
+      if (!m) {
+        close();
+        return;
+      }
+      const token = m[1];
+      const q = token.slice(1).toLowerCase();
+      activeRange = { start: caret - token.length, end: caret };
+      matches = items.filter((it) => {
+        if (!q) return true;
+        return String(it.handle || '').toLowerCase().includes(q)
+          || String(it.title || '').toLowerCase().includes(q)
+          || String(it.kind || '').toLowerCase().includes(q);
+      });
+      activeIdx = 0;
+      renderPicker();
+    };
+
+    ta.addEventListener('input', refresh);
+    ta.addEventListener('keyup', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) return;
+      refresh();
+    });
+    ta.addEventListener('click', refresh);
+    ta.addEventListener('blur', () => setTimeout(close, 120));
+
+    return {
+      isOpen: () => !pickerEl.hidden && matches.length > 0,
+      handleKeydown(e) {
+        if (pickerEl.hidden || !matches.length) return false;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % matches.length;
+          renderPicker();
+          return true;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + matches.length) % matches.length;
+          renderPicker();
+          return true;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          insertHandle(matches[activeIdx]);
+          return true;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+          return true;
+        }
+        return false;
+      },
+    };
+  }
+
+  function traceKeyOf(lessonId, turn) {
+    return `${lessonId}:${turn.id}:a${turn.attempt || 1}`;
+  }
+
+  function renderTraceDrawer(lesson, turn) {
+    const key = traceKeyOf(lesson.id, turn);
+    const entry = traceCache.get(key);
+    const box = document.createElement('div');
+    box.className = 'trace-drawer';
+    box.dataset.traceDrawer = '1';
+    box.dataset.turnId = turn.id;
+
+    if (!entry || entry.loading) {
+      box.textContent = 'Loading trace…';
+      return box;
+    }
+    if (entry.error || !entry.trace) {
+      box.textContent = entry.error || 'No trace recorded for this Turn.';
+      return box;
+    }
+
+    const tr = entry.trace;
+    const summary = document.createElement('div');
+    summary.className = 'trace-summary';
+    const pills = [
+      `Privacy: ${tr.privacy || 'private'}`,
+      `Mode: ${tr.mode || 'full'}`,
+      tr.model ? `Model: ${tr.model}` : null,
+      `Cross-Lesson reading: ${tr.contextSent?.crossLessonReading ? 'on' : 'off'}`,
+      tr.contextSent?.atReferences?.length ? `Refs: ${tr.contextSent.atReferences.join(', ')}` : null,
+    ].filter(Boolean);
+    for (const label of pills) {
+      const sp = document.createElement('span');
+      sp.className = 'trace-pill';
+      sp.textContent = label;
+      summary.appendChild(sp);
+    }
+    box.appendChild(summary);
+
+    const addSection = (titleText, contentBuilder) => {
+      const sec = document.createElement('div');
+      sec.className = 'trace-section';
+      const hd = document.createElement('div');
+      hd.className = 'trace-section-title';
+      hd.textContent = titleText;
+      sec.appendChild(hd);
+      contentBuilder(sec);
+      box.appendChild(sec);
+    };
+
+    // Context sent
+    addSection('Context sent', (sec) => {
+      const pre = document.createElement('pre');
+      pre.className = 'trace-pre';
+      const ctx = tr.contextSent || {};
+      const lines = [
+        `Question: ${ctx.question || ''}`,
+        `System prompt: ${ctx.systemPromptChars || 0} chars (${ctx.warm ? 'warm' : 'cold'})`,
+        `Blocks: ${ctx.blockCount || 0}`,
+      ];
+      if (Array.isArray(ctx.listedLessons) && ctx.listedLessons.length) {
+        lines.push(`Readable Lessons: ${ctx.listedLessons.map((l) => l.title || l.id).join(', ')}`);
+      }
+      for (const blk of ctx.blocks || []) {
+        lines.push(`[Block ${blk.index}${blk.cacheControl ? ' cached' : ''}, ${blk.chars} chars]: ${blk.preview || ''}`);
+      }
+      pre.textContent = lines.join('\n');
+      sec.appendChild(pre);
+    });
+
+    // Thinking
+    if (tr.thinking) {
+      addSection('Thinking', (sec) => {
+        const pre = document.createElement('pre');
+        pre.className = 'trace-pre';
+        pre.textContent = tr.thinking;
+        sec.appendChild(pre);
+      });
+    }
+
+    // Tool calls & results
+    if (Array.isArray(tr.toolCalls) && tr.toolCalls.length) {
+      addSection(`Tool calls (${tr.toolCalls.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const tc of tr.toolCalls) {
+          const row = document.createElement('div');
+          row.className = tc.isError ? 'trace-row trace-row-deny' : 'trace-row';
+          const inputText = tc.input ? JSON.stringify(tc.input) : '';
+          const resText = tc.result ? ` → ${tc.result.slice(0, 260)}` : '';
+          row.textContent = `${tc.name}(${inputText})${resText}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    // Cross-Lesson reads
+    if (Array.isArray(tr.crossLessonReads) && tr.crossLessonReads.length) {
+      addSection(`Cross-Lesson reads (${tr.crossLessonReads.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const r of tr.crossLessonReads) {
+          const row = document.createElement('div');
+          row.className = 'trace-row';
+          row.textContent = `${r.title || r.lessonId} — ${r.path}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    // GitHub reads
+    if (Array.isArray(tr.githubReads) && tr.githubReads.length) {
+      addSection(`GitHub reads (${tr.githubReads.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const g of tr.githubReads) {
+          const row = document.createElement('div');
+          row.className = g.ok ? 'trace-row' : 'trace-row trace-row-deny';
+          row.textContent = `${g.action} ${g.repo}${g.filePath ? '/' + g.filePath : ''}${g.error ? ` (${g.error})` : ''}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    // Allow/Deny decisions
+    if (Array.isArray(tr.decisions) && tr.decisions.length) {
+      addSection(`Allow/Deny decisions (${tr.decisions.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const d of tr.decisions) {
+          const row = document.createElement('div');
+          row.className = d.decision === 'deny' ? 'trace-row trace-row-deny' : 'trace-row';
+          row.textContent = `${String(d.decision || '').toUpperCase()} ${d.tool}${d.target ? ` (${d.target})` : ''} · ${d.source}${d.reason ? `: ${d.reason}` : ''}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    // scratch/ writes
+    if (Array.isArray(tr.scratchWrites) && tr.scratchWrites.length) {
+      addSection(`scratch/ writes (${tr.scratchWrites.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const w of tr.scratchWrites) {
+          const row = document.createElement('div');
+          row.className = 'trace-row';
+          row.textContent = `${w.tool || 'Write'}: ${w.path}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    // Blocked network calls
+    if (Array.isArray(tr.blockedNetwork) && tr.blockedNetwork.length) {
+      addSection(`Blocked network calls (${tr.blockedNetwork.length})`, (sec) => {
+        const list = document.createElement('div');
+        list.className = 'trace-list';
+        for (const b of tr.blockedNetwork) {
+          const row = document.createElement('div');
+          row.className = 'trace-row trace-row-deny';
+          row.textContent = `${b.tool}: ${b.url || b.host || '(network)'}${b.reason ? ` (${b.reason})` : ''}`;
+          list.appendChild(row);
+        }
+        sec.appendChild(list);
+      });
+    }
+
+    return box;
+  }
+
+  function renderLibraryDrawer(lesson) {
+    if (!libraryDrawerEl || !libraryToggleBtn || !privacyBadgeEl) return;
+    const items = Array.isArray(lesson?.library) ? lesson.library : [];
+    const privacy = lesson?.privacy || null;
+
+    if (privacy) {
+      privacyBadgeEl.hidden = false;
+      privacyBadgeEl.dataset.lessonPrivacy = privacy;
+      privacyBadgeEl.textContent = privacy === 'private' ? 'Private Lesson' : 'Public Lesson';
+    } else {
+      privacyBadgeEl.hidden = true;
+      privacyBadgeEl.dataset.lessonPrivacy = '';
+    }
+
+    if (lesson) {
+      libraryToggleBtn.hidden = false;
+      libraryToggleBtn.textContent = `Library (${items.length})`;
+      libraryToggleBtn.setAttribute('aria-expanded', String(libraryOpen));
+    } else {
+      libraryToggleBtn.hidden = true;
+      libraryOpen = false;
+    }
+
+    libraryDrawerEl.textContent = '';
+    if (!lesson || !libraryOpen) {
+      libraryDrawerEl.hidden = true;
+      return;
+    }
+    libraryDrawerEl.hidden = false;
+
+    const head = document.createElement('div');
+    head.className = 'library-drawer-head';
+    head.textContent = `Lesson Library (${items.length}) · Type @ in any box to reference`;
+    libraryDrawerEl.appendChild(head);
+
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'hint';
+      empty.textContent = 'No files, folders, pictures, or repos attached to this Lesson yet.';
+      libraryDrawerEl.appendChild(empty);
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'library-list';
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'library-item';
+      row.dataset.libraryHandle = item.handle;
+
+      const meta = document.createElement('div');
+      meta.className = 'library-item-meta';
+      const handle = document.createElement('span');
+      handle.className = 'library-handle';
+      handle.textContent = item.handle;
+      const title = document.createElement('span');
+      title.className = 'library-title';
+      title.textContent = item.title || item.handle;
+      const kind = document.createElement('span');
+      kind.className = 'library-kind';
+      kind.textContent = item.kind || '';
+      meta.append(handle, title, kind);
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn-danger-ghost btn-tiny';
+      rmBtn.dataset.action = 'remove-library-item';
+      rmBtn.textContent = 'Remove';
+      rmBtn.addEventListener('click', () => {
+        void send({ type: 'panel.removeLibraryItem', lessonId: lesson.id, handle: item.handle });
+      });
+
+      row.append(meta, rmBtn);
+      list.appendChild(row);
+    }
+    libraryDrawerEl.appendChild(list);
+  }
+
   function buildDraftComposer(draft, tabId, { lockedBtw = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'composer';
@@ -295,7 +693,9 @@
         caret: { start: ta.selectionStart, end: ta.selectionEnd },
       });
     });
+    let atPicker = null;
     ta.addEventListener('keydown', (e) => {
+      if (atPicker?.handleKeydown(e)) return;
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (!draft.submitting) void send({ type: 'panel.askDraft', tabId, question: ta.value, mode: draftMode, kind: isBtw ? 'btw' : 'normal' });
@@ -309,7 +709,7 @@
     foot.className = 'composer-foot';
     const hint = document.createElement('span');
     hint.className = 'hint';
-    hint.textContent = draft.submitting ? 'Starting…' : 'Enter to ask · Esc to cancel';
+    hint.textContent = draft.submitting ? 'Starting…' : 'Enter to ask · @ to reference library · Esc to cancel';
 
     const btns = document.createElement('div');
     btns.className = 'card-actions';
@@ -341,7 +741,9 @@
 
     btns.append(cancelBtn, holdBtn, askBtn);
     foot.append(hint, btns);
-    wrap.append(modeBar, ta, foot);
+    wrap.append(modeBar, ta);
+    atPicker = attachAtPicker(ta, wrap);
+    wrap.append(foot);
     return wrap;
   }
 
@@ -668,26 +1070,66 @@
         tEl.appendChild(row);
       }
 
-      if ((turn.st === 'done' || turn.st === 'stopped') && turn.a) {
+      if (turn.st === 'done' || turn.st === 'stopped' || turn.st === 'error' || turn.traceFile) {
         const ansFoot = document.createElement('div');
         ansFoot.className = 'answer-foot';
-        const wholeBtn = document.createElement('button');
-        wholeBtn.type = 'button';
-        wholeBtn.className = 'btn-ghost btn-tiny';
-        wholeBtn.dataset.action = 'ask-whole-answer';
-        wholeBtn.textContent = 'Ask about this whole answer';
-        wholeBtn.addEventListener('click', () => {
-          void send({
-            type: 'panel.captureWholeAnswer',
-            tabId,
+        const tKey = traceKeyOf(lesson.id, turn);
+        const isTraceOpen = openTraces.has(tKey);
+        const traceBtn = document.createElement('button');
+        traceBtn.type = 'button';
+        traceBtn.className = 'btn-ghost btn-tiny';
+        traceBtn.dataset.action = 'toggle-trace';
+        traceBtn.dataset.turnId = turn.id;
+        traceBtn.setAttribute('aria-expanded', String(isTraceOpen));
+        traceBtn.textContent = 'What I did';
+        traceBtn.addEventListener('click', async () => {
+          if (openTraces.has(tKey)) {
+            openTraces.delete(tKey);
+            render();
+            return;
+          }
+          openTraces.add(tKey);
+          traceCache.set(tKey, { loading: true, trace: null, error: null });
+          render();
+          const res = await send({
+            type: 'panel.getTrace',
             lessonId: lesson.id,
-            parentId: d.id,
+            traceFile: turn.traceFile || null,
             turnId: turn.id,
-            surface: 'panel',
+            attempt: turn.attempt || 1,
           });
+          if (res?.ok && res.trace) {
+            traceCache.set(tKey, { loading: false, trace: res.trace, error: null });
+          } else {
+            traceCache.set(tKey, { loading: false, trace: null, error: res?.error || 'No trace recorded for this Turn.' });
+          }
+          render();
         });
-        ansFoot.appendChild(wholeBtn);
+        ansFoot.appendChild(traceBtn);
+
+        if ((turn.st === 'done' || turn.st === 'stopped') && turn.a) {
+          const wholeBtn = document.createElement('button');
+          wholeBtn.type = 'button';
+          wholeBtn.className = 'btn-ghost btn-tiny';
+          wholeBtn.dataset.action = 'ask-whole-answer';
+          wholeBtn.textContent = 'Ask about this whole answer';
+          wholeBtn.addEventListener('click', () => {
+            void send({
+              type: 'panel.captureWholeAnswer',
+              tabId,
+              lessonId: lesson.id,
+              parentId: d.id,
+              turnId: turn.id,
+              surface: 'panel',
+            });
+          });
+          ansFoot.appendChild(wholeBtn);
+        }
         tEl.appendChild(ansFoot);
+
+        if (isTraceOpen) {
+          tEl.appendChild(renderTraceDrawer(lesson, turn));
+        }
       }
 
       if (turn.st === 'error' || turn.st === 'interrupted') {
@@ -816,7 +1258,9 @@
           caret: { start: ta.selectionStart, end: ta.selectionEnd },
         });
       });
+      let followupPicker = null;
       ta.addEventListener('keydown', (e) => {
+        if (followupPicker?.handleKeydown(e)) return;
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           const qText = ta.value.trim();
@@ -828,7 +1272,7 @@
       foot.className = 'composer-foot';
       const hint = document.createElement('span');
       hint.className = 'hint';
-      hint.textContent = 'Alt+click an answer sentence for a nested doubt';
+      hint.textContent = 'Type @ for library · Alt+click an answer sentence for a nested doubt';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn-primary';
@@ -838,7 +1282,9 @@
         if (qText) void send({ type: 'panel.askFollowup', tabId, lessonId: lesson.id, doubtId: d.id, question: qText, mode: fMode });
       });
       foot.append(hint, btn);
-      comp.append(fModeBar, ta, foot);
+      comp.append(fModeBar, ta);
+      followupPicker = attachAtPicker(ta, comp);
+      comp.append(foot);
       container.appendChild(comp);
     }
   }
@@ -880,10 +1326,16 @@
         tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
       }
       alwaysPanelToggle.checked = !!payload.settings.alwaysSidePanel;
+      if (crossLessonReadingToggle) {
+        crossLessonReadingToggle.checked = payload.settings.crossLessonReading !== false;
+      }
     }
     if (preferencesInput && typeof payload.preferences === 'string' && document.activeElement !== preferencesInput) {
       preferencesInput.value = payload.preferences;
     }
+
+    // Lesson privacy badge & library drawer
+    renderLibraryDrawer(payload.lesson);
 
     // Banners (helper errors, corrupt Lesson load error, backup recovery notice)
     bannersEl.textContent = '';
@@ -1191,6 +1643,11 @@
     }
   });
 
+  libraryToggleBtn?.addEventListener('click', () => {
+    libraryOpen = !libraryOpen;
+    renderLibraryDrawer(currentPayload?.lesson || null);
+  });
+
   function pushSettings() {
     const budgetVal = Math.max(1000, Number(tokenBudgetInput?.value) || 70000);
     void send({
@@ -1200,6 +1657,7 @@
         effort: effortSelect.value,
         doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
+        crossLessonReading: crossLessonReadingToggle ? crossLessonReadingToggle.checked : true,
       },
     });
   }
@@ -1207,6 +1665,7 @@
   effortSelect.addEventListener('change', pushSettings);
   tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);
+  crossLessonReadingToggle?.addEventListener('change', pushSettings);
 
   preferencesSaveBtn?.addEventListener('click', async () => {
     preferencesSaveBtn.disabled = true;
@@ -1263,7 +1722,6 @@
             openedReaderTabs.add(tab.id);
             void send({ type: 'panel.readerOpen', tabId: tab.id });
           }
-
         }
       }
     } catch {}
