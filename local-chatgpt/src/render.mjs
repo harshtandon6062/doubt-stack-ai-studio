@@ -7,6 +7,36 @@ function replaceOnce(text, from, to) {
 }
 export function renderPage() {
   let html = fs.readFileSync(source, 'utf8');
+  // Keep local layout changes after the artifact styles, without changing the artifact.
+  html = replaceOnce(html, '</style>', '</style><style id="local-layout">' + fs.readFileSync(new URL('./layout.css', import.meta.url), 'utf8') + '</style>');
+  // Shorten displayed paths only. Context, persistence and Markdown exports use labelOf.
+  html = replaceOnce(html, '\nconst dcls =', "\nconst localLabel = (label) => label.length > 15 ? '…' + label.split('.').slice(-3).join('.') : label;\nconst dcls =");
+  // Lists and blockquotes can indent the anchor too. Let its slot span the answer
+  // column while retaining its DOM position directly underneath that passage.
+  html = replaceOnce(html, '\nfunction slotFor(blk) {', `
+function localSlotInsets(slot) {
+  let start = 0, end = 0;
+  for (let el = slot.parentElement; el && !el.classList.contains('answer'); el = el.parentElement) {
+    const s = getComputedStyle(el);
+    start += (parseFloat(s.marginLeft) || 0) + (parseFloat(s.borderLeftWidth) || 0) + (parseFloat(s.paddingLeft) || 0);
+    end += (parseFloat(s.marginRight) || 0) + (parseFloat(s.borderRightWidth) || 0) + (parseFloat(s.paddingRight) || 0);
+  }
+  slot.style.setProperty('--local-anchor-start', start + 'px');
+  slot.style.setProperty('--local-anchor-end', end + 'px');
+}
+function slotFor(blk) {`);
+  html = replaceOnce(html, '  blk._slot = slot; return slot;', '  blk._slot = slot; localSlotInsets(slot); return slot;');
+  html = replaceOnce(html, "addEventListener('resize', () => { lastWhere = null; updateWhere(); });", "addEventListener('resize', () => { withStableScroll(() => threadEl.querySelectorAll('.slot[data-slot]').forEach(localSlotInsets)); lastWhere = null; updateWhere(); });");
+  html = html.replaceAll("class: 'lbl', text: label }", "class: 'lbl', title: 'Doubt ' + label, text: localLabel(label) }");
+  html = html.replaceAll('text: labelOf(n)', "title: 'Doubt ' + labelOf(n), text: localLabel(labelOf(n))");
+  html = replaceOnce(html, "class: 'lbl', text: nextLabel(parent)", "class: 'lbl', title: 'Doubt ' + nextLabel(parent), text: localLabel(nextLabel(parent))");
+  html = replaceOnce(html, '  chain.forEach((id, k) => {', `  if (chain.length > 2) whereEl.append(
+    h('span', { class: 'sep', 'aria-hidden': 'true', text: '›' }),
+    h('button', { class: 'crumb local-ancestors', type: 'button', title: 'Show the full doubt path', 'aria-label': 'Show all parent doubts', onclick: openDoubts }, '…'));
+  chain.forEach((id, k) => {
+    if (k < chain.length - 2) return;`);
+  html = replaceOnce(html, "    whereEl.append(h('span', { class: 'sep', 'aria-hidden': 'true', text: '›' }));", "    whereEl.append(h('span', { class: 'sep' + (last ? '' : ' local-parent-sep'), 'aria-hidden': 'true', text: '›' }));");
+  html = replaceOnce(html, "class: 'crumb ' + dcls(depthOf(n)), type: 'button'", "class: 'crumb local-parent ' + dcls(depthOf(n)), type: 'button'");
   html = html.replace('https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js', '/vendor/marked.js')
     .replace('https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js', '/vendor/purify.js');
   html = replaceOnce(html, 'Tap any sentence to ask Claude about it.', 'Tap any sentence to ask GPT about it.');

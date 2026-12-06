@@ -1,0 +1,31 @@
+/* Use desktop space without letting every nested card take another bite of it. */
+:root { --col: 64rem; }
+.slot { --local-slot-gutter: 0px; --local-anchor-start: 0px; --local-anchor-end: 0px; }
+.card .slot { --local-slot-gutter: 6px; }
+/* Cancel the nested card's 10px padding + 1px border after three levels. */
+.card .card .card .slot { --local-slot-gutter: 11px; }
+.slot, .card .slot {
+  margin-inline-start: calc(0px - var(--local-slot-gutter) - var(--local-anchor-start, 0px));
+  margin-inline-end: calc(0px - var(--local-slot-gutter) - var(--local-anchor-end, 0px));
+}
+
+/* Keep full paths in titles/accessible labels; never let a badge crowd out text. */
+.lbl { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+sup.fn { display: inline-block; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where > .crumb { min-width: 0; }
+.where > .crumb.last > .lbl { flex-shrink: 1; }
+.where > .btn { flex-shrink: 0; }
+.answer, .card-q, .drow-t { overflow-wrap: anywhere; }
+.answer pre, .answer pre code { overflow-wrap: normal; }
+
+/* The doubt index is also a tree: its indentation must have a limit. */
+.dtree .dtree .dtree .dtree { padding-left: 0; }
+
+@media (max-width: 600px) {
+  .card .card .slot { --local-slot-gutter: 11px; }
+  .where > .local-parent, .where > .local-parent-sep { display: none; }
+  .card-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .card-h > .lbl { justify-self: start; }
+  .card-h > .card-q { grid-column: 1 / -1; grid-row: 2; }
+  .card-h > .ibtn { grid-column: 2; grid-row: 1; }
+}
