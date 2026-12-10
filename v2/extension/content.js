@@ -109,7 +109,8 @@
       const spans = [...reader.root.querySelectorAll('.textLayer span')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && el.textContent.trim(); });
       spans.sort((a, b) => Math.abs(a.getBoundingClientRect().top - innerHeight * .35) - Math.abs(b.getBoundingClientRect().top - innerHeight * .35));
       const quote = spans[0]?.textContent.trim();
-      if (quote) submit(`pdf:${quote}`, { kind: 'pdf', anchor: { quote } });
+      const sourceOffset = Number(spans[0]?.dataset.watchSourceStart ?? spans[0]?.closest('.pdf-page')?.dataset.watchSourceStart);
+      if (quote) submit(`pdf:${sourceOffset}:${quote}`, { kind: 'pdf', anchor: { quote }, sourceOffset });
       return;
     }
     const answers = S.findAiAnswerElements(document);

@@ -72,7 +72,10 @@ export function createWatchScanner({ store, auxiliary }) {
       if (sections) {
         if (!contains(sourceText, msg.anchor?.quote)) return lesson;
         const selected = selectSourceWindow({ sourceText, sections, anchor: msg.anchor });
-        const section = sections.find(s => s.id === selected.activeSectionId);
+        const offset = msg.sourceOffset;
+        const boundOffset = Number.isInteger(offset) && offset >= 0 && offset < sourceText.length
+          && contains(sourceText.slice(offset, offset + normalize(msg.anchor.quote).length + 200), msg.anchor.quote);
+        const section = boundOffset ? sections.find(s => offset >= s.startChar && offset < s.endChar) : sections.find(s => s.id === selected.activeSectionId);
         scanText = sourceText.slice(section.startChar, section.endChar);
         sectionId = section.id;
       }

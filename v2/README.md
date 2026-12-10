@@ -173,7 +173,8 @@ use `whole-source` / `whole-answer` Anchors. No auxiliary model call is made.
 articles once at Lesson start, completed AI Chat responses after a 2.8-second
 settle period (host streaming/Stop controls defer scanning), newly visited sections
 of long PDFs, and finished Tutor answers. It never starts from passive browsing
-without a saved Lesson. PDF boundaries reuse the huge-Source section index.
+without a saved Lesson. PDF boundaries reuse the huge-Source section index;
+saved-text offsets distinguish repeated passages on different pages.
 
 Settings offer the claim-lister model (Haiku), judge model (automatic: Sonnet for
 a Haiku Tutor, Opus otherwise), claims per scan (12), and marks per response (3).

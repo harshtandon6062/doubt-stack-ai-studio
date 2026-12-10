@@ -2174,7 +2174,7 @@
           }
           if (!snapshotId) return { ok: false };
           const res = await call('watch.scan', { lessonId: lesson.id, kind: msg.kind, snapshotId,
-            responseId: msg.responseId, text: msg.text, anchor: msg.anchor, settings: { ...state.settings } });
+            responseId: msg.responseId, text: msg.text, anchor: msg.anchor, sourceOffset: sender.reader ? msg.sourceOffset : undefined, settings: { ...state.settings } });
           if (res.lesson) applyMergedLesson(lesson, res.lesson);
           broadcastForLesson(lesson.id);
           return { ok: true };

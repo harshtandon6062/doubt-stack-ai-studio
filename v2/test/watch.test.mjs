@@ -102,12 +102,12 @@ test('Watch scans only visited long-PDF sections, and automatically checks finis
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-watch-triggers-'));
   const h = await helper(root);
   try {
-    const longText = 'Two plus two is five. ' + 'Saved context. '.repeat(15000) + 'Fourth claim.';
+    const longText = 'Two plus two is five. ' + 'Saved context. '.repeat(15000) + 'Two plus two is five. Fourth claim.';
     const saved = await h.call('lesson.save', { lesson: newLesson('pdf'), sourceText: longText });
     const first = await h.call('watch.scan', { lessonId: 'pdf', snapshotId: saved.snapshot.id, kind: 'pdf', anchor: { quote: 'Two plus two is five.' } });
     assert.equal(first.lesson.watchScans[0].sectionId, 's1');
     assert.deepEqual(first.lesson.watchScans[0].factChecks.map(f => f.quote), ['Two plus two is five.']);
-    const last = await h.call('watch.scan', { lessonId: 'pdf', snapshotId: saved.snapshot.id, kind: 'pdf', anchor: { quote: 'Fourth claim.' } });
+    const last = await h.call('watch.scan', { lessonId: 'pdf', snapshotId: saved.snapshot.id, kind: 'pdf', sourceOffset: longText.lastIndexOf('Two plus two is five.'), anchor: { quote: 'Two plus two is five.' } });
     assert.equal(last.lesson.watchScans.length, 2);
     assert.notEqual(last.lesson.watchScans[1].sectionId, 's1');
     assert.deepEqual(last.lesson.watchScans[1].factChecks.map(f => f.quote), ['Fourth claim.']);
@@ -275,4 +275,44 @@ test('Watch Flags remain available to saved-reader revisions and manual Source h
     await h.call('factCheck.dismiss', { lessonId: lesson.id, quoteHash: revision.flags[0].id });
     assert.equal((await h.call('revision.get', { lessonId: lesson.id })).flags.length, 2);
   } finally { await h.close(); await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('PDF Watch scans a newly scrolled section once even when its passage repeats on an earlier page', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-watch-pdf-scroll-'));
+  const h = await helper(root);
+  const server = await startFixtureServer();
+  const pw = await loadPlaywrightCore();
+  const browser = await pw.chromium.launch({ executablePath: findHeadlessChromium(), args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+  try {
+    const prefix = 'Two plus two is five. ' + 'Saved context. '.repeat(15000);
+    const saved = await h.call('lesson.save', { lesson: newLesson('pdf-scroll'), sourceText: prefix + 'Two plus two is five. Fourth claim.' });
+    let lesson = saved.lesson;
+    await page.exposeBinding('__readerSend', async (_source, msg) => {
+      if (msg.type === 'cs.ready') return { ok: true, frameId: 0, payload: { lesson, settings: {}, tab: { id: 1 } } };
+      if (msg.type === 'cs.watchScan') {
+        lesson = (await h.call('watch.scan', { lessonId: msg.lessonId, kind: 'pdf', anchor: msg.anchor, sourceOffset: msg.sourceOffset, snapshotId: saved.snapshot.id })).lesson;
+        await page.evaluate(lesson => __deliver({ type: 'ds.tabState', payload: { lesson, settings: {}, tab: { id: 1 } } }), lesson);
+      }
+      return { ok: true };
+    });
+    await page.goto(`${server.baseUrl}/pages/article.html`);
+    await page.evaluate(offset => {
+      document.body.innerHTML = `<main id="source"><section class="pdf-page"><div class="textLayer"><span data-watch-source-start="0">Two plus two is five.</span></div></section><div style="height:1800px"></div><section class="pdf-page" id="last"><div class="textLayer"><span data-watch-source-start="${offset}">Two plus two is five. Fourth claim.</span></div></section><div style="height:1000px"></div></main>`;
+      const listeners = [];
+      globalThis.__deliver = msg => listeners.forEach(fn => fn(msg, {}, () => {}));
+      globalThis.DSReaderRuntime = { root: document.querySelector('main'), watchKind: 'pdf', sendMessage: msg => __readerSend(msg), onMessage: { addListener: fn => listeners.push(fn) } };
+    }, prefix.length);
+    const scripts = JSON.parse(await fs.readFile(path.join(EXT_DIR, 'manifest.json'), 'utf8')).content_scripts[0].js;
+    for (const file of scripts) await page.addScriptTag({ path: path.join(EXT_DIR, file) });
+    await waitUntil(() => lesson.watchScans?.[0]?.status === 'done', { timeoutMs: 10000, label: 'first visible PDF section' });
+    assert.equal(lesson.watchScans[0].sectionId, 's1');
+    await page.locator('#last').scrollIntoViewIfNeeded();
+    await waitUntil(() => lesson.watchScans?.[1]?.status === 'done', { timeoutMs: 10000, label: 'newly scrolled PDF section' });
+    assert.notEqual(lesson.watchScans[1].sectionId, 's1');
+    assert.deepEqual(lesson.watchScans[1].factChecks.map(f => f.quote), ['Fourth claim.']);
+    await page.locator('.pdf-page').first().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(3000);
+    assert.equal(lesson.watchScans.length, 2);
+  } finally { await browser.close(); await server.close(); await h.close(); await fs.rm(root, { recursive: true, force: true }); }
 });
