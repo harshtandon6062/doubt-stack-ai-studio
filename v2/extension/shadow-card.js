@@ -177,6 +177,9 @@
       background: var(--accent-soft);
     }
 
+    .ds-lesson-setup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 6px; }
+    .ds-lesson-setup select { max-width: 180px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); }
+
     .ds-head {
       display: flex;
       align-items: center;
@@ -1089,7 +1092,31 @@
       return wrap;
     }
 
-    function renderDraftCard(draft, { dark = false, autoFocus = false } = {}) {
+    // The inline surface mirrors the one Lesson setup; it never gates the composer.
+    // Additional setup fields (ticket 13) belong in this same container.
+    function buildLessonSetup(setup, topics = []) {
+      if (!setup || setup.done || setup.visible === false) return null;
+      const box = document.createElement('div');
+      box.className = 'ds-lesson-setup'; box.dataset.lessonSetup = setup.id;
+      const heading = document.createElement('strong'); heading.textContent = 'New Lesson';
+      const label = document.createElement('label'); label.textContent = 'Topic ';
+      const picker = document.createElement('select'); picker.setAttribute('aria-label', 'New Lesson Topic');
+      picker.append(new Option('No Topic', ''));
+      for (const topic of topics) picker.append(new Option(topic.name, topic.id));
+      picker.value = setup.topicId || '';
+      picker.addEventListener('change', () => callbacks.onChooseTopic?.(setup.id, picker.value || null));
+      label.append(picker);
+      const create = document.createElement('button'); create.type = 'button'; create.textContent = 'Create Topic…';
+      create.addEventListener('click', () => callbacks.onOpenPanel?.());
+      const skip = document.createElement('button'); skip.type = 'button'; skip.textContent = 'Skip';
+      skip.addEventListener('click', () => callbacks.onSkipLessonSetup?.(setup.id));
+      const hint = document.createElement('span'); hint.className = 'ds-hint';
+      hint.textContent = setup.pending ? 'Matching a Topic… You can ask now.' : 'You can change this later.';
+      box.append(heading, label, create, skip, hint);
+      return box;
+    }
+
+    function renderDraftCard(draft, { dark = false, autoFocus = false, lessonSetup = null, topics = [] } = {}) {
       const saved = saveInputs();
       lastDark = !!dark;
       const isBtw = draft.kind === 'btw' || draft.mode === 'btw';
@@ -1137,6 +1164,8 @@
 
       const body = document.createElement('div');
       body.className = 'ds-body';
+      const setupCard = buildLessonSetup(lessonSetup, topics);
+      if (setupCard) body.append(setupCard);
       body.appendChild(buildDraftComposer(draft));
 
       card.append(head, anchorBar, body);
@@ -1551,6 +1580,8 @@
         const anchorBar = buildAnchorBar(groupDraft.anchor);
         const body = document.createElement('div');
         body.className = 'ds-body';
+        const setupCard = buildLessonSetup(ctx.lessonSetup, ctx.topics);
+        if (setupCard) body.append(setupCard);
         body.appendChild(buildDraftComposer(groupDraft));
         card.append(head, anchorBar, body);
 

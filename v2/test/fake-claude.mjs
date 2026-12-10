@@ -75,6 +75,16 @@ async function runTurn(content) {
   lifetimeCacheMarkerCount += inspected.cacheMarkers.length;
   const textIn = extractTextFromContent(content);
   const tailText = inspected.blocks.length ? inspected.blocks[inspected.blocks.length - 1].text : textIn;
+  // Narrow auxiliary Topic fixture; ordinary Tutor messages keep their existing path.
+  let auxiliaryData;
+  try { auxiliaryData = JSON.parse(textIn); } catch {}
+  if (auxiliaryData?.task === 'topic-match') {
+    if (process.env.FAKE_TOPIC_LOG) fs.appendFileSync(process.env.FAKE_TOPIC_LOG, JSON.stringify({ model, tools: toolsArg, prompt: textIn }) + '\n');
+    if (process.env.FAKE_TOPIC_DELAY_MS) await sleep(Number(process.env.FAKE_TOPIC_DELAY_MS));
+    const topic = auxiliaryData.topics.find(t => t.name === process.env.FAKE_TOPIC_MATCH_NAME);
+    send({ type: 'result', subtype: 'success', result: process.env.FAKE_TOPIC_RESPONSE || JSON.stringify({ topicId: topic?.id || null }) });
+    return;
+  }
   const aborted = { stopped: false };
   activeAbort = aborted;
 
