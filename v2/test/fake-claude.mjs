@@ -327,7 +327,18 @@ async function runTurn(content) {
   const padMatch = /\[PAD:(\d+)\]/.exec(tailText);
   const takeawayMatch = /\[TAKEAWAY:([^\]]+)\]/.exec(tailText);
 
-  if (largeMatch) {
+  if (/\[FACT_CHECK\]/.test(tailText) || /Check this whole answer or page\. Report every material claim\./.test(tailText)) {
+    const whole = /audit ALL material claims/.test(tailText);
+    const targetMatch = /\[FACT_TARGET:([^:]+):([^\]]+)\]/.exec(tailText);
+    const target = targetMatch ? { doubtId: targetMatch[1], turnId: targetMatch[2] } : undefined;
+    const claims = (whole ? ['Two plus two is five.', 'Another claim.', 'Third claim.', 'Fourth claim.'] : ['Two plus two is five.']).map(quote => ({
+      quote, verdict: 'Tutor disagrees', target,
+      evidence: { kind: 'calculation', code: '2 + 2 = 4' }, right: 'Two plus two is four.',
+    }));
+    if (!whole) claims.push({ quote: 'Another claim.', verdict: 'Tutor disagrees', right: 'Unsupported warning.' });
+    chunks = ['The checked answer: Two plus two is five. Another claim. Third claim. Fourth claim.\n\n',
+      '```doubtstack-fact-check\n' + JSON.stringify({ sourceRead: true, claims }) + '\n```\n\nTakeaway: Check the calculation.'];
+  } else if (largeMatch) {
     const size = Number(largeMatch[1]);
     const block = 'A'.repeat(4000) + '\n';
     const count = Math.ceil(size / block.length);

@@ -185,7 +185,12 @@ export function mergeLessons(diskLesson, incomingLesson) {
       ...(Array.isArray(incomingLesson.chatCitations) ? incomingLesson.chatCitations : []),
     ])];
   }
-  if (incomingLesson.factCheckLevel) merged.factCheckLevel = incomingLesson.factCheckLevel;
+  if (incomingLesson.factCheckLevel && (!merged.factCheckUpdatedAt || String(incomingLesson.factCheckUpdatedAt || '') > merged.factCheckUpdatedAt)) {
+    merged.factCheckLevel = incomingLesson.factCheckLevel;
+    merged.factCheckUpdatedAt = incomingLesson.factCheckUpdatedAt;
+    merged.factCheckSetupPending = incomingLesson.factCheckSetupPending;
+  }
+  merged.dismissedFlags = [...new Map([...(merged.dismissedFlags || []), ...(incomingLesson.dismissedFlags || [])].map(f => [f.quoteHash, f])).values()];
   if (incomingLesson.created && (!merged.created || incomingLesson.created < merged.created)) merged.created = incomingLesson.created;
   if (Array.isArray(merged.collapsedLogEntries) || Array.isArray(incomingLesson.collapsedLogEntries)) {
     merged.collapsedLogEntries = [...new Set([

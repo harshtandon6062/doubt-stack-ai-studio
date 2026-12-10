@@ -1,3 +1,4 @@
+import { factCheckInstructions } from './fact-check.mjs';
 // Cache-first prompt assembly, append-only Doubt log, batch half-collapse,
 // Takeaway parsing, and standing Tutor rules for Doubt Stack v2.
 // Prompts are built from saved Turns, ~/DoubtStack/preferences.md, and immutable
@@ -463,6 +464,8 @@ function buildTailText({
   collapsedCurrentThread = [],
   includeAnchor = true,
   hasParent = false,
+  dismissedFlags = [],
+  checkWhole = false,
 }) {
   const parts = [];
   if (mode === 'btw') {
@@ -479,7 +482,7 @@ function buildTailText({
   } else {
     parts.push(`Focus: answering in thread ${thread || label || '1'} (Doubt ${label || '1'}) on the passage below. Use other Doubts in the log only to stay consistent.`);
   }
-  parts.push(`Fact-check level: ${factCheckLevel || 'Notice'}`);
+  parts.push(factCheckInstructions({ level: factCheckLevel || 'Notice', whole: checkWhole, dismissed: dismissedFlags }));
 
   if (includeAnchor && anchor) {
     if (anchor.kind === 'whole-source') {
@@ -643,6 +646,8 @@ export function buildPromptPayload({
       mode: normalizedMode,
       anchor: effectiveAnchor,
       factCheckLevel,
+      dismissedFlags: lesson?.dismissedFlags || [],
+      checkWhole: !!doubt?.checkWhole,
       question,
       collapsedCurrentThread,
       includeAnchor: true,
@@ -764,6 +769,8 @@ export function buildWarmFollowupBlocks({
       mode: normalizedMode,
       anchor: null,
       factCheckLevel,
+      dismissedFlags: lesson?.dismissedFlags || [],
+      checkWhole: !!doubt?.checkWhole,
       question,
       collapsedCurrentThread: [],
       includeAnchor: false,

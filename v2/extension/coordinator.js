@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true, factCheckLevel: 'Notice', askFactCheckLevel: true },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -400,6 +400,9 @@
       if (Array.isArray(merged.collapsedLogEntries)) {
         target.collapsedLogEntries = [...new Set([...(target.collapsedLogEntries || []), ...merged.collapsedLogEntries])];
       }
+      for (const key of ['factCheckLevel', 'factCheckUpdatedAt', 'factCheckSetupPending', 'dismissedFlags']) {
+        if (merged[key] !== undefined) target[key] = merged[key];
+      }
       target.updated = merged.updated || target.updated;
       if (Array.isArray(merged.snapshots)) target.snapshots = merged.snapshots;
       if (Array.isArray(merged.library)) target.library = merged.library;
@@ -579,6 +582,9 @@
           created: now(),
           updated: now(),
           source: { url: source.url, title: source.title, firstCaptured: now() },
+          factCheckLevel: state.settings.factCheckLevel || 'Notice',
+          factCheckSetupPending: state.settings.askFactCheckLevel !== false,
+          dismissedFlags: [],
           snapshots: [],
           counter: 0,
           doubts: [],
@@ -813,6 +819,13 @@
       return { ok: true, draft, usePanel };
     }
 
+    async function finishWholeCapture(msg, opts) {
+      const result = await createDraftForTab(msg.tabId, opts);
+      if (!result.ok || !msg.type.includes('checkWhole')) return result;
+      draftsByTab.get(msg.tabId).checkWhole = true;
+      return askDraft(msg.tabId, 'Check this whole answer or page. Report every material claim.');
+    }
+
     async function askDraft(tabId, question, explicitMode = null, explicitKind = null) {
       const draft = draftsByTab.get(tabId);
       if (!draft || draft.submitting) return { ok: false, busy: true };
@@ -859,6 +872,7 @@
         title: generateShortTitle(qText, draft.anchor),
         frameId: draft.frameId ?? 0,
         anchor: draft.anchor,
+        checkWhole: !!draft.checkWhole,
         snapshotId: isBtw ? null : (parent ? (parent.snapshotId || null) : draft.snapshotId),
         snapshotFile: isBtw ? null : (parent ? (parent.snapshotFile || null) : lesson.snapshots?.find((s) => s.id === draft.snapshotId)?.file || null),
         created: now(),
@@ -1268,6 +1282,7 @@
         turn.mode = isBtw ? 'btw' : normalizeMode(opts.mode || turn.mode || defaultModeForDoubt(d));
         turn.st = 'pending';
         turn.a = '';
+        turn.factChecks = [];
         turn.takeaway = undefined;
         turn.sources = undefined;
         turn.err = undefined;
@@ -1414,7 +1429,8 @@
           break;
         case 'done':
           Object.assign(turn, {
-            a: m.text || turn.a,
+            a: m.text ?? turn.a,
+            factChecks: m.factChecks || [],
             takeaway: m.takeaway || turn.takeaway || '',
             sources: Array.isArray(m.sources) && m.sources.length ? m.sources : turn.sources,
             st: m.stopped ? 'stopped' : 'done',
@@ -1512,6 +1528,17 @@
         return { ok: true };
       }
 
+      if (msg.type === 'panel.setFactCheckLevel' && fromPanel || msg.type === 'panel.dismissFlag' && fromPanel || msg.type === 'cs.dismissFlag' && sender.tab) {
+        const lesson = cache.get(msg.lessonId);
+        if (!lesson || (!fromPanel && tabs.get(sender.tab.id)?.sourceKey !== normUrl(lesson.source?.url))) return { ok: false };
+        const res = await call(msg.type.endsWith('setFactCheckLevel') ? 'factCheck.setLevel' : 'factCheck.dismiss', {
+          lessonId: lesson.id, level: msg.level, quoteHash: msg.quoteHash,
+        });
+        applyMergedLesson(lesson, res.lesson);
+        broadcastForLesson(lesson.id);
+        return { ok: true };
+      }
+
       // Panel-only administrative actions
       if (fromPanel) {
         switch (msg.type) {
@@ -1533,6 +1560,7 @@
           case 'panel.updateSettings': {
             const prevAlways = !!state.settings.alwaysSidePanel;
             Object.assign(state.settings, msg.settings || {});
+            if (!['Off', 'Notice', 'Check'].includes(state.settings.factCheckLevel)) state.settings.factCheckLevel = 'Notice';
             await env.saveSettings?.({ ...state.settings });
             if (!prevAlways && state.settings.alwaysSidePanel) {
               // Move active inline drafts to panel seamlessly.
@@ -1647,6 +1675,7 @@
               pageText: '',
             });
           }
+          case 'panel.checkWholeSource':
           case 'panel.captureWholeSource': {
             const tab = tabs.get(msg.tabId);
             if (!tab) return { ok: false };
@@ -1656,7 +1685,7 @@
               label: 'Whole Source',
               paragraph: '',
             };
-            return createDraftForTab(msg.tabId, {
+            return finishWholeCapture(msg, {
               anchor,
               surface: msg.surface || (state.settings.alwaysSidePanel ? 'panel' : 'inline'),
               source: { url: tab.url, title: tab.title },
@@ -1664,6 +1693,7 @@
               pageText: pageTextByTab.get(msg.tabId) || '',
             });
           }
+          case 'panel.checkWholeAnswer':
           case 'panel.captureWholeAnswer': {
             const tab = tabs.get(msg.tabId);
             if (!tab) return { ok: false };
@@ -1683,7 +1713,7 @@
                 label: `Whole Tutor answer (Doubt ${labelOf(lesson, parent)})`,
                 answerId: turn?.id || parent.id,
               };
-              return createDraftForTab(msg.tabId, {
+              return finishWholeCapture(msg, {
                 anchor,
                 parentId: parent.id,
                 lessonId: lesson.id,
@@ -1706,7 +1736,7 @@
               answerIndex: chosen.answerIndex,
             } : null);
             if (!anchor) return { ok: false, error: 'No AI answer found on this page.' };
-            return createDraftForTab(msg.tabId, {
+            return finishWholeCapture(msg, {
               anchor,
               surface: msg.surface || (state.settings.alwaysSidePanel ? 'panel' : 'inline'),
               source: { url: tab.url, title: tab.title },
@@ -1908,6 +1938,7 @@
           }
           return { ok: true };
         }
+        case 'cs.checkWhole':
         case 'cs.capture': {
           // Use the top-level tab URL for nested srcdoc / about:blank frames so artifacts belong to the tab's Lesson.
           const isFallbackFrame = !msg.source?.url || /^about:(srcdoc|blank)/i.test(msg.source.url);
@@ -1922,7 +1953,7 @@
             pageTextByTab.set(senderTabId, msg.pageText);
           }
           setTabInfo(senderTabId, { url: canonicalPageUrl, title: canonicalTitle, windowId: sender.tab.windowId });
-          return createDraftForTab(senderTabId, {
+          return finishWholeCapture({ ...msg, tabId: senderTabId, type: msg.type === 'cs.checkWhole' ? 'checkWhole' : msg.type }, {
             snapshotId: sender.reader ? msg.snapshotId : null,
             frameId: senderFrameId,
             parentId: msg.parentId || null,
@@ -1945,7 +1976,7 @@
           if (!lesson || !refDoubt || !tab) return { ok: false };
           const anchor = refDoubt.anchor;
           const groupKey = msg.groupKey || passageKeyOf(anchor);
-          return createDraftForTab(senderTabId, {
+          return finishWholeCapture({ ...msg, tabId: senderTabId, type: msg.type === 'cs.checkWhole' ? 'checkWhole' : msg.type }, {
             snapshotId: sender.reader ? msg.snapshotId : null,
             frameId: senderFrameId,
             parentId: null,
