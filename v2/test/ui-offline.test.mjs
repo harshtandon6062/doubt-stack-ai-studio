@@ -37,7 +37,7 @@ function loadNodeCoordinator() {
 
 const CONTENT_SCRIPTS = [
   'vendor/marked.min.js',
-  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'logical-text.js',
+  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js',
   'source-url.js',
   'sentence.js',
   'surface.js',
@@ -1174,5 +1174,45 @@ test('Trusted Types refusal leaves readable plain answer text without unsafe HTM
       return { text: el.textContent, math: el.querySelectorAll('.katex').length, unsafe: el.querySelectorAll('img').length };
     }, text);
     assert.equal(result.text, text); assert.equal(result.math, 0); assert.equal(result.unsafe, 0);
+  } finally { await h.close(); }
+});
+
+test('Fact-check: settings, evidence blocks, Source/Tutor marks, Dismiss reload, and uncapped whole-page Check at Off', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage();
+    const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/fact-check.html');
+    const panel = await h.openPanel();
+    await panel.locator('#settings-toggle').click();
+    assert.equal(await panel.locator('#fact-check-default').inputValue(), 'Notice');
+    assert.equal(await panel.locator('#ask-fact-check-level').isChecked(), true);
+    await altClickText(page, '#claim', 'Two plus two is five.');
+    await page.keyboard.type('[FACT_CHECK]');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fact-check-flag]').first().waitFor();
+    assert.match(await page.locator('[data-fact-check-flag]').first().innerText(), /Tutor disagrees[\s\S]*Two plus two is five[\s\S]*2 \+ 2 = 4/);
+    await waitUntil(() => page.evaluate(() => CSS.highlights.get('doubtstack-flags')?.size === 1), { label: 'Source Flag mark' });
+    const lesson = h.coordinator.buildTabPayload(1).lesson;
+    const root = lesson.doubts[0];
+    const turnId = root.turns[0].id;
+    await panel.evaluate(({ lessonId, parentId, turnId }) => chrome.runtime.sendMessage({ type: 'panel.nestedDraft', tabId: 1, lessonId, parentId, anchor: { quote: 'Two plus two is five.', turnId } }), { lessonId: lesson.id, parentId: root.id, turnId });
+    await panel.evaluate(({ parentId, turnId }) => chrome.runtime.sendMessage({ type: 'panel.askDraft', tabId: 1, question: `[FACT_CHECK] [FACT_TARGET:${parentId}:${turnId}]` }), { parentId: root.id, turnId });
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts[1]?.turns[0]?.st === 'done', { label: 'Tutor answer Flag' });
+    await waitUntil(() => panel.locator('[data-fact-check-flag]').count().then(n => n === 2), { label: 'panel Source and Tutor Flags' });
+    assert.match(await panel.locator('[data-fact-check-flag]').last().innerText(), /Tutor's earlier Doubt/);
+    await panel.locator('[data-dismiss-flag]').first().click();
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.dismissedFlags?.length === 1, { label: 'dismissal persisted' });
+    await tab.goto('/pages/fact-check.html');
+    await waitUntil(() => page.evaluate(() => !CSS.highlights.get('doubtstack-flags')?.size), { label: 'Source mark remains dismissed after reload' });
+    await panel.locator('#fact-check-default').selectOption('Off');
+    await panel.evaluate(({ lessonId }) => chrome.runtime.sendMessage({ type: 'panel.setFactCheckLevel', lessonId, level: 'Off' }), { lessonId: lesson.id });
+    await panel.locator('#check-whole-source-btn').click();
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts.some(d => d.checkWhole && d.turns[0]?.st === 'done'), { label: 'whole Source checked at Off' });
+    const whole = h.coordinator.buildTabPayload(1).lesson.doubts.find(d => d.checkWhole);
+    assert.equal(whole.anchor.kind, 'whole-source');
+    assert.equal(whole.turns[0].factCheckLevel, 'Off');
+    assert.equal(whole.turns[0].factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 3, 'all four audited; dismissed claim suppressed');
+    assert.equal(h.pageErrors.length, 0, h.pageErrors.join('\n'));
   } finally { await h.close(); }
 });
