@@ -725,30 +725,8 @@
 
   const TRUST_GATED_EVENTS = ['click', 'mousedown', 'pointerdown', 'keydown', 'keyup', 'submit'];
 
-  function renderMarkdownInto(el, rawText) {
-    el.textContent = '';
-    const text = String(rawText || '');
-    if (!text) return;
-    try {
-      if (globalThis.marked && globalThis.DOMPurify) {
-        const html = globalThis.marked.parse(text, { breaks: true, gfm: true });
-        const frag = globalThis.DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
-        for (const a of frag.querySelectorAll('a')) {
-          a.setAttribute('target', '_blank');
-          a.setAttribute('rel', 'noopener noreferrer');
-        }
-        el.appendChild(frag);
-        return;
-      }
-    } catch {
-      // Fallback for strict Trusted Types / CSP environments where HTML parsing throws.
-    }
-    const parts = text.split(/\n{2,}/);
-    for (const pText of parts) {
-      const p = document.createElement('p');
-      p.textContent = pText;
-      el.appendChild(p);
-    }
+  function renderMarkdownInto(el, rawText, options) {
+    globalThis.DSAnswer.render(el, rawText, options);
   }
 
   function labelOf(lesson, d) {
@@ -863,7 +841,7 @@
 
     const sheet = getStyleSheet();
     if (sheet && Array.isArray(root.adoptedStyleSheets)) {
-      root.adoptedStyleSheets = [sheet];
+      root.adoptedStyleSheets = [sheet, globalThis.DSAnswer?.styleSheet()].filter(Boolean);
     } else {
       // Fallback only if adoptedStyleSheets is unavailable.
       const style = document.createElement('style');
@@ -1217,7 +1195,7 @@
         aEl.dataset.doubtId = d.id;
         aEl.dataset.turnId = turn.id;
         if (turn.a) {
-          renderMarkdownInto(aEl, turn.a);
+          renderMarkdownInto(aEl, turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
         }
         tEl.appendChild(aEl);
 

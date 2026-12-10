@@ -25,3 +25,5 @@ The card exposes one shared fields container for ticket 13. Deep dive inheritanc
 is verified with fakes through the extension-owned origin hook; ticket 15 supplies
 the actual correlated tab-opening flow. Manual installed-extension/live Haiku
 smoke check remains pending.
+
+Final validation after merging tickets 04 and 06: `bash v2/test/run-offline.sh` — 65 passed, 0 failed (45 core/UI, 11 Source-windowing, 9 Topics/search).

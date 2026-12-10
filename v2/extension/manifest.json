@@ -19,6 +19,10 @@
       "js": [
         "vendor/marked.min.js",
         "vendor/purify.min.js",
+        "vendor/katex/katex.min.js",
+        "vendor/katex/styles.js",
+        "answer-renderer.js",
+        "logical-text.js",
         "source-url.js",
         "sentence.js",
         "surface.js",
@@ -30,6 +34,7 @@
       "run_at": "document_idle"
     }
   ],
+  "web_accessible_resources": [{ "resources": ["vendor/katex/fonts/*"], "matches": ["<all_urls>"] }],
   "commands": {
     "ask-selection": {
       "suggested_key": { "default": "Alt+Shift+D" },

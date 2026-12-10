@@ -1180,3 +1180,7 @@ button:disabled {
 
 .lesson-setup-card input, .lesson-setup-card select, .archive-drawer input, .archive-drawer select, .lesson-topic-row select, .saved-lesson-view select, .recent-lesson-row select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 6px; }
 .archive-result { color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font: inherit; cursor: pointer; }
+/* Display formulas stay readable at narrow panel widths. */
+.katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 2px 0; }
+
+.ds-display-math { display: block; }

@@ -337,7 +337,15 @@ async function runTurn(content) {
   const padMatch = /\[PAD:(\d+)\]/.exec(tailText);
   const takeawayMatch = /\[TAKEAWAY:([^\]]+)\]/.exec(tailText);
 
-  if (largeMatch) {
+  if (/\[MATH_STREAM\]/.test(tailText)) {
+    chunks = [
+      'Before $x', '^2$ after.\n\n',
+      'After the formula we continue reading.\n\n',
+      'A fraction $\\fra', 'c{1}{2}$ is inline.\n\n',
+      '$', '$\\sum_i x_i', '$', '$\n\n',
+      '`$not_math$` stays code.\n\nTakeaway: Math keeps its source.',
+    ];
+  } else if (largeMatch) {
     const size = Number(largeMatch[1]);
     const block = 'A'.repeat(4000) + '\n';
     const count = Math.ceil(size / block.length);

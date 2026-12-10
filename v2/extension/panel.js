@@ -57,27 +57,8 @@
     return chrome.runtime.sendMessage(msg).catch(() => null);
   }
 
-  function renderMarkdownInto(el, rawText) {
-    el.textContent = '';
-    const text = String(rawText || '');
-    if (!text) return;
-    try {
-      if (globalThis.marked && globalThis.DOMPurify) {
-        const html = globalThis.marked.parse(text, { breaks: true, gfm: true });
-        const frag = globalThis.DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
-        for (const a of frag.querySelectorAll('a')) {
-          a.setAttribute('target', '_blank');
-          a.setAttribute('rel', 'noopener noreferrer');
-        }
-        el.appendChild(frag);
-        return;
-      }
-    } catch {}
-    for (const part of text.split(/\n{2,}/)) {
-      const p = document.createElement('p');
-      p.textContent = part;
-      el.appendChild(p);
-    }
+  function renderMarkdownInto(el, rawText, options) {
+    globalThis.DSAnswer.render(el, rawText, options);
   }
 
   function labelOf(lesson, d) {
@@ -1028,7 +1009,7 @@
       aEl.dataset.lessonId = lesson.id;
       aEl.dataset.doubtId = d.id;
       aEl.dataset.turnId = turn.id;
-      if (turn.a) renderMarkdownInto(aEl, turn.a);
+      if (turn.a) renderMarkdownInto(aEl, turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
       tEl.appendChild(aEl);
 
       if (turn.takeaway) {

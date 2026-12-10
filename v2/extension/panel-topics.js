@@ -167,7 +167,7 @@
         for (const [index, turn] of (doubt.turns || []).entries()) {
           const row = document.createElement('section'); row.dataset.savedTurnId = turn.id || String(index); row.tabIndex = -1;
           row.append(text('p', turn.q, 'saved-question'));
-          const answer = document.createElement('div'); renderMarkdownInto(answer, turn.a); row.append(answer);
+          const answer = document.createElement('div'); renderMarkdownInto(answer, turn.a, { final: !['pending', 'streaming'].includes(turn.st) }); row.append(answer);
           if (turn.takeaway && !String(turn.a).includes(turn.takeaway)) row.append(text('p', `Takeaway: ${turn.takeaway}`));
           card.append(row);
           if (doubt.id === res.doubtId && (!res.turnId || (turn.id || String(index)) === res.turnId)) focus = row;
