@@ -172,7 +172,13 @@ export function mergeLessons(diskLesson, incomingLesson) {
   merged.snapshots = mergeSnapshots(merged.snapshots || [], incomingLesson.snapshots || []);
   if (!merged.title && incomingLesson.title) merged.title = incomingLesson.title;
   if (!merged.source && incomingLesson.source) merged.source = clone(incomingLesson.source);
-  if (incomingLesson.topicId !== undefined && incomingLesson.topicId !== null) merged.topicId = incomingLesson.topicId;
+  // Only a newer helper-issued revision can change an assignment. Equal/older
+  // checkpoints preserve the disk choice, including explicit No Topic.
+  if (Number(incomingLesson.topicRev || 0) > Number(merged.topicRev || 0)) {
+    merged.topicId = incomingLesson.topicId ?? null;
+    merged.topicRev = incomingLesson.topicRev;
+    merged.topicSetupDone = !!incomingLesson.topicSetupDone;
+  }
   if (Array.isArray(merged.library) || Array.isArray(incomingLesson.library)) {
     merged.library = mergeLibraryItems(merged.library, incomingLesson.library);
   }
@@ -453,15 +459,18 @@ export function createStore(root) {
     if (!hits.length) return { lesson: null, recoveredFromBackup: false, corruptPath: null };
 
     let firstCorrupt = null;
+    const valid = [];
     for (const hit of hits) {
       try {
         const res = await loadWithMeta(hit);
-        if (res.lesson) return res;
+        if (res.lesson) valid.push(res);
       } catch (e) {
         if (e instanceof LessonCorruptError) firstCorrupt ||= e;
         else throw e;
       }
     }
+    valid.sort((a, b) => String(b.lesson.created || b.lesson.source?.firstCaptured || b.lesson.updated || '').localeCompare(String(a.lesson.created || a.lesson.source?.firstCaptured || a.lesson.updated || '')) || b.lesson.id.localeCompare(a.lesson.id));
+    if (valid.length) return valid[0];
     if (firstCorrupt) throw firstCorrupt;
     return { lesson: null, recoveredFromBackup: false, corruptPath: null };
   }
@@ -471,9 +480,9 @@ export function createStore(root) {
     return res.lesson;
   }
 
-  function newId(source) {
+  function newId(source, { unique = false } = {}) {
     const day = new Date().toISOString().slice(0, 10);
-    return `${day}-${slug(source.title || source.url)}-${sourceKey(source.url)}`;
+    return `${day}-${slug(source.title || source.url)}${unique ? '-' + crypto.randomUUID().slice(0, 8) : ''}-${sourceKey(source.url)}`;
   }
 
   async function ensureSnapshot(dir, lesson, sourceText, opts = {}) {

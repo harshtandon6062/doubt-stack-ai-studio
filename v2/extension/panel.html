@@ -68,6 +68,25 @@
 
   <main id="app" class="main">
     <section id="library-drawer" class="library-drawer" data-library-drawer="1" hidden></section>
+    <section id="lesson-setup-card" class="lesson-setup-card" hidden>
+      <div class="setup-heading"><strong>New Lesson</strong><button id="lesson-setup-skip" type="button" class="btn-ghost">Skip</button></div>
+      <div id="lesson-setup-fields">
+        <div id="setup-topic-field" data-setup-field="topic" hidden>
+          <label for="setup-topic">Topic</label><select id="setup-topic"></select>
+          <span id="setup-topic-hint" class="hint"></span>
+          <form id="setup-topic-create" class="topic-create-row"><input id="setup-topic-name" aria-label="New Topic name" maxlength="100" placeholder="New Topic name" required><button type="submit" class="btn-chip">Create Topic</button></form>
+        </div>
+      </div>
+    </section>
+    <div id="lesson-topic-row" class="lesson-topic-row" hidden><label for="lesson-topic">Topic</label><select id="lesson-topic"></select><button id="new-lesson-on-source" type="button" class="btn-chip">New Lesson on this Source</button></div>
+    <details id="archive-drawer" class="archive-drawer" open>
+      <summary>Saved Lessons</summary>
+      <form id="archive-search-form" class="archive-search-form"><label for="archive-query">Search saved Lessons</label><input id="archive-query" type="search" placeholder="Title, Source, question, answer…"><label for="archive-topic-filter">Topic</label><select id="archive-topic-filter"><option value="all">All Topics</option></select><button type="submit" class="btn-chip">Search</button></form>
+      <span id="archive-search-status" class="hint" role="status"></span><div id="archive-results"></div>
+      <details><summary>Manage Topics</summary><form id="topic-create-form" class="topic-create-row"><input id="topic-create-name" aria-label="Topic name" maxlength="100" placeholder="New Topic name" required><button type="submit" class="btn-chip">Create Topic</button></form><div id="topic-management-list"></div></details>
+    </details>
+    <div id="topic-status" class="hint" role="status"></div>
+    <section id="saved-lesson-view" class="saved-lesson-view" hidden></section>
     <div id="banners" class="stack"></div>
     <section id="approvals-section" class="stack" hidden></section>
     <section id="held-tray" class="held-tray" data-held-tray="1" hidden></section>
@@ -87,6 +106,7 @@
   <script src="source-url.js"></script>
   <script src="sentence.js"></script>
   <script src="picture-capture.js"></script>
+  <script src="panel-topics.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

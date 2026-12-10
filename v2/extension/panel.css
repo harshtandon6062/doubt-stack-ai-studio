@@ -1154,3 +1154,29 @@ button:disabled {
 }
 
 
+
+/* Shared compact new-Lesson card; additional setup pickers belong in its fields. */
+.lesson-setup-card, .archive-drawer, .saved-lesson-view { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.setup-heading, .lesson-topic-row, .topic-create-row, .topic-manage-row, .recent-lesson-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.setup-heading { justify-content: space-between; }
+#setup-topic-field { display: grid; gap: 6px; }
+#setup-topic-field[hidden], .lesson-topic-row[hidden] { display: none; }
+.lesson-topic-row { margin: 8px 0; }
+.topic-create-row { margin: 8px 0; }
+.topic-create-row input, .topic-manage-row input { flex: 1; min-width: 100px; width: 100px; }
+.topic-manage-row { margin: 6px 0; }
+.archive-search-form { display: grid; gap: 6px; margin: 10px 0; grid-template-columns: minmax(0, 1fr) auto; }
+.archive-search-form label:first-child, #archive-query { grid-column: 1 / -1; }
+#archive-results { display: grid; gap: 6px; margin: 6px 0; }
+.archive-result { display: grid; gap: 3px; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 8px; }
+.saved-lesson-view, .saved-doubt { overflow-wrap: anywhere; }
+.saved-source-text { white-space: pre-wrap; margin: 8px 0; }
+.saved-doubt { border-top: 1px solid var(--border); padding: 8px 0; }
+.saved-question { font-weight: 600; }
+.saved-lesson-view [data-saved-turn-id]:focus { outline: 2px solid currentColor; outline-offset: 3px; }
+.recent-lesson-row > .recent-item { flex: 1; min-width: 120px; text-align: left; }
+.recent-lesson-row select { max-width: 50%; }
+.archive-drawer input, .archive-drawer select, .lesson-setup-card input, .lesson-setup-card select { max-width: 100%; min-width: 0; }
+
+.lesson-setup-card input, .lesson-setup-card select, .archive-drawer input, .archive-drawer select, .lesson-topic-row select, .saved-lesson-view select, .recent-lesson-row select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 6px; }
+.archive-result { color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font: inherit; cursor: pointer; }

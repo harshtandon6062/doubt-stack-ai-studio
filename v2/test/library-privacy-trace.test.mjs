@@ -380,6 +380,9 @@ test('Cross-Lesson reading Setting (same-Topic first vs off), compact @ index, s
 
   const helper = await startHelper(tmpDir);
   try {
+    const { topic: topicML } = await helper.call('topics.create', { name: 'Machine learning' });
+    const { topic: topicDB } = await helper.call('topics.create', { name: 'Databases' });
+    const { topic: topicMath } = await helper.call('topics.create', { name: 'Math' });
     // Create 3 saved Lessons: current (topic-ml), sibling same-Topic (topic-ml), other-Topic (topic-db), plus an explicitly attached Lesson.
     const mkLesson = async (id, title, topicId, url, note) => {
       const l = {
@@ -392,10 +395,10 @@ test('Cross-Lesson reading Setting (same-Topic first vs off), compact @ index, s
       return l;
     };
 
-    const otherTopic = await mkLesson('lesson-other-topic', 'B-Trees Overview', 'topic-db', 'https://db.example/btrees', 'B-tree note');
-    const sameTopic = await mkLesson('lesson-same-topic', 'Attention Math', 'topic-ml', 'https://ml.example/attention', 'Attention note');
-    const attachedLesson = await mkLesson('lesson-explicit', 'Linear Algebra Ref', 'topic-math', 'https://math.example/linalg', 'Matrix note');
-    const mainLesson = await mkLesson('lesson-main', 'Transformers Deep Dive', 'topic-ml', 'https://ml.example/transformers', 'Main text');
+    const otherTopic = await mkLesson('lesson-other-topic', 'B-Trees Overview', topicDB.id, 'https://db.example/btrees', 'B-tree note');
+    const sameTopic = await mkLesson('lesson-same-topic', 'Attention Math', topicML.id, 'https://ml.example/attention', 'Attention note');
+    const attachedLesson = await mkLesson('lesson-explicit', 'Linear Algebra Ref', topicMath.id, 'https://math.example/linalg', 'Matrix note');
+    const mainLesson = await mkLesson('lesson-main', 'Transformers Deep Dive', topicML.id, 'https://ml.example/transformers', 'Main text');
 
     // Attach local folder + single file + explicit Lesson to mainLesson.
     await helper.call('library.attach', {

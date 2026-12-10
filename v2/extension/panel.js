@@ -1289,6 +1289,11 @@
     }
   }
 
+  const topicUI = globalThis.DSPanelTopics?.install({ send,
+    getPayload: () => currentPayload, getTabId: () => currentPayload?.tab?.id ?? activeTabId,
+    renderMarkdownInto });
+  topicUI?.setRecentRefresh(() => void loadRecentLessons());
+
   function render() {
     const payload = currentPayload;
     const saved = saveInputs();
@@ -1298,6 +1303,7 @@
       return;
     }
 
+    topicUI?.update(payload);
     const tabId = payload.tab?.id ?? activeTabId;
     pageTitleEl.textContent = payload.tab?.title || payload.tab?.url || 'Open a page and Alt+click any sentence';
     let readerButton = $('reader-open');
@@ -1570,26 +1576,7 @@
       recentEl.hidden = true;
       return;
     }
-    recentEl.hidden = false;
-    recentEl.textContent = '';
-    const title = document.createElement('div');
-    title.className = 'recent-title';
-    title.textContent = 'Recent lessons';
-    recentEl.appendChild(title);
-    for (const l of res.lessons) {
-      const a = document.createElement('a');
-      a.className = 'recent-item';
-      a.href = l.url || '#';
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      const name = document.createElement('span');
-      name.textContent = l.title || l.url;
-      const cnt = document.createElement('span');
-      cnt.className = 'hint';
-      cnt.textContent = `${l.doubts || 0} ${l.doubts === 1 ? 'doubt' : 'doubts'}`;
-      a.append(name, cnt);
-      recentEl.appendChild(a);
-    }
+    if (topicUI) await topicUI.recent(recentEl, res.lessons);
   }
 
   // Quickbar actions

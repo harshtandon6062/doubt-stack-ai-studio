@@ -2,4 +2,4 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "==> Running Doubt Stack v2 offline reliability, caching/context, lifecycle, picture Anchor, PDF/GDocs, library/privacy/trace, and UI/fallback/approval tests..."
-node --test "$HERE/reliability.test.mjs" "$HERE/context-caching.test.mjs" "$HERE/doubt-lifecycle.test.mjs" "$HERE/ui-offline.test.mjs" "$HERE/pictures.test.mjs" "$HERE/pdf-gdocs.test.mjs" "$HERE/library-privacy-trace.test.mjs"
+node --test "$HERE/reliability.test.mjs" "$HERE/context-caching.test.mjs" "$HERE/doubt-lifecycle.test.mjs" "$HERE/ui-offline.test.mjs" "$HERE/pictures.test.mjs" "$HERE/pdf-gdocs.test.mjs" "$HERE/library-privacy-trace.test.mjs" "$HERE/topics-search.test.mjs"

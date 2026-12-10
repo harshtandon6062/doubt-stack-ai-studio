@@ -75,3 +75,28 @@ node v2/test/e2e-pdf-gdocs.mjs
 
 The live check verifies the PDF redirect to Google's export host, PDF.js rendering,
 and the HTML export. It does not print or check in the Doc's contents or export URLs.
+
+## Topics and saved Lesson search
+
+The new-Lesson card offers a Topic without delaying the first Doubt. Earlier
+Lessons on the same Source/site take priority; otherwise one isolated Haiku call
+matches the Source title to an existing Topic. You can skip, choose No Topic, or
+create a Topic in the panel. New Lessons on the same Source inherit the current
+Topic. Topics are saved in `~/DoubtStack/topics.json`; rename, reorder, delete,
+move and unassign controls are in the panel.
+
+Search under **Saved Lessons** searches the full local archive, including saved
+Source copies, questions, answers and Takeaways. Filter by Topic or No Topic.
+A match opens its exact saved Lesson and focuses the matching Doubt/Turn, even
+when the original Source is offline. Recent Lessons open the same saved view.
+Search is separate from the Setting that permits Tutor cross-Lesson reading.
+
+Integration hooks: `panel.newLessonOnSource` accepts `tabId` and `fromLessonId`.
+Ticket 15 can call the extension-owned `panel.prepareLessonFromOrigin` with
+`tabId` and its correlated `originLink: {lessonId, doubtUid}` before first ask;
+this inherits the Topic and preserves the backlink without inferring an origin
+from pasted text. Ticket 13's Fact-check field belongs beside `data-setup-field="topic"`
+in `#lesson-setup-fields` (panel) / `data-lesson-setup` (inline), on the same card.
+The helper's `topics.suggest` accepts `source`, optional `inheritFromLessonId`, or
+`source.originLink`. Assignments use `topics.assign` and helper-issued `topicRev`;
+checkpoint saves cannot overwrite a later assignment or explicit clearing.

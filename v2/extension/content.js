@@ -331,6 +331,8 @@
       onStopTurn: (lessonId, doubtId) => {
         void send({ type: 'cs.stopTurn', lessonId, doubtId });
       },
+      onChooseTopic: (setupId, topicId) => { void send({ type: 'cs.chooseTopic', setupId, topicId }); },
+      onSkipLessonSetup: (setupId) => { void send({ type: 'cs.skipLessonSetup', setupId }); },
       onOpenPanel: () => {
         void send({ type: 'cs.openPanel' });
       },
@@ -631,6 +633,7 @@
           groupKey: grp.groupKey,
           activeTabId,
           groupDraft,
+          lessonSetup: payload.lessonSetup, topics: payload.topics,
           openMap,
           draft: subtreeDraft,
           followupDrafts: payload.followupDrafts || {},
@@ -659,7 +662,7 @@
         } finally {
           internalDomOp--;
         }
-        entry.card.renderDraftCard(draft, { dark: S.pageIsDark(block), autoFocus: true });
+        entry.card.renderDraftCard(draft, { dark: S.pageIsDark(block), autoFocus: true, lessonSetup: payload.lessonSetup, topics: payload.topics });
         checkOverflowSoon(entry);
       } else {
         // Passage disappeared before draft finished mounting -> move to panel
