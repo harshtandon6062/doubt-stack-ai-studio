@@ -17,7 +17,7 @@
     }
     function records() {
       const payload = getPayload(), lesson = payload?.lesson;
-      if (!lesson) return [];
+      if (!lesson || document.getElementById('doubts-section')?.hidden) return [];
       return [...document.querySelectorAll('#doubts-section [data-reading-card]')].map((el) => ({ el, d:lesson.doubts.find((d) => d.id === el.dataset.doubtId), open:payload.openState?.[el.dataset.doubtId] !== false })).filter((r) => r.d);
     }
     function focus(id, follow = false) {

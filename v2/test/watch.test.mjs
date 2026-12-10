@@ -256,3 +256,23 @@ test('Live Watch waits for an explicit Lesson and completed Chat responses, pers
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await server.close(); await h.close(); await fs.rm(root, { recursive: true, force: true }); }
 });
+
+test('Watch Flags remain available to saved-reader revisions and manual Source hand-offs after integration', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-watch-consumers-'));
+  const h = await helper(root);
+  try {
+    const lesson = newLesson('consumers'); lesson.source.url = 'https://chatgpt.com/c/watch';
+    const saved = await h.call('lesson.save', { lesson, sourceText });
+    const scan = await h.call('watch.scan', { lessonId: lesson.id, snapshotId: saved.snapshot.id, kind: 'article' });
+    const revision = await h.call('revision.get', { lessonId: lesson.id });
+    assert.equal(revision.flags.length, 3);
+    assert.equal(revision.flags[0].snapshotFile, saved.snapshot.file);
+    const sandbox = { globalThis: null, URL }; sandbox.globalThis = sandbox;
+    vm.runInNewContext(await fs.readFile(path.join(EXT_DIR, 'handoff.js'), 'utf8'), sandbox);
+    const challenge = sandbox.DSHandOff.build(scan.lesson, { flagHash: scan.lesson.watchScans[0].factChecks[0].quoteHash });
+    assert.equal(challenge.text, 'You said “Fourth claim.”, but the calculation says “Two plus two is four.” Which is right?');
+    assert.equal(challenge.doubtUids.length, 0, 'a Watch Flag creates no synthetic Doubt');
+    await h.call('factCheck.dismiss', { lessonId: lesson.id, quoteHash: revision.flags[0].id });
+    assert.equal((await h.call('revision.get', { lessonId: lesson.id })).flags.length, 2);
+  } finally { await h.close(); await fs.rm(root, { recursive: true, force: true }); }
+});

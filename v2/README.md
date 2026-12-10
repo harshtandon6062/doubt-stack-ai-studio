@@ -199,3 +199,57 @@ highlights and clickable Watch margin marks. A mark opens the shared evidence
 Flag with Dismiss; Tutor-target Flags have no Send to chat action. Fixed overlays
 leave passage nodes and layout intact and use the reading stability helper for
 opening the Flag. Offline coverage: `node --test v2/test/watch.test.mjs`.
+
+## Manual Chat hand-offs
+
+Doubt cards offer **Copy for a deep dive** on every Source. On supported AI-chat
+sites they also offer **Send to chat**, Source-Flag challenges, and a digest of
+checked Doubts with their saved Takeaways. Each action opens an editable preview.
+Drafting appends to the existing Chat composer; it never presses Send, synthesizes
+Enter, or reads Chat replies. Missing composers use clipboard copy with an inline
+status; denied clipboard APIs fall back to a copy command or selected manual text.
+Successful chat drafts/copies persist `doubt.askedInChat` across stale saves.
+
+Deep dive packages carry Source identity, passage surroundings and the ancestor
+Path up to the bound Turn. After copying, AI-chat Sources offer **Open a new chat
+on this site**. Only extension-opened tabs receive a correlation token, saved in
+Chrome session storage until the new Lesson is created or the tab leaves that
+site/closes. The Lesson inherits the parent's Topic through the shared setup hook
+and saves `source.originLink: { lessonId, doubtUid }`. Its backlink opens the exact
+saved originating Doubt, even offline. Pasting into an independently opened tab
+never creates an inferred origin.
+
+`extension/handoff.js` owns formatting, composer adapters, clipboard UI and the
+correlation service. Supported composer adapters cover ChatGPT, Claude, Gemini,
+Copilot and Perplexity; layout changes safely fall back to copy. The focused
+`test/handoff.test.mjs` suite uses Chromium fixtures and the real helper/store.
+## Saved Lesson reader and revision
+
+Choose **Open Lesson tab** in the panel or a saved search result to study the
+immutable saved Source, its highlights, nested Doubts and active Flags. Alt+click
+or select text and press Alt+Shift+D to ask in that exact Lesson, even when the
+original Source is unavailable. Saved Source copies have a selector when a Lesson
+has several snapshots. Follow-ups and folding work in the saved reader too.
+Tutor answers use the shared incremental Markdown/math renderer; Flag evidence
+uses the shared Fact-check view and respects persisted dismissals.
+
+In Settings, **Panel layout** offers **References** (default) and **Copy**. Copy
+mounts the same saved reader at panel width, with Doubts under their paragraphs.
+The panel retains its existing approval UI.
+
+**Revision summary** reads saved questions, Takeaways and active Flags immediately,
+without a model call. **Topic revision** includes all Lessons assigned to that
+Topic; it is also available beside each Topic under Manage Topics. Passage links
+open the exact Lesson, Source snapshot and parent Turn or Flag. **Write me a
+summary** runs one optional, tools-free auxiliary Haiku call on the revision
+material, without creating Lesson Turns or changing the Doubt log.
+
+**Export Markdown** uses Chrome's downloads API for a Lesson or Topic `.md` file,
+including a written summary if one was requested in that view. The export projects
+saved revision fields only; it does not walk Lesson folders or include answers,
+traces, scratch files, held/deleted Doubts, unkept Btw Doubts, or their children.
+Links in downloaded Markdown keep the installed extension's reader URL.
+
+The focused offline suite is `node --test v2/test/lesson-reader-revision.test.mjs`.
+It exercises the real helper and Chromium with the fake Tutor and Chrome API
+boundary adapters, including download contents and trusted capture gestures.

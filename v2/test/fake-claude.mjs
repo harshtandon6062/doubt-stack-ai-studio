@@ -75,6 +75,7 @@ async function runTurn(content) {
   lifetimeCacheMarkerCount += inspected.cacheMarkers.length;
   const textIn = extractTextFromContent(content);
   const tailText = inspected.blocks.length ? inspected.blocks[inspected.blocks.length - 1].text : textIn;
+  if (process.env.FAKE_MODEL_LOG) fs.appendFileSync(process.env.FAKE_MODEL_LOG, JSON.stringify({ model, tools: toolsArg }) + '\n');
   // Narrow auxiliary Topic fixture; ordinary Tutor messages keep their existing path.
   let auxiliaryData;
   try { auxiliaryData = JSON.parse(textIn); } catch {}
@@ -85,6 +86,11 @@ async function runTurn(content) {
       ? { claims: [...quotes, quotes[0], 'Invented claim.'].map(quote => ({ quote })) }
       : { sourceRead: true, claims: quotes.map((quote, i) => ({ quote, verdict: 'Tutor disagrees', materiality: i === 3 ? 'high' : i === 4 ? 'low' : 'medium', right: 'Two plus two is four.', ...(i !== 5 ? { evidence: { kind: 'calculation', code: '2 + 2 = 4' } } : {}) })) };
     send({ type: 'result', subtype: 'success', result: process.env[auxiliaryData.task === 'watch-list' ? 'FAKE_WATCH_LIST_RESPONSE' : 'FAKE_WATCH_JUDGE_RESPONSE'] || '```json\n' + JSON.stringify(result) + '\n```' });
+    return;
+  }
+  if (auxiliaryData?.task === 'revision-summary') {
+    if (process.env.FAKE_REVISION_LOG) fs.appendFileSync(process.env.FAKE_REVISION_LOG, JSON.stringify({ model, tools: toolsArg, prompt: textIn }) + '\n');
+    send({ type: 'result', subtype: 'success', result: 'Study summary: ' + auxiliaryData.entries.map(e => e.takeaway).filter(Boolean).join(' ') });
     return;
   }
   if (auxiliaryData?.task === 'topic-match') {

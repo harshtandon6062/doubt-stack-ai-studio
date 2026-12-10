@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -442,6 +442,7 @@
           if (!cur.title && md.title) cur.title = md.title;
           // Picture Anchors: once the helper saved the PNG, drop the transient data URL for @pic-N.
           if (md.anchor?.picture?.handle && cur.anchor?.picture && !cur.anchor.picture.handle) cur.anchor = md.anchor;
+          if (md.askedInChat) cur.askedInChat = true;
           if (!cur.kind && md.kind) cur.kind = md.kind;
           if (!cur.status && md.status) cur.status = md.status;
           const mdRev = Number(md.metaRev || 0);
@@ -529,7 +530,33 @@
       return run;
     }
 
+    async function prepareLessonFromOrigin(tabId, originLink, { forceNew = false, token } = {}) {
+      const tab = tabs.get(tabId);
+      if (!tab || !originLink?.lessonId || !originLink?.doubtUid || (!forceNew && cacheBySource.has(tab.sourceKey))) return { ok: false };
+      const parent = cache.get(originLink.lessonId) || (await call('lesson.load', { id: originLink.lessonId })).lesson;
+      if (!parent) return { ok: false };
+      if (forceNew) cacheBySource.delete(tab.sourceKey);
+      lessonSetups.delete(tab.sourceKey);
+      const setup = beginLessonSetup({ url: tab.url, title: tab.title, originLink: { lessonId: parent.id, doubtUid: originLink.doubtUid } }, tab.sourceKey,
+        { inherited: true, topicId: parent.topicId, forceNew });
+      if (token) setup.originToken = token;
+      broadcastTab(tabId); broadcastPanels(tabId);
+      return { ok: true };
+    }
+
+    async function prepareHandoffOrigin(tabId, url) {
+      const origin = await handoff?.peekOrigin(tabId, url);
+      if (!origin) return false;
+      const sk = normUrl(url);
+      if (lessonSetups.get(sk)?.originToken !== origin.token) {
+        await loadPromisesBySource.get(sk)?.catch(() => {});
+        await prepareLessonFromOrigin(tabId, origin.originLink, { forceNew: true, token: origin.token });
+      }
+      return true;
+    }
+
     async function loadLessonForTab(tabId, url, { force = false } = {}) {
+      if (await prepareHandoffOrigin(tabId, url)) return null;
       const sk = normUrl(url);
       if (!/^https?:|^file:/.test(url || '')) return null;
       if (lessonSetups.get(sk)?.forceNew && !lessonSetups.get(sk)?.lessonId) return null;
@@ -548,6 +575,7 @@
           if (l) {
             const cached = cache.get(l.id);
             l = cached ? applyMergedLesson(cached, l) : registerLesson(l);
+            cacheBySource.set(sk, l); // A saved reader may have cached it without selecting a live Source.
           }
           return l;
         } catch (e) {
@@ -656,6 +684,7 @@
         setup ||= beginLessonSetup(source, sk);
         const { id } = await call('lesson.newId', { source, unique: !!setup.forceNew });
         setup.lessonId = id;
+        await handoff?.bound(setup.originToken);
         return registerLesson({
           v: 2,
           id,
@@ -857,6 +886,9 @@
     }
 
     function broadcastForLesson(lessonId) {
+      // Extension-page reader subscriptions are independent of the live Source tab.
+      const lesson = cache.get(lessonId);
+      if (lesson) env.sendToPanels({ type: 'ds.savedLessonState', lesson });
       for (const tid of tabsForLesson(lessonId)) broadcastTab(tid);
       broadcastPanels();
     }
@@ -906,6 +938,7 @@
     }
 
     async function finishWholeCapture(msg, opts) {
+      if (!opts.parentId) await prepareHandoffOrigin(msg.tabId, opts.source?.url);
       const result = await createDraftForTab(msg.tabId, opts);
       if (!result.ok || !msg.type.includes('checkWhole')) return result;
       draftsByTab.get(msg.tabId).checkWhole = true;
@@ -1580,6 +1613,7 @@
     }
 
     function removeTab(tabId) {
+      void handoff?.removeTab(tabId).catch(() => {});
       tabs.delete(tabId);
       pageTextByTab.delete(tabId);
       aiAnswersByTab.delete(tabId);
@@ -1594,11 +1628,21 @@
       for (const k of [...activeTabByGroup.keys()]) if (k.startsWith(prefix)) activeTabByGroup.delete(k);
     }
 
+    const handoff = globalThis.DSHandOff?.createService({
+      getTab: id => tabs.get(id), getLesson: id => cacheBySource.get(tabs.get(id)?.sourceKey),
+      save, broadcast: broadcastForLesson, draftChat: env.draftChat, openChatTab: env.openChatTab,
+      loadOrigins: env.loadHandoffOrigins, saveOrigins: env.saveHandoffOrigins,
+    });
+
     // ---------- Message router (strict sender trust boundary) ----------
     async function handleMessage(msg, sender = {}) {
       const fromPanel = env.isPanelSender(sender);
       const senderTabId = sender?.tab?.id ?? null;
       const senderFrameId = sender?.frameId ?? 0;
+
+      if (handoff && ((fromPanel && msg.type === 'panel.handoff') || (senderTabId != null && msg.type === 'cs.handoff'))) {
+        return handoff.handle(msg, fromPanel ? (msg.tabId ?? env.getActiveTabId?.()) : senderTabId);
+      }
 
       // STRICT SECURITY BOUNDARY: only extension-owned panel.html can reply to tool approvals!
       if (msg.type === 'permission.reply') {
@@ -1620,6 +1664,62 @@
         });
         broadcastForLesson(entry.lessonId);
         return { ok: true };
+      }
+
+      // Saved readers may study/ask, but never receive or answer tool approvals.
+      if (String(msg.type).startsWith('lessonReader.')) {
+        if (!fromPanel && !env.isLessonReaderSender?.(sender)) return { ok: false, error: 'Open the extension-owned Lesson reader.' };
+        try {
+          if (msg.type === 'lessonReader.revision' || msg.type === 'lessonReader.writeSummary') {
+            return { ok: true, ...await call(msg.type.endsWith('writeSummary') ? 'revision.write' : 'revision.get',
+              msg.topicId !== undefined ? { topicId: msg.topicId } : { lessonId: msg.lessonId }) };
+          }
+          const opened = await call('archive.open', { lessonId: msg.lessonId,
+            doubtId: msg.type === 'lessonReader.open' ? msg.doubtId : null,
+            turnId: msg.type === 'lessonReader.open' ? msg.turnId : null, snapshotFile: msg.snapshotFile });
+          let lesson = cache.get(opened.lesson.id);
+          if (lesson) applyMergedLesson(lesson, opened.lesson);
+          else { lesson = opened.lesson; cache.set(lesson.id, lesson); }
+          if (msg.type === 'lessonReader.open') return { ok: true, ...opened, lesson };
+          if (msg.type === 'lessonReader.dismissFlag') {
+            const res = await call('factCheck.dismiss', { lessonId: lesson.id, quoteHash: msg.quoteHash });
+            applyMergedLesson(lesson, res.lesson); broadcastForLesson(lesson.id); return { ok: true };
+          }
+          const allowed = d => {
+            const seen = new Set();
+            for (let cur = d; cur && !seen.has(cur.id); cur = byId(lesson, cur.parent)) {
+              seen.add(cur.id);
+              if (cur.status === 'deleted' || cur.status === 'held' || cur.kind === 'btw') return false;
+            }
+            return !!d;
+          };
+          if (msg.type === 'lessonReader.stop') {
+            const d = byId(lesson, msg.doubtId);
+            const active = d?.turns?.find(t => t.st === 'pending' || t.st === 'streaming');
+            if (!allowed(d) || !active) return { ok: false };
+            post('stop', { lessonId: lesson.id, doubtId: d.id, turnId: active.id });
+            return { ok: true };
+          }
+          if (!String(msg.question || '').trim()) return { ok: false, error: 'Write a question first.' };
+          if (msg.type === 'lessonReader.followup') {
+            const d = byId(lesson, msg.doubtId);
+            if (!allowed(d)) return { ok: false, error: 'Saved Doubt no longer exists.' };
+            return askTurn(lesson, d, msg.question, { mode: normalizeMode(msg.mode) });
+          }
+          if (msg.type !== 'lessonReader.ask') return { ok: false };
+          const parent = msg.parentId ? byId(lesson, msg.parentId) : null;
+          if (msg.parentId && !allowed(parent)) return { ok: false, error: 'Saved parent Doubt no longer exists.' };
+          const snapshot = lesson.snapshots?.find(s => s.file === (parent?.snapshotFile || msg.snapshotFile)) || (!msg.snapshotFile && lesson.snapshots?.[0]);
+          if (!snapshot) return { ok: false, error: 'Choose a saved Source snapshot.' };
+          const d = { id: 'd' + (++lesson.counter), uid: crypto.randomUUID(), parent: parent?.id || null,
+            seq: nextSiblingSeq(lesson, parent?.id || null), status: 'active', kind: 'normal',
+            anchor: msg.anchor || { kind: 'whole-source', quote: lesson.source?.title || lesson.title },
+            snapshotId: snapshot.id, snapshotFile: snapshot.file, frameId: 0,
+            title: generateShortTitle(msg.question, msg.anchor), created: now(), updatedAt: now(), metaRev: 1, turns: [] };
+          lesson.doubts.push(d);
+          const result = await askTurn(lesson, d, String(msg.question).trim(), { mode: normalizeMode(msg.mode) });
+          return { ...result, doubtId: d.id, lessonId: lesson.id };
+        } catch (e) { return { ok: false, error: e.message }; }
       }
 
       if ((fromPanel && ['panel.setFactCheckLevel', 'panel.dismissFlag'].includes(msg.type)) || (msg.type === 'cs.dismissFlag' && sender.tab)) {
@@ -1682,23 +1782,19 @@
           case 'panel.archiveSearch':
             return call('archive.search', { query: msg.query, ...(msg.topicId !== undefined ? { topicId: msg.topicId } : {}), offset: msg.offset, limit: msg.limit })
               .then(r => ({ ok: true, ...r }), e => ({ ok: false, error: e.message }));
-          case 'panel.openSavedLesson':
-            return call('archive.open', { lessonId: msg.lessonId, doubtId: msg.doubtId, turnId: msg.turnId, snapshotFile: msg.snapshotFile })
+          case 'panel.openSavedLesson': {
+            let doubtId = msg.doubtId;
+            if (msg.doubtUid) {
+              const { lesson } = await call('lesson.load', { id: msg.lessonId });
+              doubtId = lesson?.doubts?.find(d => d.uid === msg.doubtUid)?.id;
+              if (!doubtId) return { ok: false, error: 'The originating Doubt is no longer available.' };
+            }
+            return call('archive.open', { lessonId: msg.lessonId, doubtId, turnId: msg.turnId, snapshotFile: msg.snapshotFile })
               .then(r => ({ ok: true, ...r }), e => ({ ok: false, error: e.message }));
+          }
           // Ticket 09 can reuse this hook for its Source switcher; ticket 15 can
           // pass source.originLink when capture opens an extension-owned Deep dive.
-          case 'panel.prepareLessonFromOrigin': {
-            const tab = tabs.get(msg.tabId);
-            const originLink = msg.originLink;
-            if (!tab || !originLink?.lessonId || !originLink?.doubtUid || cacheBySource.has(tab.sourceKey)) return { ok: false };
-            const parent = cache.get(originLink.lessonId) || (await call('lesson.load', { id: originLink.lessonId })).lesson;
-            if (!parent) return { ok: false };
-            lessonSetups.delete(tab.sourceKey);
-            beginLessonSetup({ url: tab.url, title: tab.title, originLink: { lessonId: parent.id, doubtUid: originLink.doubtUid } }, tab.sourceKey,
-              { inherited: true, topicId: parent.topicId });
-            broadcastTab(msg.tabId); broadcastPanels(msg.tabId);
-            return { ok: true };
-          }
+          case 'panel.prepareLessonFromOrigin': return prepareLessonFromOrigin(msg.tabId, msg.originLink);
           case 'panel.newLessonOnSource': {
             const tab = tabs.get(msg.tabId);
             const parent = cache.get(msg.fromLessonId) || cacheBySource.get(tab?.sourceKey);

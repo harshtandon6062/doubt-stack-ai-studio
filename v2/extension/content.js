@@ -285,6 +285,8 @@
     });
   }
 
+  globalThis.DSHandOff?.configure({ send, prefix: 'cs', getTabId: () => currentPayload?.tab?.id });
+
   function makeCardCallbacks() {
     return {
       onDismissFlag: (lessonId, quoteHash) => { void send({ type: 'cs.dismissFlag', lessonId, quoteHash }); },
@@ -1194,6 +1196,10 @@
   // ---------- Messages from background coordinator ----------
   runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ds.handoffDraft' && window === window.top) {
+      reply?.(globalThis.DSHandOff?.draftComposer(msg.text) || { ok: false });
+      return;
+    }
     if (msg.type === 'ds.clearSelection') { document.getSelection()?.removeAllRanges(); reply?.({ok:true}); return; }
     if (msg.type === 'ds.jumpDoubt') { jumpToDoubt(msg.doubtId); reply?.({ok:true}); return; }
     if (msg.type === 'ds.sourceEnd') {

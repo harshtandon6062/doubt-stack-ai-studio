@@ -12,6 +12,7 @@
   const settingsDrawer = $('settings-drawer');
   const modelSelect = $('model-select');
   const effortSelect = $('effort-select');
+  const panelLayoutSelect = $('panel-layout-select');
   const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
   const crossLessonReadingToggle = $('cross-lesson-reading-toggle');
@@ -58,6 +59,8 @@
   function send(msg) {
     return chrome.runtime.sendMessage(msg).catch(() => null);
   }
+
+  globalThis.DSHandOff?.configure({ send, prefix: 'panel', getTabId: () => currentPayload?.tab?.id ?? activeTabId });
 
   function renderMarkdownInto(el, rawText, options) {
     globalThis.DSAnswer.render(el, globalThis.DSFactCheck?.cleanText(rawText) ?? rawText, options);
@@ -1137,6 +1140,8 @@
       container.appendChild(tEl);
     }
 
+    globalThis.DSHandOff?.renderDoubt(container, lesson, d);
+
     const kids = (lesson.doubts || []).filter((x) => x.parent === d.id && x.status !== 'deleted' && x.status !== 'held');
     if (kids.length || nestedDraft) {
       const nestedWrap = document.createElement('div');
@@ -1282,6 +1287,12 @@
     getPayload: () => currentPayload, getTabId: () => currentPayload?.tab?.id ?? activeTabId,
     renderMarkdownInto });
   topicUI?.setRecentRefresh(() => void loadRecentLessons());
+  const originParams = new URLSearchParams(location.search);
+  if (originParams.get('originLesson') && originParams.get('originDoubtUid')) {
+    void topicUI?.openSaved({ lessonId: originParams.get('originLesson'), doubtUid: originParams.get('originDoubtUid') });
+  }
+
+  const copyUI = globalThis.DSPanelLessonReader?.install({ send, getPayload: () => currentPayload });
 
   function render() {
     if (globalThis.DSReading) DSReading.stable(renderBody);
@@ -1330,6 +1341,7 @@
       for (const [id, value] of [['watch-max-claims', payload.settings.watchMaxClaims ?? 12], ['watch-max-marks', payload.settings.watchMaxMarks ?? 3]]) if (document.activeElement !== $(id)) $(id).value = value;
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
+      if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
       if (tokenBudgetInput && document.activeElement !== tokenBudgetInput) {
         tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
       }
@@ -1434,6 +1446,8 @@
     // Active Doubts for current Lesson (exclude deleted & held)
     doubtsEl.textContent = '';
     const lesson = payload.lesson;
+    const origin = globalThis.DSHandOff?.originLink(lesson);
+    if (origin) doubtsEl.append(origin);
     const roots = (lesson?.doubts || []).filter((d) => !d.parent && d.status !== 'deleted' && d.status !== 'held');
     const heldCount = (lesson?.doubts || []).filter((d) => d.status === 'held').length;
     const missingSet = new Set(payload.missing || []);
@@ -1561,6 +1575,7 @@
     if (!hasAnything) void loadRecentLessons();
 
     restoreInputs(saved, focusDraft);
+    copyUI?.update(payload);
     navigation?.sync();
   }
 
@@ -1643,6 +1658,7 @@
         watchMaxClaims: Math.max(1, Math.min(100, Number($('watch-max-claims').value) || 12)),
         watchMaxMarks: Math.max(1, Math.min(20, Number($('watch-max-marks').value) || 3)),
         model: modelSelect.value,
+        panelLayout: panelLayoutSelect?.value === 'copy' ? 'copy' : 'references',
         effort: effortSelect.value,
         doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
@@ -1654,6 +1670,7 @@
   $('fact-check-default').addEventListener('change', pushSettings);
   $('ask-fact-check-level').addEventListener('change', pushSettings);
   modelSelect.addEventListener('change', pushSettings);
+  panelLayoutSelect?.addEventListener('change', pushSettings);
   effortSelect.addEventListener('change', pushSettings);
   tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);
