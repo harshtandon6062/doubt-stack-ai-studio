@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -543,6 +543,7 @@
           if (l) {
             const cached = cache.get(l.id);
             l = cached ? applyMergedLesson(cached, l) : registerLesson(l);
+            cacheBySource.set(sk, l); // A saved reader may have cached it without selecting a live Source.
           }
           return l;
         } catch (e) {
@@ -832,6 +833,9 @@
     }
 
     function broadcastForLesson(lessonId) {
+      // Extension-page reader subscriptions are independent of the live Source tab.
+      const lesson = cache.get(lessonId);
+      if (lesson) env.sendToPanels({ type: 'ds.savedLessonState', lesson });
       for (const tid of tabsForLesson(lessonId)) broadcastTab(tid);
       broadcastPanels();
     }
@@ -1583,6 +1587,58 @@
         });
         broadcastForLesson(entry.lessonId);
         return { ok: true };
+      }
+
+      // Saved readers may study/ask, but never receive or answer tool approvals.
+      if (String(msg.type).startsWith('lessonReader.')) {
+        if (!fromPanel && !env.isLessonReaderSender?.(sender)) return { ok: false, error: 'Open the extension-owned Lesson reader.' };
+        try {
+          if (msg.type === 'lessonReader.revision' || msg.type === 'lessonReader.writeSummary') {
+            return { ok: true, ...await call(msg.type.endsWith('writeSummary') ? 'revision.write' : 'revision.get',
+              msg.topicId !== undefined ? { topicId: msg.topicId } : { lessonId: msg.lessonId }) };
+          }
+          const opened = await call('archive.open', { lessonId: msg.lessonId,
+            doubtId: msg.type === 'lessonReader.open' ? msg.doubtId : null,
+            turnId: msg.type === 'lessonReader.open' ? msg.turnId : null, snapshotFile: msg.snapshotFile });
+          let lesson = cache.get(opened.lesson.id);
+          if (lesson) applyMergedLesson(lesson, opened.lesson);
+          else { lesson = opened.lesson; cache.set(lesson.id, lesson); }
+          if (msg.type === 'lessonReader.open') return { ok: true, ...opened, lesson };
+          const allowed = d => {
+            const seen = new Set();
+            for (let cur = d; cur && !seen.has(cur.id); cur = byId(lesson, cur.parent)) {
+              seen.add(cur.id);
+              if (cur.status === 'deleted' || cur.status === 'held' || cur.kind === 'btw') return false;
+            }
+            return !!d;
+          };
+          if (msg.type === 'lessonReader.stop') {
+            const d = byId(lesson, msg.doubtId);
+            const active = d?.turns?.find(t => t.st === 'pending' || t.st === 'streaming');
+            if (!allowed(d) || !active) return { ok: false };
+            post('stop', { lessonId: lesson.id, doubtId: d.id, turnId: active.id });
+            return { ok: true };
+          }
+          if (!String(msg.question || '').trim()) return { ok: false, error: 'Write a question first.' };
+          if (msg.type === 'lessonReader.followup') {
+            const d = byId(lesson, msg.doubtId);
+            if (!allowed(d)) return { ok: false, error: 'Saved Doubt no longer exists.' };
+            return askTurn(lesson, d, msg.question, { mode: normalizeMode(msg.mode) });
+          }
+          if (msg.type !== 'lessonReader.ask') return { ok: false };
+          const parent = msg.parentId ? byId(lesson, msg.parentId) : null;
+          if (msg.parentId && !allowed(parent)) return { ok: false, error: 'Saved parent Doubt no longer exists.' };
+          const snapshot = lesson.snapshots?.find(s => s.file === (parent?.snapshotFile || msg.snapshotFile)) || (!msg.snapshotFile && lesson.snapshots?.[0]);
+          if (!snapshot) return { ok: false, error: 'Choose a saved Source snapshot.' };
+          const d = { id: 'd' + (++lesson.counter), uid: crypto.randomUUID(), parent: parent?.id || null,
+            seq: nextSiblingSeq(lesson, parent?.id || null), status: 'active', kind: 'normal',
+            anchor: msg.anchor || { kind: 'whole-source', quote: lesson.source?.title || lesson.title },
+            snapshotId: snapshot.id, snapshotFile: snapshot.file, frameId: 0,
+            title: generateShortTitle(msg.question, msg.anchor), created: now(), updatedAt: now(), metaRev: 1, turns: [] };
+          lesson.doubts.push(d);
+          const result = await askTurn(lesson, d, String(msg.question).trim(), { mode: normalizeMode(msg.mode) });
+          return { ...result, doubtId: d.id, lessonId: lesson.id };
+        } catch (e) { return { ok: false, error: e.message }; }
       }
 
       // Panel-only administrative actions

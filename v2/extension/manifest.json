@@ -5,7 +5,7 @@
   "description": "Alt+click any sentence on any site to open a live Shadow DOM Doubt card with seamless side-panel fallback and extension-owned tool approvals.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArIr0Hs1jxWsLGRORhBmrIpauF3h6ghW8OjCZvbSf7ybLI8MfBqrC5w1ta8wQsBO1yBH9ipS2DMdhCKdum4HFeWrpoTiNhOTImbfx/SVfgxeygctH/eYxS1P/6de1YKW818B+YXj2Jke/JfmMrjml07QYyceLma8sSN9+P+PU0cPsRGFR3/mIdSh5eKl3tYANX36ZOCT8vB9YjoHHu/07kmnfJYmFIGDrR3iXTH81wSBm6IlXLO134BhlfpaYbRIVfJ9qATKHmyvvQqo9wj/xnh8MKmBrhETbnpBiUOKp+keQlNoH52kSeoHTUIGyJ6vLhxYAp/ZUUpsI+hNkWVkCqwIDAQAB",
   "minimum_chrome_version": "128",
-  "permissions": ["sidePanel", "nativeMessaging", "storage", "contextMenus", "scripting"],
+  "permissions": ["downloads", "sidePanel", "nativeMessaging", "storage", "contextMenus", "scripting"],
   "host_permissions": ["<all_urls>"],
   "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   "background": { "service_worker": "background.js" },

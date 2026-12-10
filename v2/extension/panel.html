@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Doubt Stack</title>
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="lesson-reader.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
 </head>
 <body>
@@ -41,6 +42,10 @@
       <label for="token-budget-input">Doubt log budget (tokens)</label>
       <input id="token-budget-input" type="number" min="1000" max="200000" step="1000" value="70000">
     </div>
+    <div class="setting-row">
+      <label for="panel-layout-select">Panel layout</label>
+      <select id="panel-layout-select"><option value="references">References</option><option value="copy">Copy</option></select>
+    </div>
     <label class="setting-check">
       <input id="always-panel-toggle" type="checkbox">
       <span>Always use side panel instead of inline cards</span>
@@ -60,6 +65,8 @@
   </section>
 
   <div class="quickbar" id="quickbar">
+    <button id="lesson-tab-open" type="button" class="btn-chip" hidden>Open Lesson tab</button>
+    <button id="lesson-revision-open" type="button" class="btn-chip" hidden>Revision summary</button>
     <button id="ask-whole-source-btn" type="button" class="btn-chip" data-action="ask-whole-source">Whole Source</button>
     <button id="ask-whole-answer-btn" type="button" class="btn-chip" data-action="ask-whole-answer" hidden>Whole answer</button>
     <button id="ask-btw-btn" type="button" class="btn-chip btn-chip-btw" data-action="start-btw">/btw</button>
@@ -92,6 +99,8 @@
     <section id="approvals-section" class="stack" hidden></section>
     <section id="held-tray" class="held-tray" data-held-tray="1" hidden></section>
     <section id="draft-section" class="stack" hidden></section>
+    <section id="copy-lesson-view" hidden></section>
+    <section id="revision-view" hidden></section>
     <section id="doubts-section" class="stack"></section>
     <section id="empty-section" class="empty-state" hidden>
       <h2>Ask about any sentence</h2>
@@ -112,6 +121,9 @@
   <script src="sentence.js"></script>
   <script src="picture-capture.js"></script>
   <script src="panel-topics.js"></script>
+  <script src="lesson-flags.js"></script>
+  <script src="lesson-reader.js"></script>
+  <script src="panel-lesson-reader.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

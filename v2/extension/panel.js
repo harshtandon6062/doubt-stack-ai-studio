@@ -12,6 +12,7 @@
   const settingsDrawer = $('settings-drawer');
   const modelSelect = $('model-select');
   const effortSelect = $('effort-select');
+  const panelLayoutSelect = $('panel-layout-select');
   const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
   const crossLessonReadingToggle = $('cross-lesson-reading-toggle');
@@ -1275,6 +1276,8 @@
     renderMarkdownInto });
   topicUI?.setRecentRefresh(() => void loadRecentLessons());
 
+  const copyUI = globalThis.DSPanelLessonReader?.install({ send, getPayload: () => currentPayload });
+
   function render() {
     const payload = currentPayload;
     const saved = saveInputs();
@@ -1309,6 +1312,7 @@
     if (payload.settings) {
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
+      if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
       if (tokenBudgetInput && document.activeElement !== tokenBudgetInput) {
         tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
       }
@@ -1549,6 +1553,7 @@
     if (!hasAnything) void loadRecentLessons();
 
     restoreInputs(saved, focusDraft);
+    copyUI?.update(payload);
   }
 
   async function loadRecentLessons() {
@@ -1622,6 +1627,7 @@
       type: 'panel.updateSettings',
       settings: {
         model: modelSelect.value,
+        panelLayout: panelLayoutSelect?.value === 'copy' ? 'copy' : 'references',
         effort: effortSelect.value,
         doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
@@ -1630,6 +1636,7 @@
     });
   }
   modelSelect.addEventListener('change', pushSettings);
+  panelLayoutSelect?.addEventListener('change', pushSettings);
   effortSelect.addEventListener('change', pushSettings);
   tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);

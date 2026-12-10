@@ -30,6 +30,15 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
     }
     return true;
   },
+  isLessonReaderSender: sender => {
+    if (sender?.id && sender.id !== chrome.runtime.id) return false;
+    try {
+      const url = new URL(sender.url);
+      const expected = new URL(chrome.runtime.getURL('lesson-reader.html'));
+      return url.protocol === expected.protocol && url.host === expected.host && url.pathname === expected.pathname
+        && (sender.frameId ?? 0) === 0;
+    } catch { return false; }
+  },
   getActiveTabId: () => activeTabId,
   sendToTab: (tabId, msg) => {
     chrome.tabs.sendMessage(tabId, msg).catch(() => {});
