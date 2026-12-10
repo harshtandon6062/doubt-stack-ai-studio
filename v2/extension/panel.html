@@ -54,6 +54,8 @@
       <input id="cross-lesson-reading-toggle" type="checkbox" checked>
       <span>Allow Tutor to read other saved Lessons (same Topic first)</span>
     </label>
+    <div class="setting-row"><label for="fact-check-default">Default Fact-check level</label><select id="fact-check-default"><option>Off</option><option selected>Notice</option><option>Check</option></select></div>
+    <label class="setting-check"><input id="ask-fact-check-level" type="checkbox" checked><span>Ask for a level on each new Lesson</span></label>
     <div class="prefs-box">
       <label for="preferences-input" class="prefs-label">Tutor preferences (~/DoubtStack/preferences.md)</label>
       <textarea id="preferences-input" rows="4" placeholder="Personal instructions sent at the cached top of every Lesson…"></textarea>
@@ -67,6 +69,8 @@
   <div class="quickbar" id="quickbar">
     <button id="lesson-tab-open" type="button" class="btn-chip" hidden>Open Lesson tab</button>
     <button id="lesson-revision-open" type="button" class="btn-chip" hidden>Revision summary</button>
+    <button id="check-whole-source-btn" type="button" class="btn-chip">Check this whole page</button>
+    <button id="check-whole-answer-btn" type="button" class="btn-chip" hidden>Check this whole answer</button>
     <button id="ask-whole-source-btn" type="button" class="btn-chip" data-action="ask-whole-source">Whole Source</button>
     <button id="ask-whole-answer-btn" type="button" class="btn-chip" data-action="ask-whole-answer" hidden>Whole answer</button>
     <button id="ask-btw-btn" type="button" class="btn-chip btn-chip-btw" data-action="start-btw">/btw</button>
@@ -116,6 +120,7 @@
   <script src="vendor/katex/katex.min.js"></script>
   <script src="vendor/katex/styles.js"></script>
   <script src="answer-renderer.js"></script>
+  <script src="fact-check.js"></script>
   <script src="logical-text.js"></script>
   <script src="source-url.js"></script>
   <script src="sentence.js"></script>

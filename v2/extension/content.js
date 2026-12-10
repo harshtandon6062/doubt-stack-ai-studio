@@ -250,6 +250,8 @@
 
   function makeCardCallbacks() {
     return {
+      onDismissFlag: (lessonId, quoteHash) => { void send({ type: 'cs.dismissFlag', lessonId, quoteHash }); },
+      onCheckWhole: (capture) => { void send({ type: 'cs.checkWhole', ...capture, surface: 'inline', source: { url: location.href, title: document.title }, pageText: '' }); },
       onDraftInput: (draftId, text, caret) => {
         void send({ type: 'cs.draftUpdate', draftId, text, caret });
       },
@@ -332,6 +334,7 @@
       onStopTurn: (lessonId, doubtId) => {
         void send({ type: 'cs.stopTurn', lessonId, doubtId });
       },
+      onChooseSetupFactCheck: (setupId, level) => { void send({ type: 'cs.chooseSetupFactCheck', setupId, level }); },
       onChooseTopic: (setupId, topicId) => { void send({ type: 'cs.chooseTopic', setupId, topicId }); },
       onSkipLessonSetup: (setupId) => { void send({ type: 'cs.skipLessonSetup', setupId }); },
       onOpenPanel: () => {
@@ -541,6 +544,10 @@
   }
 
   function syncMountedCards() {
+    requestAnimationFrame(() => {
+      globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true });
+      for (const entry of mountedCards.values()) if (entry.host.shadowRoot) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson);
+    });
     const payload = currentPayload;
     if (!payload) {
       clearAllMounted();

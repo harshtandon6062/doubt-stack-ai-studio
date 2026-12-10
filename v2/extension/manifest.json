@@ -21,7 +21,7 @@
         "vendor/purify.min.js",
         "vendor/katex/katex.min.js",
         "vendor/katex/styles.js",
-        "answer-renderer.js",
+        "answer-renderer.js", "fact-check.js",
         "logical-text.js",
         "source-url.js",
         "sentence.js",

@@ -95,6 +95,13 @@
       if (Array.isArray(payload?.topics)) setTopics(payload.topics);
       const setup = payload?.lessonSetup;
       const field = $('setup-topic-field'); field.hidden = !setup || setup.done || setup.visible === false;
+      let factField = $('setup-fact-check-field');
+      if (!factField) { factField = document.createElement('div'); factField.id = 'setup-fact-check-field'; $('lesson-setup-fields').append(factField); }
+      factField.hidden = !setup || setup.visible === false || setup.factCheckDone;
+      if (!factField.hidden && factField.dataset.setupId !== setup.id) {
+        factField.textContent = ''; factField.dataset.setupId = setup.id;
+        factField.append(DSFactCheck.levelPicker(setup.factCheckLevel, level => { void request({ type: 'panel.chooseSetupFactCheck', tabId: getTabId(), setupId: setup.id, level }); }));
+      }
       $('lesson-setup-card').hidden = !Array.from($('lesson-setup-fields').children).some(el => !el.hidden);
       const nextSignature = JSON.stringify([setup?.id, setup?.topicId, setup?.done, setup?.pending]);
       if (nextSignature !== setupSignature) {
@@ -103,6 +110,15 @@
         $('setup-topic-hint').textContent = setup?.pending ? 'Matching a Topic… You can ask or skip now.' : 'You can change the Topic later.';
       }
       $('lesson-topic-row').hidden = !payload?.lesson;
+      let lessonLevel = $('lesson-fact-check-field');
+      if (!lessonLevel) { lessonLevel = document.createElement('span'); lessonLevel.id = 'lesson-fact-check-field'; $('lesson-topic-row').append(lessonLevel); }
+      const levelKey = JSON.stringify([payload?.lesson?.id, payload?.lesson?.factCheckLevel]);
+      if (payload?.lesson && lessonLevel.dataset.levelKey !== levelKey) {
+        lessonLevel.dataset.levelKey = levelKey; lessonLevel.textContent = '';
+        const lessonId = payload.lesson.id;
+        lessonLevel.append(DSFactCheck.levelPicker(payload.lesson.factCheckLevel, level => { void request({ type: 'panel.setFactCheckLevel', lessonId, level }); }));
+      }
+
       if (payload?.lesson && document.activeElement !== $('lesson-topic')) $('lesson-topic').value = payload.lesson.topicId || '';
     }
     async function search(offset = 0) {

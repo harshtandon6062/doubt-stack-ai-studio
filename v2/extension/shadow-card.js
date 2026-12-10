@@ -12,6 +12,12 @@
   if (globalThis.DSShadowCard) return;
 
   const CARD_CSS = `
+.ds-fact-check { border: 1px solid #c58a21; border-left: 4px solid #c58a21; border-radius: 6px; padding: 10px; margin: 8px 0; overflow-wrap: anywhere; }
+.ds-fact-check blockquote { margin: 6px 0; padding-left: 8px; border-left: 2px solid #c58a21; }
+.ds-fact-check pre { white-space: pre-wrap; overflow: auto; }
+.ds-fact-check button, .ds-fact-check-picker select { font: inherit; }
+::highlight(doubtstack-flags) { background-color: rgba(219, 157, 44, .24); text-decoration: underline wavy #bd7500 1.5px; }
+
     :host {
       all: initial !important;
       display: flow-root !important;
@@ -726,7 +732,7 @@
   const TRUST_GATED_EVENTS = ['click', 'mousedown', 'pointerdown', 'keydown', 'keyup', 'submit'];
 
   function renderMarkdownInto(el, rawText, options) {
-    globalThis.DSAnswer.render(el, rawText, options);
+    globalThis.DSAnswer.render(el, globalThis.DSFactCheck?.cleanText(rawText) ?? rawText, options);
   }
 
   function labelOf(lesson, d) {
@@ -1089,7 +1095,7 @@
     // The inline surface mirrors the one Lesson setup; it never gates the composer.
     // Additional setup fields (ticket 13) belong in this same container.
     function buildLessonSetup(setup, topics = []) {
-      if (!setup || setup.done || setup.visible === false) return null;
+      if (!setup || (setup.done && setup.factCheckDone) || setup.visible === false) return null;
       const box = document.createElement('div');
       box.className = 'ds-lesson-setup'; box.dataset.lessonSetup = setup.id;
       const heading = document.createElement('strong'); heading.textContent = 'New Lesson';
@@ -1106,7 +1112,10 @@
       skip.addEventListener('click', () => callbacks.onSkipLessonSetup?.(setup.id));
       const hint = document.createElement('span'); hint.className = 'ds-hint';
       hint.textContent = setup.pending ? 'Matching a Topic… You can ask now.' : 'You can change this later.';
-      box.append(heading, label, create, skip, hint);
+      box.append(heading);
+      if (!setup.done) box.append(label, create);
+      if (!setup.factCheckDone) box.append(globalThis.DSFactCheck.levelPicker(setup.factCheckLevel, level => callbacks.onChooseSetupFactCheck?.(setup.id, level)));
+      box.append(skip, hint);
       return box;
     }
 
@@ -1197,6 +1206,7 @@
         if (turn.a) {
           renderMarkdownInto(aEl, turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
         }
+        globalThis.DSFactCheck?.renderClaims(tEl, turn, lesson, (quoteHash) => callbacks.onDismissFlag?.(lesson.id, quoteHash));
         tEl.appendChild(aEl);
 
         if (turn.takeaway) {
@@ -1260,6 +1270,11 @@
               },
             });
           });
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button'; checkBtn.className = 'ds-ghost ds-tiny';
+          checkBtn.dataset.action = 'check-whole-answer'; checkBtn.textContent = 'Check this whole answer';
+          checkBtn.addEventListener('click', () => callbacks.onCheckWhole?.({ lessonId: lesson.id, parentId: d.id, anchor: { kind: 'whole-answer', quote: String(turn.a).slice(0, 120), paragraph: turn.a, answerId: turn.id, turnId: turn.id, label: `Whole Tutor answer (Doubt ${labelOf(lesson, d)})` } }));
+          ansFoot.appendChild(checkBtn);
           ansFoot.appendChild(wholeBtn);
           tEl.appendChild(ansFoot);
         }

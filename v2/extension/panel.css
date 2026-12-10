@@ -1184,3 +1184,9 @@ button:disabled {
 .katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 2px 0; }
 
 .ds-display-math { display: block; }
+
+.ds-fact-check { border: 1px solid #c58a21; border-left: 4px solid #c58a21; border-radius: 6px; padding: 10px; margin: 8px 0; overflow-wrap: anywhere; }
+.ds-fact-check blockquote { margin: 6px 0; padding-left: 8px; border-left: 2px solid #c58a21; }
+.ds-fact-check pre { white-space: pre-wrap; overflow: auto; }
+.ds-fact-check button, .ds-fact-check-picker select { font: inherit; }
+::highlight(doubtstack-flags) { background-color: rgba(219, 157, 44, .24); text-decoration: underline wavy #bd7500 1.5px; }

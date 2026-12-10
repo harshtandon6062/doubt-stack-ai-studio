@@ -37,7 +37,7 @@ function loadNodeCoordinator() {
 
 const CONTENT_SCRIPTS = [
   'vendor/marked.min.js',
-  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'logical-text.js',
+  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js',
   'source-url.js',
   'sentence.js',
   'surface.js',
@@ -1174,5 +1174,70 @@ test('Trusted Types refusal leaves readable plain answer text without unsafe HTM
       return { text: el.textContent, math: el.querySelectorAll('.katex').length, unsafe: el.querySelectorAll('img').length };
     }, text);
     assert.equal(result.text, text); assert.equal(result.math, 0); assert.equal(result.unsafe, 0);
+  } finally { await h.close(); }
+});
+
+test('Fact-check: settings, evidence blocks, Source/Tutor marks, Dismiss reload, and uncapped whole-page Check at Off', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage();
+    const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/fact-check.html');
+    const panel = await h.openPanel();
+    await panel.locator('#settings-toggle').click();
+    assert.equal(await panel.locator('#fact-check-default').inputValue(), 'Notice');
+    assert.equal(await panel.locator('#ask-fact-check-level').isChecked(), true);
+    await altClickText(page, '#claim', 'Two plus two is five.');
+    const picker = page.locator('.ds-lesson-setup [data-fact-check-level]');
+    assert.equal(await picker.inputValue(), 'Notice');
+    assert.equal(await page.locator('.ds-lesson-setup').count(), 1);
+    await picker.selectOption('Check');
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson?.factCheckLevel === 'Check', { label: 'setup level persisted' });
+    await page.locator('textarea[data-input-key="draft"]').fill('[FACT_CHECK]');
+    await page.keyboard.press('Enter');
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson?.doubts?.[0]?.turns?.[0]?.st === 'done', { label: 'first fact-check answer' });
+    await page.locator('[data-fact-check-flag]').first().waitFor({ timeout: 3000 });
+    assert.match(await page.locator('[data-fact-check-flag]').first().innerText(), /Tutor disagrees[\s\S]*Two plus two is five[\s\S]*2 \+ 2 = 4/);
+    await waitUntil(() => page.evaluate(() => CSS.highlights.get('doubtstack-flags')?.size === 1), { label: 'Source Flag mark' });
+    const lesson = h.coordinator.buildTabPayload(1).lesson;
+    const root = lesson.doubts[0];
+    const turnId = root.turns[0].id;
+    await panel.evaluate(({ lessonId, parentId, turnId }) => chrome.runtime.sendMessage({ type: 'panel.nestedDraft', tabId: 1, lessonId, parentId, anchor: { quote: 'Two plus two is five.', turnId } }), { lessonId: lesson.id, parentId: root.id, turnId });
+    await panel.evaluate(({ parentId, turnId }) => chrome.runtime.sendMessage({ type: 'panel.askDraft', tabId: 1, question: `[FACT_CHECK] [FACT_TARGET:${parentId}:${turnId}]` }), { parentId: root.id, turnId });
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts[1]?.turns[0]?.st === 'done', { label: 'Tutor answer Flag' });
+    await waitUntil(() => panel.locator('[data-fact-check-flag]').count().then(n => n === 2), { label: 'panel Source and Tutor Flags' });
+    assert.match(await panel.locator('[data-fact-check-flag]').last().innerText(), /Tutor's earlier Doubt/);
+    await page.locator('[data-dismiss-flag]').first().click();
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.dismissedFlags?.length === 1, { label: 'dismissal persisted' });
+    await tab.goto('/pages/fact-check.html');
+    await waitUntil(() => page.evaluate(() => [...(CSS.highlights.get('doubtstack-flags') || [])].every(r => r.startContainer.getRootNode() !== document)), { label: 'Source mark remains dismissed after reload' });
+    await panel.locator('#fact-check-default').selectOption('Off');
+    await panel.locator('#lesson-fact-check-field [data-fact-check-level]').selectOption('Off');
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.factCheckLevel === 'Off', { label: 'current Lesson level changed' });
+    await panel.locator('#check-whole-source-btn').click();
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts.some(d => d.checkWhole && d.turns[0]?.st === 'done'), { label: 'whole Source checked at Off' });
+    const whole = h.coordinator.buildTabPayload(1).lesson.doubts.find(d => d.checkWhole);
+    assert.equal(whole.anchor.kind, 'whole-source');
+    assert.equal(whole.turns[0].factCheckLevel, 'Off');
+    assert.equal(whole.turns[0].factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 3, 'all four audited; dismissed claim suppressed');
+    await waitUntil(() => page.evaluate(() => [...(CSS.highlights.get('doubtstack-flags') || [])].filter(r => r.startContainer.getRootNode() === document).length === 3), { label: 'every whole-page Flag marked' });
+    await panel.locator('[data-action="check-whole-answer"]').first().click();
+    await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts.some(d => d.checkWhole && d.parent === root.id && d.turns[0]?.st === 'done'), { label: 'whole Tutor answer checked' });
+    const tutorAudit = h.coordinator.buildTabPayload(1).lesson.doubts.find(d => d.checkWhole && d.parent === root.id);
+    assert.equal(tutorAudit.anchor.kind, 'whole-answer');
+    assert.equal(tutorAudit.turns[0].factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 4);
+    assert.ok(tutorAudit.turns[0].factChecks.every(c => c.target.turnId === turnId));
+    await panel.locator('#ask-fact-check-level').uncheck();
+    const nextPage = await h.context.newPage();
+    const nextTab = await h.attachTab(nextPage, 2);
+    await nextTab.goto('/pages/article.html');
+    await altClickText(nextPage, '#link-p', 'representation subspaces');
+    await nextPage.locator('.ds-lesson-setup').waitFor();
+    assert.equal(await nextPage.locator('[data-fact-check-level]').count(), 0, 'toggle hides only the level picker in the shared card');
+    await nextPage.locator('textarea[data-input-key="draft"]').fill('[ECHO_BLOCKS]');
+    await nextPage.keyboard.press('Enter');
+    await waitUntil(() => h.coordinator.buildTabPayload(2).lesson?.doubts[0]?.turns[0]?.st === 'done', { label: 'first Doubt at default Off without level prompt' });
+    assert.equal(h.coordinator.buildTabPayload(2).lesson.factCheckLevel, 'Off');
+    assert.equal(h.pageErrors.length, 0, h.pageErrors.join('\n'));
   } finally { await h.close(); }
 });

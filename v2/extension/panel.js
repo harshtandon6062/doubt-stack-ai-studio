@@ -59,7 +59,7 @@
   }
 
   function renderMarkdownInto(el, rawText, options) {
-    globalThis.DSAnswer.render(el, rawText, options);
+    globalThis.DSAnswer.render(el, globalThis.DSFactCheck?.cleanText(rawText) ?? rawText, options);
   }
 
   function labelOf(lesson, d) {
@@ -1011,6 +1011,7 @@
       aEl.dataset.doubtId = d.id;
       aEl.dataset.turnId = turn.id;
       if (turn.a) renderMarkdownInto(aEl, turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
+      globalThis.DSFactCheck?.renderClaims(tEl, turn, lesson, (quoteHash) => { void send({ type: 'panel.dismissFlag', lessonId: lesson.id, quoteHash }); });
       tEl.appendChild(aEl);
 
       if (turn.takeaway) {
@@ -1105,6 +1106,11 @@
               surface: 'panel',
             });
           });
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button'; checkBtn.className = 'btn-ghost btn-tiny';
+          checkBtn.dataset.action = 'check-whole-answer'; checkBtn.textContent = 'Check this whole answer';
+          checkBtn.addEventListener('click', () => { void send({ type: 'panel.checkWholeAnswer', tabId, lessonId: lesson.id, parentId: d.id, turnId: turn.id }); });
+          ansFoot.appendChild(checkBtn);
           ansFoot.appendChild(wholeBtn);
         }
         tEl.appendChild(ansFoot);
@@ -1279,6 +1285,7 @@
   const copyUI = globalThis.DSPanelLessonReader?.install({ send, getPayload: () => currentPayload });
 
   function render() {
+    requestAnimationFrame(() => globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson));
     const payload = currentPayload;
     const saved = saveInputs();
 
@@ -1306,10 +1313,13 @@
     if (askWholeAnswerBtn) {
       const hasAiAnswers = Array.isArray(payload.aiAnswers) && payload.aiAnswers.length > 0;
       askWholeAnswerBtn.hidden = !hasAiAnswers;
+      $('check-whole-answer-btn').hidden = !hasAiAnswers;
     }
 
     // Sync settings controls
     if (payload.settings) {
+      $('fact-check-default').value = payload.settings.factCheckLevel || 'Notice';
+      $('ask-fact-check-level').checked = payload.settings.askFactCheckLevel !== false;
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
       if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
@@ -1566,6 +1576,8 @@
   }
 
   // Quickbar actions
+  $('check-whole-source-btn').addEventListener('click', () => { void send({ type: 'panel.checkWholeSource', tabId: currentPayload?.tab?.id }); });
+  $('check-whole-answer-btn').addEventListener('click', () => { void send({ type: 'panel.checkWholeAnswer', tabId: currentPayload?.tab?.id }); });
   askWholeSourceBtn?.addEventListener('click', () => {
     const tabId = currentPayload?.tab?.id ?? activeTabId;
     if (tabId == null) return;
@@ -1626,6 +1638,8 @@
     void send({
       type: 'panel.updateSettings',
       settings: {
+        factCheckLevel: $('fact-check-default').value,
+        askFactCheckLevel: $('ask-fact-check-level').checked,
         model: modelSelect.value,
         panelLayout: panelLayoutSelect?.value === 'copy' ? 'copy' : 'references',
         effort: effortSelect.value,
@@ -1635,6 +1649,8 @@
       },
     });
   }
+  $('fact-check-default').addEventListener('change', pushSettings);
+  $('ask-fact-check-level').addEventListener('change', pushSettings);
   modelSelect.addEventListener('change', pushSettings);
   panelLayoutSelect?.addEventListener('change', pushSettings);
   effortSelect.addEventListener('change', pushSettings);

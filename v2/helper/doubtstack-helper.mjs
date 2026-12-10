@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parseFactCheck } from './fact-check.mjs';
 // Doubt Stack v2 helper: a Chrome native messaging host.
 // Chrome starts it when the extension calls chrome.runtime.connectNative('com.doubtstack.helper'),
 // and only the extension IDs listed in the host manifest's allowed_origins can connect.
@@ -258,6 +259,25 @@ async function handle(msg) {
       const content = String(msg.content ?? '');
       const prefPath = await store.writePreferences(content);
       return send({ type: 'preferences', req: msg.req, content, path: prefPath });
+    }
+    case 'factCheck.setLevel': {
+      if (!['Off', 'Notice', 'Check'].includes(msg.level)) throw new Error('Choose Off, Notice, or Check.');
+      const { lesson } = await store.updateLesson(msg.lessonId, l => {
+        l.factCheckLevel = msg.level;
+        l.factCheckUpdatedAt = new Date().toISOString();
+        l.factCheckSetupPending = false;
+      });
+      return send({ type: 'lesson', req: msg.req, lesson });
+    }
+    case 'factCheck.dismiss': {
+      const { lesson } = await store.updateLesson(msg.lessonId, l => {
+        const claim = l.doubts.flatMap(d => (d.turns || []).flatMap(t => t.factChecks || [])).find(f => f.quoteHash === msg.quoteHash && f.verdict === 'Tutor disagrees');
+        if (!claim) throw new Error('This Flag is no longer available.');
+        if (!(l.dismissedFlags || []).some(f => f.quoteHash === claim.quoteHash)) {
+          (l.dismissedFlags ||= []).push({ quoteHash: claim.quoteHash, quote: claim.quote, target: claim.target, dismissedAt: new Date().toISOString() });
+        }
+      });
+      return send({ type: 'lesson', req: msg.req, lesson });
     }
     case 'lesson.find': {
       const res = await store.findBySourceWithMeta(msg.url);
@@ -753,11 +773,14 @@ async function handle(msg) {
             pictureTitle = picParsed.title;
             ev = { ...ev, text: picParsed.text };
           }
+          const checked = parseFactCheck(ev.text, { lesson, doubt, sourceText, level: factCheckLevel, whole: !!doubt?.checkWhole });
+          ev = { ...ev, text: checked.text, factChecks: checked.claims };
           const doneTurnId = ev.turnId ?? msg.turnId;
           const doneAttempt = ev.attempt ?? msg.attempt ?? 1;
           const patch = {
             st: ev.stopped ? 'stopped' : 'done',
             a: ev.text,
+            factChecks: ev.factChecks,
             tools: ev.tools || [],
           };
           if (ev.takeaway) patch.takeaway = ev.takeaway;
