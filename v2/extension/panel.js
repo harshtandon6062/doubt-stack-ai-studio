@@ -43,6 +43,8 @@
   const openTraces = new Set(); // `${lessonId}:${turnId}:a${attempt}`
   const traceCache = new Map(); // key -> { loading, trace, error }
 
+  const navigation = globalThis.DSPanelNav?.create({ send, getPayload:() => currentPayload, getTabId:() => activeTabId, labelOf });
+
   const REASON_COPY = {
     removed: 'Moved here automatically because the page kept clearing the inline card.',
     clipped: 'Moved here automatically because the page container clips inline cards.',
@@ -1276,6 +1278,12 @@
   topicUI?.setRecentRefresh(() => void loadRecentLessons());
 
   function render() {
+    if (globalThis.DSReading) DSReading.stable(renderBody);
+    else renderBody();
+    navigation?.afterRender();
+  }
+
+  function renderBody() {
     const payload = currentPayload;
     const saved = saveInputs();
 
@@ -1418,16 +1426,7 @@
     const missingSet = new Set(payload.missing || []);
     const surfaces = payload.surfaces || {};
 
-    // Put panel-surfaced Doubts first, then inline-surfaced Doubts as a browseable archive.
-    const sortedRoots = [...roots].sort((a, b) => {
-      const aPanel = surfaces[a.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
-      const bPanel = surfaces[b.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
-      if (aPanel !== bPanel) return aPanel - bPanel;
-      const aSeq = a.seq != null ? a.seq : Number.MAX_SAFE_INTEGER;
-      const bSeq = b.seq != null ? b.seq : Number.MAX_SAFE_INTEGER;
-      if (aSeq !== bSeq) return aSeq - bSeq;
-      return String(a.created || '').localeCompare(String(b.created || ''));
-    });
+    const sortedRoots = navigation ? navigation.order(roots, payload) : roots;
 
     for (const rootDoubt of sortedRoots) {
       const surf = surfaces[rootDoubt.id] || { surface: 'inline', reason: null };
@@ -1549,6 +1548,7 @@
     if (!hasAnything) void loadRecentLessons();
 
     restoreInputs(saved, focusDraft);
+    navigation?.sync();
   }
 
   async function loadRecentLessons() {
@@ -1648,6 +1648,7 @@
   // Live updates from background coordinator
   chrome.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== 'object') return;
+    navigation?.onMessage(msg, render);
     if (msg.type === 'ds.panelState') {
       if (msg.tabId != null) activeTabId = msg.tabId;
       currentPayload = msg.payload;
@@ -1661,12 +1662,15 @@
       const t = d?.turns?.find((x) => x.id === msg.turnId);
       if (t) t.a = msg.text;
       const aEl = document.querySelector(`[data-ds-answer="1"][data-doubt-id="${msg.doubtId}"][data-turn-id="${msg.turnId}"]`);
-      if (aEl) renderMarkdownInto(aEl, msg.text);
+      if (aEl) {
+        const growing = aEl.closest('[data-reading-card]') || aEl;
+        if (globalThis.DSReading) DSReading.stable(() => renderMarkdownInto(aEl, msg.text), { growing });
+        else renderMarkdownInto(aEl, msg.text);
+      }
       return;
     }
     if (msg.type === 'ds.focusDoubt') {
-      const card = document.querySelector(`[data-doubt-id="${msg.doubtId}"]`);
-      card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      navigation?.focus(msg.doubtId);
       return;
     }
     if (msg.type === 'ds.focusHeld') {

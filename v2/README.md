@@ -114,3 +114,28 @@ in `#lesson-setup-fields` (panel) / `data-lesson-setup` (inline), on the same ca
 The helper's `topics.suggest` accepts `source`, optional `inheritFromLessonId`, or
 `source.originLink`. Assignments use `topics.assign` and helper-issued `topicRev`;
 checkpoint saves cannot overwrite a later assignment or explicit clearing.
+
+## Reading controls
+
+Cards use gold, green, pink and blue rails, label chips and depth dots for nested
+Doubts. Plain-text email paragraph breaks and newsletter cells keep cards beside
+the passage; data tables and diff tables use a full-width row. Redrawn table rows
+move their live draft/Follow-up to the side panel. Saved Source text omits site
+citation chips and reads layout tables as flowing paragraphs.
+
+**Auto-fold on scroll** is on by default. Finished ordinary Doubts fold only after
+their end mark has been visible and they pass above the reading area; busy cards,
+unsent text and Btw stay open. **Got it** returns the folded chip to the reading
+area and highlights the next parent block. Scroll compensation uses instant
+scrolling even on smooth-scrolling hosts, including nested timeline scrollers.
+
+The panel follows page order and reading position. Scrolling the panel pauses
+following; **Follow page** resumes it. Settings also offer **Newest first** and
+**Clear page selection when typing in the side panel** (on by default). Use the
+jump list or `j` / `k` to visit Doubts, `Esc` to cancel a draft or fold the deepest
+open Doubt, and **End of Source** to return to the Source's end. Text fields keep
+normal typing and navigation keys.
+
+These controls are exercised in real offline Chromium with email, newsletter,
+diff, smooth-scroll, bottom-pinned timeline and four-level nesting fixtures:
+`node --test v2/test/site-reading.test.mjs`.

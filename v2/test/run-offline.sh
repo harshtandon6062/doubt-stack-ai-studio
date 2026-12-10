@@ -5,3 +5,4 @@ echo "==> Running Doubt Stack v2 offline reliability, caching/context, lifecycle
 node --test "$HERE/reliability.test.mjs" "$HERE/context-caching.test.mjs" "$HERE/doubt-lifecycle.test.mjs" "$HERE/ui-offline.test.mjs" "$HERE/pictures.test.mjs" "$HERE/pdf-gdocs.test.mjs" "$HERE/library-privacy-trace.test.mjs"
 node --test "$HERE/sections.test.mjs"
 node --test "$HERE/topics-search.test.mjs"
+node --test "$HERE/site-reading.test.mjs"

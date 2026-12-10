@@ -1184,3 +1184,6 @@ button:disabled {
 .katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 2px 0; }
 
 .ds-display-math { display: block; }
+
+/* Keep long question titles in the jump list within a narrow side panel. */
+#jump-doubts { min-width: 0; max-width: 100%; text-overflow: ellipsis; }

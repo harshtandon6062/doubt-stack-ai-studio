@@ -41,7 +41,7 @@ const CONTENT_SCRIPTS = [
   'source-url.js',
   'sentence.js',
   'surface.js',
-  'shadow-card.js',
+  'scroll-stability.js', 'shadow-card.js',
   'content.js',
 ].map((rel) => ({ rel, code: fs.readFileSync(path.join(EXT_DIR, rel), 'utf8') }));
 
@@ -1071,8 +1071,8 @@ test('streamed math in strict-CSP cards and panel preserves nested Anchor identi
     assert.equal(child.anchor.quote, 'After the formula we continue reading.');
     assert.equal(child.anchor.turnId, lesson.doubts.find(d => d.id === child.parent).turns[0].id);
     assert.equal(child.anchor.textVersion, 'tex-v1');
-    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
-    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
+    await page.locator('doubt-stack-slot').locator('.ds-card > .ds-head [data-action="toggle-fold"]').click();
+    await page.locator('doubt-stack-slot').locator('.ds-card > .ds-head [data-action="toggle-fold"]').click();
     await tab.reload();
     const recovered = await waitUntil(() => page.evaluate((anchor) => {
       const root = document.querySelector('doubt-stack-slot')?.shadowRoot; if (!root) return null;

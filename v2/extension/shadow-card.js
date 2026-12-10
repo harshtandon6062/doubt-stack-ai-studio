@@ -695,7 +695,7 @@
     if (sharedSheet) return sharedSheet;
     try {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(CARD_CSS);
+      sheet.replaceSync(CARD_CSS + (globalThis.DSReading?.css || ''));
       sharedSheet = sheet;
       return sheet;
     } catch {
@@ -1343,6 +1343,10 @@
           kb.className = 'ds-nested-body';
           renderTurnsAndFooter(kb, lesson, kid, ctx);
           kidCard.append(kh, kAnchor, kb);
+          globalThis.DSReading?.decorate(kidCard, lesson, kid, {
+            open: ctx.openMap?.[kid.id] !== false,
+            fold: (id, open, manual) => callbacks.onToggleOpen?.(lesson.id, id, open, manual),
+          });
           nestedWrap.appendChild(kidCard);
         }
 
@@ -1662,7 +1666,7 @@
         foldBtn.dataset.action = 'toggle-fold';
         foldBtn.textContent = isOpen ? 'Got it' : 'Open';
         foldBtn.addEventListener('click', () => {
-          callbacks.onToggleOpen?.(lesson.id, rootDoubt.id, !isOpen);
+          callbacks.onToggleOpen?.(lesson.id, rootDoubt.id, !isOpen, true);
         });
 
         actions.append(moveBtn, delBtn, foldBtn);
@@ -1685,6 +1689,7 @@
         extraRight = addBtn;
       }
       card.appendChild(buildAnchorBar(rootDoubt.anchor, extraRight));
+      globalThis.DSReading?.decorate(card, lesson, rootDoubt, { open: isOpen });
 
       if (!isOpen && rootDoubt.kind !== 'btw') {
         const bar = document.createElement('div');
@@ -1703,6 +1708,9 @@
       body.className = 'ds-body';
       renderTurnsAndFooter(body, lesson, rootDoubt, ctx);
       card.appendChild(body);
+      // Keep the root end mark after all nested answers and the Follow-up field.
+      card.querySelector(':scope > [data-endmark]')?.remove();
+      globalThis.DSReading?.decorate(card, lesson, rootDoubt, { open: isOpen });
 
       const hasNestedDraft = !!(ctx.draft && ctx.draft.parentId);
       const nextKey = hasNestedDraft ? `doubt:${rootDoubt.id}:nested:${ctx.draft.id}` : `doubt:${rootDoubt.id}:open`;

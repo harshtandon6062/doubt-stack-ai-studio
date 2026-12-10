@@ -67,6 +67,8 @@
   }
 
   function blockOf(node) {
+    const paragraph = globalThis.DSSurface?.paragraphAt(node);
+    if (paragraph) return paragraph;
     let el = node?.nodeType === 1 ? node : node?.parentElement;
     const math = el?.closest('.katex');
     if (math) el = (math.closest('.katex-display') || math).parentElement;
@@ -256,7 +258,9 @@
     const range = sel.getRangeAt(0).cloneRange();
     if (!norm(rangeText(range))) return null;
     const pre = range.startContainer.parentElement?.closest?.('pre');
+    const endpoints = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
     const block = pre || blockOf(range.startContainer);
+    range.setStart(endpoints[0], endpoints[1]); range.setEnd(endpoints[2], endpoints[3]);
     return { range, block, anchor: makeAnchor(range, block, 'selection') };
   }
 
