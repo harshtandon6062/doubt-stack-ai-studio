@@ -1221,7 +1221,8 @@ test('Fact-check: settings, evidence blocks, Source/Tutor marks, Dismiss reload,
     assert.equal(whole.turns[0].factCheckLevel, 'Off');
     assert.equal(whole.turns[0].factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 3, 'all four audited; dismissed claim suppressed');
     await waitUntil(() => page.evaluate(() => [...(CSS.highlights.get('doubtstack-flags') || [])].filter(r => r.startContainer.getRootNode() === document).length === 3), { label: 'every whole-page Flag marked' });
-    await panel.locator('[data-action="check-whole-answer"]').first().click();
+    // Page-order navigation may put the whole-Source audit first; check the original Tutor Turn.
+    await panel.locator(`.turn[data-turn-id="${turnId}"] [data-action="check-whole-answer"]`).click();
     await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts.some(d => d.checkWhole && d.parent === root.id && d.turns[0]?.st === 'done'), { label: 'whole Tutor answer checked' });
     const tutorAudit = h.coordinator.buildTabPayload(1).lesson.doubts.find(d => d.checkWhole && d.parent === root.id);
     assert.equal(tutorAudit.anchor.kind, 'whole-answer');

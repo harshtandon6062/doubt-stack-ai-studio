@@ -72,7 +72,8 @@
       if (growing && rootOf(growing) === rec.root) {
         const rect = growing.getBoundingClientRect();
         const growth = rect.height - rec.height;
-        if (growth > 0 && rec.bottom <= rec.middle) move(rec.root, Math.max(0, rect.bottom - rec.middle));
+        if (growth < 0) move(rec.root, rec.bottom <= rec.middle ? growth : Math.min(0, rect.bottom - rec.middle));
+        else if (growth > 0 && rec.bottom <= rec.middle) move(rec.root, Math.max(0, rect.bottom - rec.middle));
         else if (growth > 0 && growing.getBoundingClientRect().top < rec.middle) move(rec.root, growth);
       } else if (!growing) {
         const ref = rec.ref?.isConnected ? rec.ref : rec.selector ? rec.scope?.querySelector(rec.selector) : null;

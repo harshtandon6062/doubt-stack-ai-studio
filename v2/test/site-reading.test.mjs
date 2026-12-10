@@ -53,15 +53,18 @@ test('stream growth crosses the middle before instant compensation, and changes 
     const crossing = scrollY - first;
     DSReading.stable(() => grow.style.height = '360px', { growing: grow });
     const after = scrollY - first;
+    DSReading.stable(() => grow.style.height = '300px', { growing:grow });
+    const shrink = scrollY - first;
     const target = document.querySelector('#reading-position');
     window.scrollTo({ top: target.getBoundingClientRect().top + scrollY - 300, behavior: 'instant' });
     const old = target.getBoundingClientRect().top;
     DSReading.stable(() => grow.style.height = '80px');
-    return { below, crossing, after, shift: target.getBoundingClientRect().top - old };
+    return { below, crossing, after, shrink, shift: target.getBoundingClientRect().top - old };
   });
   assert.equal(result.below, 0);
   assert.equal(result.crossing, 60);
   assert.equal(result.after, 160);
+  assert.equal(result.shrink, 100);
   assert.ok(Math.abs(result.shift) < 2);
 });
 
