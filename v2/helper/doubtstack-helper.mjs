@@ -23,6 +23,8 @@ import {
   stripCacheMarkers,
 } from './prompt.mjs';
 import * as pictures from './pictures.mjs';
+import { runAuxiliary } from './auxiliary.mjs';
+import { prepareSourceWindow } from './sections.mjs';
 import {
   attachLibraryItem,
   removeLibraryItem,
@@ -364,6 +366,10 @@ async function handle(msg) {
       const sourceText = isBtw
         ? ''
         : await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
+      const sourceWindow = isBtw ? null : await prepareSourceWindow({
+        store, lesson, doubt, anchor: msg.anchor || doubt?.anchor, sourceText, snapshotFile,
+        summarize: (job) => runAuxiliary({ claudePath, env, cwd, ...job }),
+      });
       const factCheckLevel = msg.factCheckLevel || lesson?.factCheckLevel || 'Notice';
       // Picture Anchors: resolve @pic-N from the library and attach the PNG inline (no Read round trip).
       const askAnchor = isBtw ? null : pictures.resolvePictureAnchor(msg.anchor || doubt?.anchor, lesson);
@@ -537,6 +543,7 @@ async function handle(msg) {
         doubt,
         source: isBtw ? null : (msg.source || lesson?.source),
         sourceText,
+        sourceWindow,
         snapshotFile,
         path: isBtw ? [] : (msg.path || []),
         anchor: askAnchor,

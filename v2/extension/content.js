@@ -72,7 +72,7 @@
     for (const el of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript, template')) {
       el.remove();
     }
-    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 120_000);
+    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   function collectAiAnswers() {

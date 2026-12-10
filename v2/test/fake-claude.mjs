@@ -80,6 +80,16 @@ async function runTurn(content) {
 
   if (turnCount === 1) emitInit();
 
+  if (systemPrompt.startsWith('Doubt Stack Source contents job.')) {
+    const input = JSON.parse(textIn);
+    if (process.env.FAKE_AUXILIARY_LOG) fs.appendFileSync(process.env.FAKE_AUXILIARY_LOG, JSON.stringify({ task: input.task, model, tools: toolsArg, pid: process.pid }) + '\n');
+    await sleep(Number(process.env.FAKE_AUXILIARY_DELAY_MS || 30));
+    const result = process.env.FAKE_SECTION_FAILURE === '1' ? 'invalid contents' : JSON.stringify(input.sections.map((s) => ({ id: s.id, summary: `Overview of ${s.id}.` })));
+    send({ type: 'result', subtype: 'success', result });
+    activeAbort = null;
+    return;
+  }
+
   const slowMatch = /\[SLOW:(\d+)\]/.exec(tailText) || /\[SLOW:(\d+)\]/.exec(textIn);
   const chunkMs = slowMatch ? Number(slowMatch[1]) : defaultDelayMs;
 
