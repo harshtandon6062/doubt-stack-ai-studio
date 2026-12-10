@@ -21,3 +21,5 @@
   text-decoration: underline dashed rgba(44, 88, 179, 0.85) 1.5px;
   text-underline-offset: 2px;
 }
+
+::highlight(doubtstack-flags) { background-color: rgba(219, 157, 44, .24); text-decoration: underline wavy #bd7500 1.5px; }

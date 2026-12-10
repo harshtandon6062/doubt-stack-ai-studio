@@ -115,7 +115,7 @@
       || el.getAttribute('data-ds-ai-answer-id')
       || el.id
       || `ai-answer-${index}`;
-    const fullText = extractCleanElementText(el).slice(0, 24000);
+    const fullText = extractCleanElementText(el);
     const excerpt = fullText.replace(/\s+/g, ' ').trim().slice(0, 140) || `AI answer #${index + 1}`;
     return {
       answerId,
