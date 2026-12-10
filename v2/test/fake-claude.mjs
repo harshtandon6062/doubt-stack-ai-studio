@@ -338,6 +338,14 @@ async function runTurn(content) {
     if (!whole) claims.push({ quote: 'Another claim.', verdict: 'Tutor disagrees', right: 'Unsupported warning.' });
     chunks = ['The checked answer: Two plus two is five. Another claim. Third claim. Fourth claim.\n\n',
       '```doubtstack-fact-check\n' + JSON.stringify({ sourceRead: true, claims }) + '\n```\n\nTakeaway: Check the calculation.'];
+  } else if (/\[MATH_STREAM\]/.test(tailText)) {
+    chunks = [
+      'Before $x', '^2$ after.\n\n',
+      'After the formula we continue reading.\n\n',
+      'A fraction $\\fra', 'c{1}{2}$ is inline.\n\n',
+      '$', '$\\sum_i x_i', '$', '$\n\n',
+      '`$not_math$` stays code.\n\nTakeaway: Math keeps its source.',
+    ];
   } else if (largeMatch) {
     const size = Number(largeMatch[1]);
     const block = 'A'.repeat(4000) + '\n';
