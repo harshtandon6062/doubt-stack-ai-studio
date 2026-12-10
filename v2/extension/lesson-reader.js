@@ -14,29 +14,18 @@
       return true;
     });
   }
-  function flagView(flag) {
-    const el = text('aside', '', 'reader-flag');
-    el.dataset.readerFlag = flag.id; el.tabIndex = -1;
-    el.append(text('strong', 'Tutor disagrees'));
-    if (flag.quote) el.append(text('blockquote', flag.quote));
-    el.append(text('p', flag.explanation));
-    if (flag.evidence?.kind === 'source') el.append(text('blockquote', flag.evidence.quote));
-    if (flag.evidence?.kind === 'contradiction') for (const quote of flag.evidence.quotes || []) el.append(text('blockquote', quote));
-    if (flag.evidence?.kind === 'calculation') el.append(text('pre', flag.evidence.code));
-    for (const source of flag.sources || []) {
-      try {
-        const url = new URL(typeof source === 'string' ? source : source.url);
-        if (!/^https?:$/.test(url.protocol)) continue;
-        const a = text('a', source.title || 'Evidence'); a.href = url.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; el.append(a, document.createTextNode(' '));
-      } catch {}
-    }
+  function flagView(flag, onDismiss) {
+    const el = text('aside', '', 'reader-flag'); el.dataset.readerFlag = flag.id; el.tabIndex = -1;
+    globalThis.DSFactCheck.renderClaims(el, { factChecks: [flag] }, { dismissedFlags: [] }, onDismiss || (() => {}));
+    if (!onDismiss) el.querySelector('[data-dismiss-flag]')?.remove();
     return el;
   }
+
   function create({ root, send, onRevision = () => {} }) {
     root.classList.add('lesson-reader');
     let lesson = null, sourceText = '', snapshotFile = null, signature = '', loadSequence = 0;
     let source, cards = new Map(), composer = null;
-    const folds = new Map(), inputs = new Map();
+    const folds = new Map(), inputs = new Map(), submitting = new Set();
     const status = text('p', '', 'reader-status'); status.setAttribute('role', 'status');
     function remember() {
       for (const [id, card] of cards) {
@@ -46,21 +35,27 @@
       }
     }
     function form(action, key, placeholder) {
-      const el = document.createElement('form'); el.className = 'reader-followup';
+      const el = document.createElement('form'); el.className = 'reader-followup'; el.dataset.readerQuestionKey = key;
       const input = document.createElement('textarea'); input.placeholder = placeholder; input.setAttribute('aria-label', placeholder); input.required = true;
       if (inputs.has(key)) input.value = inputs.get(key).value;
       const submit = text('button', 'Send'); submit.type = 'submit';
       el.append(input, submit);
       el.onsubmit = async event => {
-        event.preventDefault(); const question = input.value.trim(); if (!question) return;
+        event.preventDefault(); const question = input.value.trim(); if (!question || submitting.has(key)) return;
+        const submittedLessonId = lesson.id; submitting.add(key);
         submit.disabled = true; status.textContent = '';
         try {
           const res = await send({ ...action, question, lessonId: lesson.id });
           if (!res?.ok) throw new Error(res?.error || 'Could not send the Doubt. Try again.');
-          input.value = ''; inputs.delete(key);
+          if (lesson.id === submittedLessonId) {
+            const currentInput = [...root.querySelectorAll('[data-reader-question-key]')].find(form => form.dataset.readerQuestionKey === key)?.querySelector('textarea');
+            if (currentInput?.value.trim() === question) currentInput.value = '';
+            inputs.delete(key);
+          }
+          input.value = '';
           if (el === composer) { composer.remove(); composer = null; }
         } catch (e) { status.textContent = e.message; }
-        finally { submit.disabled = false; }
+        finally { submitting.delete(key); submit.disabled = false; updateTurns(); }
       };
       return el;
     }
@@ -80,7 +75,7 @@
         block = block.closest('p,li,pre,h1,h2,h3,h4,h5,h6,table') || scope;
         if (id) {
           const mark = text('mark'); mark.dataset.readerHighlight = id;
-          try { range.surroundContents(mark); mark.onclick = () => focus(id); } catch {}
+          try { range.surroundContents(mark); mark.onclick = event => { if (!event.altKey) focus(id); }; } catch {}
         }
         if (block !== scope) { block.after(content); return; }
       }
@@ -110,6 +105,10 @@
       if (!sourceText) source.append(text('p', 'No saved Source text. The saved Doubts remain available below.'));
       const doubts = eligible(lesson), ids = new Set(doubts.map(d => d.id));
       const flags = globalThis.DSLessonFlags.read(lesson, ids);
+      const dismiss = async quoteHash => {
+        const res = await send({ type: 'lessonReader.dismissFlag', lessonId: lesson.id, quoteHash });
+        if (!res?.ok) status.textContent = res?.error || 'Could not dismiss the Flag. Try again.';
+      };
       function card(doubt, path = new Set()) {
         if (path.has(doubt.id)) return text('p', 'This saved Doubt has an invalid parent link.');
         const nextPath = new Set(path); nextPath.add(doubt.id);
@@ -121,28 +120,28 @@
           const section = text('section'); section.dataset.readerTurn = turn.id || String(index); section.tabIndex = -1;
           section.append(text('p', turn.q, 'reader-question'));
           const answer = text('div', '', 'reader-answer'); answer.dataset.dsAnswer = '1'; answer.dataset.doubtId = doubt.id; answer.dataset.turnId = turn.id || String(index);
-          globalThis.DSAnswer.render(answer, turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
+          globalThis.DSAnswer.render(answer, globalThis.DSFactCheck.cleanText(turn.a), { final: !['pending', 'streaming'].includes(turn.st) });
           section.append(answer, text('p', turn.takeaway ? `Takeaway: ${turn.takeaway}` : '', 'reader-takeaway'), text('p', turn.err || '', 'reader-turn-status'));
           answers.append(section);
         }
         for (const child of doubts.filter(d => d.parent === doubt.id)) place(answers, child.anchor, card(child, nextPath), child.id);
-        for (const flag of flags.filter(f => f.doubtId === doubt.id)) place(answers, flag.anchor || { quote: flag.quote, turnId: flag.turnId }, flagView(flag), 'flag-' + flag.id);
+        for (const flag of flags.filter(f => f.doubtId === doubt.id)) place(answers, flag.anchor || { quote: flag.quote, turnId: flag.turnId }, flagView(flag, dismiss), 'flag-' + flag.id);
         const followup = form({ type: 'lessonReader.followup', doubtId: doubt.id }, doubt.id, 'Ask a follow-up'); el.append(followup);
         const stop = button('Stop answer', () => void send({ type: 'lessonReader.stop', lessonId: lesson.id, doubtId: doubt.id })); stop.dataset.readerStop = '1'; el.append(stop);
         return el;
       }
-      for (const doubt of doubts.filter(d => !d.parent && (!d.snapshotFile || d.snapshotFile === snapshotFile))) place(source, doubt.anchor, card(doubt), doubt.id);
+      for (const doubt of doubts.filter(d => !d.parent && (d.snapshotFile || lesson.snapshots?.[0]?.file || null) === snapshotFile)) place(source, doubt.anchor, card(doubt), doubt.id);
       for (const flag of flags.filter(f => !f.doubtId && (!f.snapshotFile || f.snapshotFile === snapshotFile))) {
-        place(source, flag.anchor || { quote: flag.quote }, flagView(flag), 'flag-' + flag.id);
+        place(source, flag.anchor || { quote: flag.quote }, flagView(flag, dismiss), 'flag-' + flag.id);
       }
       if (previousComposer) { source.append(previousComposer); composer = previousComposer; }
       source.addEventListener('click', event => {
         if (!event.isTrusted || !event.altKey || event.target.closest('button,textarea,summary,a,form')) return;
-        const anchor = globalThis.DSText.anchorAtPoint(event.clientX, event.clientY);
-        if (!anchor) return;
+        const hit = globalThis.DSText.anchorAtPoint(event.clientX, event.clientY);
+        if (!hit) return;
         event.preventDefault(); event.stopPropagation();
         const parent = event.target.closest('[data-reader-doubt]');
-        ask(anchor, parent?.dataset.readerDoubt || null, parent || source);
+        ask(hit.anchor, parent?.dataset.readerDoubt || null, parent || source);
       });
       updateTurns();
       for (const [id, state] of inputs) if (state.focused) {
@@ -156,19 +155,19 @@
         for (const [index, turn] of (doubt.turns || []).entries()) {
           const section = [...el.querySelectorAll(':scope > .reader-turns > section')].find(s => s.dataset.readerTurn === (turn.id || String(index)));
           if (!section) continue;
-          globalThis.DSAnswer.render(section.querySelector('.reader-answer'), turn.a, { final: !['pending', 'streaming'].includes(turn.st) });
-          section.querySelector('.reader-takeaway').textContent = turn.takeaway ? 'Takeaway: ' + turn.takeaway : '';
-          section.querySelector('.reader-turn-status').textContent = turn.err || (['pending', 'streaming'].includes(turn.st) ? 'Tutor is answering…' : '');
+          globalThis.DSAnswer.render(section.querySelector(':scope > .reader-answer'), globalThis.DSFactCheck.cleanText(turn.a), { final: !['pending', 'streaming'].includes(turn.st) });
+          section.querySelector(':scope > .reader-takeaway').textContent = turn.takeaway ? 'Takeaway: ' + turn.takeaway : '';
+          section.querySelector(':scope > .reader-turn-status').textContent = turn.err || (['pending', 'streaming'].includes(turn.st) ? 'Tutor is answering…' : '');
         }
         const busy = (doubt.turns || []).some(t => ['pending', 'streaming'].includes(t.st));
         el.querySelector(':scope > [data-reader-stop]').hidden = !busy;
-        el.querySelector(':scope > .reader-followup button[type="submit"]').disabled = busy;
+        el.querySelector(':scope > .reader-followup button[type="submit"]').disabled = busy || submitting.has(id);
       }
     }
     function updateLesson(next) {
       if (!lesson || next.id !== lesson.id) return;
       lesson = next;
-      const nextSignature = JSON.stringify([lesson.id, snapshotFile, eligible(lesson).map(d => [d.id, d.parent, d.snapshotFile, d.title, d.turns?.map(t => [t.id, t.q]), d.flags, d.turns?.map(t => [t.flags, t.factChecks])]), lesson.flags, lesson.dismissedFlags, lesson.topicId]);
+      const nextSignature = JSON.stringify([lesson.id, snapshotFile, eligible(lesson).map(d => [d.id, d.parent, d.snapshotFile, d.title, d.turns?.map(t => [t.id, t.q]), d.turns?.map(t => t.factChecks)]), lesson.dismissedFlags, lesson.topicId]);
       if (nextSignature !== signature) { signature = nextSignature; render(); } else updateTurns();
     }
     async function load(args) {
@@ -195,11 +194,11 @@
       const target = turnId ? [...card.querySelectorAll('[data-reader-turn]')].find(el => el.dataset.readerTurn === turnId) || card : card;
       target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'center' });
     }
-    root.addEventListener('keydown', event => {
-      if (!event.isTrusted || !event.altKey || !event.shiftKey || event.code !== 'KeyD') return;
+    document.addEventListener('keydown', event => {
+      if (root.hidden || !event.isTrusted || !event.altKey || !event.shiftKey || event.code !== 'KeyD') return;
       const selection = getSelection(); if (!selection?.rangeCount || !root.contains(selection.anchorNode)) return;
-      const anchor = globalThis.DSText.anchorFromSelection(selection);
-      if (anchor) { event.preventDefault(); const parent = selection.anchorNode.parentElement.closest('[data-reader-doubt]'); ask(anchor, parent?.dataset.readerDoubt || null, parent || source); }
+      const hit = globalThis.DSText.anchorFromSelection(selection);
+      if (hit) { event.preventDefault(); const parent = selection.anchorNode.parentElement.closest('[data-reader-doubt]'); ask(hit.anchor, parent?.dataset.readerDoubt || null, parent || source); }
     });
     return { load, updateLesson, focus, getLesson: () => lesson };
   }

@@ -138,3 +138,34 @@ becomes `Couldn't check`, never a marked Flag. `lesson.dismissedFlags` contains
 Flags and exclude deleted/Btw subtrees. The hash includes target Turn identity
 and whitespace-normalized quote. Whole audits set `doubt.checkWhole: true` and
 use `whole-source` / `whole-answer` Anchors. No auxiliary model call is made.
+
+## Saved Lesson reader and revision
+
+Choose **Open Lesson tab** in the panel or a saved search result to study the
+immutable saved Source, its highlights, nested Doubts and active Flags. Alt+click
+or select text and press Alt+Shift+D to ask in that exact Lesson, even when the
+original Source is unavailable. Saved Source copies have a selector when a Lesson
+has several snapshots. Follow-ups and folding work in the saved reader too.
+Tutor answers use the shared incremental Markdown/math renderer; Flag evidence
+uses the shared Fact-check view and respects persisted dismissals.
+
+In Settings, **Panel layout** offers **References** (default) and **Copy**. Copy
+mounts the same saved reader at panel width, with Doubts under their paragraphs.
+The panel retains its existing approval UI.
+
+**Revision summary** reads saved questions, Takeaways and active Flags immediately,
+without a model call. **Topic revision** includes all Lessons assigned to that
+Topic; it is also available beside each Topic under Manage Topics. Passage links
+open the exact Lesson, Source snapshot and parent Turn or Flag. **Write me a
+summary** runs one optional, tools-free auxiliary Haiku call on the revision
+material, without creating Lesson Turns or changing the Doubt log.
+
+**Export Markdown** uses Chrome's downloads API for a Lesson or Topic `.md` file,
+including a written summary if one was requested in that view. The export projects
+saved revision fields only; it does not walk Lesson folders or include answers,
+traces, scratch files, held/deleted Doubts, unkept Btw Doubts, or their children.
+Links in downloaded Markdown keep the installed extension's reader URL.
+
+The focused offline suite is `node --test v2/test/lesson-reader-revision.test.mjs`.
+It exercises the real helper and Chromium with the fake Tutor and Chrome API
+boundary adapters, including download contents and trusted capture gestures.
