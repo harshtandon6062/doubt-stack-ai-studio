@@ -56,8 +56,10 @@ function helper(dataDir, extraEnv = {}, saveTurns = false) {
       if (disconnected) throw new Error('Helper disconnected');
       const final = messages.find((m) => m.turnId === turnId && ['done', 'error'].includes(m.ev));
       assert.equal(final.ev, 'done', JSON.stringify(final));
-      return JSON.parse(final.text);
+      return final.stopped ? { stopped: true } : JSON.parse(final.text);
     },
+    stop(lessonId, doubtId) { port.postMessage({ type: 'stop', lessonId, doubtId }); },
+    events: messages,
     async close() {
       if (port.child.exitCode !== null) return;
       const exited = new Promise((resolve) => port.child.once('exit', resolve));
@@ -276,4 +278,25 @@ test('Source paragraph context disambiguates repeated quotes without changing sa
   const sections = partitionSource(text);
   const selected = selectSourceWindow({ sourceText: text, sections, anchor: { quote: 'repeated fact', paragraph: 'Final paragraph: repeated fact with different context.' } });
   assert.equal(selected.activeSectionId, sections.at(-1).id);
+});
+
+
+test('Stop during first contents generation prevents a delayed Tutor answer while preserving the reusable contents', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-sections-stop-'));
+  const log = path.join(dir, 'auxiliary.jsonl');
+  const client = helper(dir, { FAKE_AUXILIARY_LOG: log, FAKE_AUXILIARY_DELAY_MS: '400' }, true);
+  try {
+    const { store, lesson } = await fixture(dir);
+    const answer = client.ask(lesson, lesson.doubts[0]);
+    await waitUntil(() => fs.existsSync(log));
+    client.stop(lesson.id, 'd1');
+    assert.equal((await answer).stopped, true);
+    assert.ok(!client.events.some((e) => e.ev === 'start'), 'stopped preparation never starts the Tutor');
+    const saved = await store.load(lesson.id);
+    assert.equal(saved.doubts[0].turns[0].st, 'stopped');
+    assert.equal(saved.snapshots[0].sections.status, 'ready');
+    const next = await client.ask(lesson, lesson.doubts[0]);
+    assertBookmark(next);
+    assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 1);
+  } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
