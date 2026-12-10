@@ -23,9 +23,11 @@
   function getParser() {
     if (parser) return parser;
     parser = new marked.Marked({ breaks: true, gfm: true });
+    // A block start hint could split a paragraph inside an inline code span.
+    // Display math embedded in prose is recognized by the inline tokenizer instead.
     parser.use({ extensions: [
-      { name: 'dsDisplayMath', level: 'block', start: (s) => s.search(/\$\$|\\\[/), tokenizer: (s) => math(s, true), renderer: placeholder },
-      { name: 'dsInlineMath', level: 'inline', start: (s) => s.search(/\$|\\\(/), tokenizer: (s) => math(s, true) || math(s, false), renderer: placeholder },
+      { name: 'dsDisplayMath', level: 'block', tokenizer: (s) => math(s, true), renderer: placeholder },
+      { name: 'dsInlineMath', level: 'inline', start: (s) => s.search(/\$|\\[([]/), tokenizer: (s) => math(s, true) || math(s, false), renderer: placeholder },
     ] });
     return parser;
   }
@@ -49,7 +51,7 @@
       if (!globalThis.marked || !globalThis.DOMPurify) throw new Error('Markdown unavailable');
       // Keep all completed top-level tokens and lex only the active tail. A reference
       // definition can change earlier inline tokens, so that rare case gets a full pass.
-      const references = /^ {0,3}\[[^\]\n]+\]:/m.test(text);
+      const references = /\]:/.test(text);
       const prefix = !references && state && text.startsWith(state.frozenRaw) ? state.frozenRaw : '';
       const tail = getParser().lexer(text.slice(prefix.length));
       const tokens = prefix ? [...state.tokens.slice(0, state.frozenCount), ...tail] : tail;

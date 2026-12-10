@@ -73,7 +73,7 @@
       el.remove();
     }
     globalThis.DSLogical.replaceMath(clone);
-    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 120_000);
+    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   function collectAiAnswers() {

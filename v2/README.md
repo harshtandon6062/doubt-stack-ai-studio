@@ -80,3 +80,12 @@ Tutor answers share an incremental Markdown + KaTeX 0.16.11 renderer in the inli
 card, side panel and PDF reader. KaTeX, its styles and fonts are bundled locally.
 See [the rendering interfaces](extension/RENDERING.md) before adding answer, Flag
 or saved-reader views; those interfaces also define canonical TeX Anchor offsets.
+
+Sources above 50,000 estimated tokens use a saved section contents page and the
+Anchor's section plus its immediate neighbours. The helper generates one-line
+summaries once with an isolated, tools-free Haiku call, then reuses them for that
+snapshot across restarts. The full immutable snapshot stays available to the Tutor
+for reading/searching. Nested Doubts use their root Source Anchor's window;
+whole-Source, picture and unmatched Anchors start with the first window. If summary
+generation fails, a labelled contents fallback is saved and reused. Interrupted
+jobs resume on the next Doubt. Normal-sized Sources send their full saved text.

@@ -971,13 +971,13 @@ test('streaming math freezes completed blocks and retains safe Markdown, code an
       const frozen = el.firstElementChild;
       DSAnswer.render(el, first + 'Next $\\frac{1}{2}$ done.\n\n');
       const stable = frozen === el.firstElementChild;
-      DSAnswer.render(el, first + 'Next $\\frac{1}{2}$ done.\n\n$$\\sum_i x_i$$\n\n`$code$` and $5 or $10. <img src=x onerror="alert(1)">', { final: true });
+      DSAnswer.render(el, first + 'Next $\\frac{1}{2}$ done.\n\n$$\\sum_i x_i$$\n\n`$code$` and `$$display_code$$` and $5 or $10. <img src=x onerror="alert(1)">', { final: true });
       return { stable, math: el.querySelectorAll('.katex').length, text: el.textContent,
-        code: el.querySelector('code')?.textContent, unsafe: !!el.querySelector('[onerror]') };
+        code: [...el.querySelectorAll('code')].map(c => c.textContent), unsafe: !!el.querySelector('[onerror]') };
     });
     assert.equal(result.stable, true);
     assert.equal(result.math, 3);
-    assert.equal(result.code, '$code$');
+    assert.deepEqual(result.code, ['$code$', '$$display_code$$']);
     assert.match(result.text, /\$5 or \$10/);
     assert.equal(result.unsafe, false);
   } finally { await h.close(); }
@@ -1064,6 +1064,10 @@ test('streamed math in strict-CSP cards and panel preserves nested Anchor identi
     await waitUntil(() => page.evaluate(() => document.querySelector('doubt-stack-slot')?.shadowRoot?.querySelector('.ds-nested [data-ds-answer]')?.textContent.includes('clear anchor')));
     const lesson = [...h.coordinator.cache.values()][0];
     const child = lesson.doubts.find(d => d.parent);
+    await waitUntil(() => child.turns[0]?.st === 'done');
+    const savedLesson = await h.coordinator.callHelper('lesson.load', { id: lesson.id });
+    const savedAnchor = savedLesson.lesson.doubts.find(d => d.id === child.id).anchor;
+    assert.deepEqual(JSON.parse(JSON.stringify(child.anchor)), JSON.parse(JSON.stringify(savedAnchor)));
     assert.equal(child.anchor.quote, 'After the formula we continue reading.');
     assert.equal(child.anchor.turnId, lesson.doubts.find(d => d.id === child.parent).turns[0].id);
     assert.equal(child.anchor.textVersion, 'tex-v1');
@@ -1074,7 +1078,7 @@ test('streamed math in strict-CSP cards and panel preserves nested Anchor identi
       const root = document.querySelector('doubt-stack-slot')?.shadowRoot; if (!root) return null;
       const r = DSText.findAnchor(root, anchor); if (!r) return null;
       return { text: DSText.rangeText(r), turn: r.startContainer.parentElement.closest('[data-ds-answer]').dataset.turnId };
-    }, child.anchor), { label: 'nested math Anchor on reopened parent Turn' });
+    }, savedAnchor), { label: 'nested math Anchor on reopened parent Turn' });
     assert.equal(recovered.text, child.anchor.quote); assert.equal(recovered.turn, child.anchor.turnId);
     assert.deepEqual(h.pageErrors, []);
   } finally { await h.close(); }
@@ -1090,7 +1094,7 @@ test('math stream handles split code fences, lists, tables, references and surro
       let text = ''; let first;
       const chunks = ['A stable $x$ paragraph.\n\n', '- first $y$\n', '- second\n\n',
         '| A | B |\n| -', '-- | --- |\n| $z$ | ok |\n\n', '`', '``tex\n$x$\n', '```\n\n',
-        '[reference][r]\n\n', 'emoji \ud83d', '\ude00.\n\n', '[r]: https://example.org/\n'];
+        '[reference][r]\n\n', 'emoji \ud83d', '\ude00.\n\n', '> [r]: https://example.org/\n'];
       let stable = true;
       for (const chunk of chunks) {
         text += chunk; DSAnswer.render(el, text);
