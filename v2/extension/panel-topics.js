@@ -93,7 +93,7 @@
     function update(payload) {
       if (Array.isArray(payload?.topics)) setTopics(payload.topics);
       const setup = payload?.lessonSetup;
-      const field = $('setup-topic-field'); field.hidden = !setup || setup.done;
+      const field = $('setup-topic-field'); field.hidden = !setup || setup.done || setup.visible === false;
       $('lesson-setup-card').hidden = !Array.from($('lesson-setup-fields').children).some(el => !el.hidden);
       const nextSignature = JSON.stringify([setup?.id, setup?.topicId, setup?.done, setup?.pending]);
       if (nextSignature !== setupSignature) {

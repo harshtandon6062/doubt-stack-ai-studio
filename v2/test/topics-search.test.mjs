@@ -162,6 +162,8 @@ test('New-Lesson setup never blocks first ask; explicit selection, skip and navi
     const { topic: chosen } = await c.callHelper('topics.create', { name: 'Algorithms' });
     c.setTabInfo(1, { url: 'https://new.example/source', title: 'Index trees' });
     await c.loadLessonForTab(1, 'https://new.example/source');
+    assert.equal(c.buildTabPayload(1, { forPanel: true }).lessonSetup, null, 'Background Source tracking must not start setup/model calls');
+    await send({ type: 'panel.getState', tabId: 1 });
     const setup = c.buildTabPayload(1, { forPanel: true }).lessonSetup;
     assert.ok(setup && setup.pending, 'Setup visible while title matching is still running');
     await send({ type: 'panel.captureWholeSource', tabId: 1 });
@@ -169,6 +171,7 @@ test('New-Lesson setup never blocks first ask; explicit selection, skip and navi
     const asked = await send({ type: 'panel.askDraft', tabId: 1, question: 'Explain indexes' });
     assert.equal(asked.ok, true);
     assert.ok(Date.now() - start < 1200, 'First ask must not await the title matcher');
+    assert.equal(c.buildTabPayload(1, { forPanel: true }).lessonSetup.visible, false, 'The first ask retires setup UI while its pending guess can still finish');
     await send({ type: 'panel.chooseTopic', tabId: 1, setupId: setup.id, topicId: chosen.id });
     await waitUntil(() => !c.buildTabPayload(1, { forPanel: true }).lessonSetup?.pending, { timeoutMs: 6000 });
     assert.equal((await c.callHelper('lesson.load', { id: asked.lessonId })).lesson.topicId, chosen.id);
@@ -183,10 +186,12 @@ test('New-Lesson setup never blocks first ask; explicit selection, skip and navi
     // Skip immediately on another Source, then navigate before the old model returns.
     c.setTabInfo(1, { url: 'https://skip.example', title: 'Index trees' });
     await c.loadLessonForTab(1, 'https://skip.example');
+    await send({ type: 'panel.getState', tabId: 1 });
     const skipped = c.buildTabPayload(1, { forPanel: true }).lessonSetup;
     await send({ type: 'panel.skipLessonSetup', tabId: 1, setupId: skipped.id });
     c.setTabInfo(1, { url: 'https://final.example', title: 'A final Source' });
     await c.loadLessonForTab(1, 'https://final.example');
+    await send({ type: 'panel.getState', tabId: 1 });
     await waitUntil(() => !c.buildTabPayload(1, { forPanel: true }).lessonSetup?.pending, { timeoutMs: 6000 });
     assert.equal((await c.callHelper('lesson.find', { url: 'https://skip.example' })).lesson.topicId, null);
     assert.equal(c.buildTabPayload(1, { forPanel: true }).lessonSetup.topicId, matched.id);

@@ -24,8 +24,9 @@ import {
 } from './prompt.mjs';
 import { createArchiveSearch } from './archive-search.mjs';
 import { createTopics } from './topics.mjs';
-import { runAuxiliary } from './auxiliary.mjs';
 import * as pictures from './pictures.mjs';
+import { runAuxiliary } from './auxiliary.mjs';
+import { prepareSourceWindow } from './sections.mjs';
 import {
   attachLibraryItem,
   removeLibraryItem,
@@ -74,6 +75,13 @@ const store = createStore(root);
 const backend = createTutorBackend({ claudePath, log, env, maxLive, idleMs, idleCheckMs });
 const reassembler = createChunkReassembler();
 const activeTraces = new Map(); // turnId -> TurnTrace
+const preparingSources = new Set(); // stop guards while one-time contents jobs run
+
+function stopSourcePreparation(key, turnId = null) {
+  for (const pending of preparingSources.values()) {
+    if (pending.key === key && (!turnId || pending.turnId === turnId)) pending.stopped = true;
+  }
+}
 
 function send(obj) {
   try {
@@ -396,6 +404,23 @@ async function handle(msg) {
       const sourceText = isBtw
         ? ''
         : await store.readSourceSnapshot(msg.lessonId, snapshotFile).catch(() => '');
+      const preparation = { key, turnId: msg.turnId, stopped: false };
+      preparingSources.add(preparation);
+      let sourceWindow;
+      try {
+        sourceWindow = isBtw ? null : await prepareSourceWindow({
+          store, lesson, doubt, anchor: msg.anchor || doubt?.anchor, sourceText, snapshotFile,
+          summarize: (job) => runAuxiliary({ claudePath, env, cwd, ...job }),
+        });
+      } finally {
+        preparingSources.delete(preparation);
+      }
+      // Stop may arrive before there is a Tutor process. Finish caching shared contents,
+      // but never start a delayed answer after the student has stopped this Turn.
+      if (preparation.stopped) {
+        await store.patchTurn(msg.lessonId, msg.doubtId, msg.turnId, { st: 'stopped', a: '' }, msg.attempt || 1);
+        return send({ type: 'ev', ev: 'done', lessonId: msg.lessonId, doubtId: msg.doubtId, turnId: msg.turnId, attempt: msg.attempt || 1, text: '', stopped: true });
+      }
       const factCheckLevel = msg.factCheckLevel || lesson?.factCheckLevel || 'Notice';
       // Picture Anchors: resolve @pic-N from the library and attach the PNG inline (no Read round trip).
       const askAnchor = isBtw ? null : pictures.resolvePictureAnchor(msg.anchor || doubt?.anchor, lesson);
@@ -569,6 +594,7 @@ async function handle(msg) {
         doubt,
         source: isBtw ? null : (msg.source || lesson?.source),
         sourceText,
+        sourceWindow,
         snapshotFile,
         path: isBtw ? [] : (msg.path || []),
         anchor: askAnchor,
@@ -810,9 +836,11 @@ async function handle(msg) {
       backend.permissionReply(keyOf(msg.lessonId, msg.doubtId), msg.requestId, !!msg.allow, msg.turnId);
       return;
     case 'stop':
+      stopSourcePreparation(keyOf(msg.lessonId, msg.doubtId), msg.turnId);
       backend.stop(keyOf(msg.lessonId, msg.doubtId), msg.turnId);
       return;
     case 'forget':
+      stopSourcePreparation(keyOf(msg.lessonId, msg.doubtId));
       backend.forget(keyOf(msg.lessonId, msg.doubtId));
       return;
     case 'status':

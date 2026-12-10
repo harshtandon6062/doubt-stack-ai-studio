@@ -540,7 +540,6 @@
           loadErrorBySource.delete(sk);
           recoveredBySource.set(sk, !!r.recoveredFromBackup);
           let l = r.lesson;
-          if (!l) beginLessonSetup({ url, title: tabs.get(tabId)?.title || url }, sk);
           if (l) {
             const cached = cache.get(l.id);
             l = cached ? applyMergedLesson(cached, l) : registerLesson(l);
@@ -562,7 +561,7 @@
     function beginLessonSetup(source, sk = normUrl(source.url), options = {}) {
       if (lessonSetups.has(sk)) return lessonSetups.get(sk);
       const setup = { id: crypto.randomUUID(), source: { ...source }, sourceKey: sk,
-        topicId: options.topicId ?? null, pending: !options.inherited, done: false,
+        topicId: options.topicId ?? null, pending: !options.inherited, done: false, visible: true,
         forceNew: !!options.forceNew, lessonId: null };
       lessonSetups.set(sk, setup);
       void call('topics.list').then(r => { topicOptions = r.topics || []; broadcastPanels(); }).catch(() => {});
@@ -579,6 +578,8 @@
             const result = await call('topics.assign', { lessonId: lesson.id, topicId: setup.topicId,
               automatic: true, expectedRev: Number(lesson.topicRev || 0) });
             applyMergedLesson(lesson, result.lesson);
+            setup.topicId = result.lesson.topicId || null;
+            if (result.lesson.topicSetupDone) setup.done = true;
           }
         }
       }).catch(() => {}).finally(() => {
@@ -625,12 +626,13 @@
       if (inFlightLessons.has(sk)) return inFlightLessons.get(sk);
 
       const p = (async () => {
-        const setup = lessonSetups.get(sk) || beginLessonSetup(source, sk);
-        const existingRes = setup.forceNew ? {} : await call('lesson.find', { url: source.url });
+        let setup = lessonSetups.get(sk);
+        const existingRes = setup?.forceNew ? {} : await call('lesson.find', { url: source.url });
         if (existingRes.lesson) {
           const cached = cache.get(existingRes.lesson.id);
           return cached ? applyMergedLesson(cached, existingRes.lesson) : registerLesson(existingRes.lesson);
         }
+        setup ||= beginLessonSetup(source, sk);
         const { id } = await call('lesson.newId', { source, unique: !!setup.forceNew });
         setup.lessonId = id;
         return registerLesson({
@@ -902,6 +904,8 @@
         return { ok: false, error: e.message };
       }
 
+      const setup = lessonSetups.get(sk);
+      if (setup?.lessonId === lesson.id) setup.visible = false;
       const parent = draft.parentId ? byId(lesson, draft.parentId) : null;
       const rawQuestion = String(question ?? draft.text ?? '').trim();
       const parsed = parseBtwPrefix(rawQuestion);
@@ -984,6 +988,8 @@
         return { ok: false, error: e.message };
       }
 
+      const setup = lessonSetups.get(sk);
+      if (setup?.lessonId === lesson.id) setup.visible = false;
       const parent = draft.parentId ? byId(lesson, draft.parentId) : null;
       const rawQuestion = String(question ?? draft.text ?? '').trim();
       const parsed = parseBtwPrefix(rawQuestion);
@@ -1524,6 +1530,8 @@
 
       tabs.set(tabId, { id: tabId, windowId: nextWin, url: nextUrl, title: nextTitle, sourceKey: nextSk });
       if (sourceChanged) {
+        const previousSetup = prev && lessonSetups.get(prev.sourceKey);
+        if (previousSetup?.lessonId) previousSetup.visible = false;
         // Navigating a tab to a different Source clears its previous draft & missing set.
         const d = draftsByTab.get(tabId);
         if (d && d.sourceKey !== nextSk) draftsByTab.delete(tabId);
@@ -1587,6 +1595,10 @@
               await loadLessonForTab(tid, msg.tabInfo.url, { force: !!msg.force });
             } else if (tid != null && tabs.has(tid) && msg.force) {
               await loadLessonForTab(tid, tabs.get(tid).url, { force: true });
+            }
+            const tab = tabs.get(tid);
+            if (tab && /^https?:|^file:/.test(tab.url || '') && !cacheBySource.has(tab.sourceKey) && !loadErrorBySource.has(tab.sourceKey)) {
+              beginLessonSetup({ url: tab.url, title: tab.title }, tab.sourceKey);
             }
             return { ok: true, payload: tid != null ? buildTabPayload(tid, { forPanel: true }) : null };
           }

@@ -76,6 +76,15 @@ node v2/test/e2e-pdf-gdocs.mjs
 The live check verifies the PDF redirect to Google's export host, PDF.js rendering,
 and the HTML export. It does not print or check in the Doc's contents or export URLs.
 
+Sources above 50,000 estimated tokens use a saved section contents page and the
+Anchor's section plus its immediate neighbours. The helper generates one-line
+summaries once with an isolated, tools-free Haiku call, then reuses them for that
+snapshot across restarts. The full immutable snapshot stays available to the Tutor
+for reading/searching. Nested Doubts use their root Source Anchor's window;
+whole-Source, picture and unmatched Anchors start with the first window. If summary
+generation fails, a labelled contents fallback is saved and reused. Interrupted
+jobs resume on the next Doubt. Normal-sized Sources send their full saved text.
+
 ## Topics and saved Lesson search
 
 The new-Lesson card offers a Topic without delaying the first Doubt. Earlier

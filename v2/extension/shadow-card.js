@@ -1111,7 +1111,7 @@
     // The inline surface mirrors the one Lesson setup; it never gates the composer.
     // Additional setup fields (ticket 13) belong in this same container.
     function buildLessonSetup(setup, topics = []) {
-      if (!setup || setup.done) return null;
+      if (!setup || setup.done || setup.visible === false) return null;
       const box = document.createElement('div');
       box.className = 'ds-lesson-setup'; box.dataset.lessonSetup = setup.id;
       const heading = document.createElement('strong'); heading.textContent = 'New Lesson';
