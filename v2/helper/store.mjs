@@ -240,6 +240,7 @@ export function mergeLessons(diskLesson, incomingLesson) {
       if (!target.snapshotId && incD.snapshotId) target.snapshotId = incD.snapshotId;
       if (!target.snapshotFile && incD.snapshotFile) target.snapshotFile = incD.snapshotFile;
       if (!target.title && incD.title) target.title = incD.title;
+      if (incD.askedInChat) target.askedInChat = true;
       if (!target.kind && incD.kind) target.kind = incD.kind;
       if (!target.status && incD.status) target.status = incD.status;
 

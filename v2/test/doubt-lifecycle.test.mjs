@@ -49,7 +49,7 @@ function loadNodeCoordinator() {
 
 const CONTENT_SCRIPTS = [
   'vendor/marked.min.js',
-  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js',
+  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js',
   'source-url.js',
   'sentence.js',
   'surface.js',

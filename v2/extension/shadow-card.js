@@ -1295,6 +1295,10 @@
         container.appendChild(tEl);
       }
 
+      globalThis.DSHandOff?.renderDoubt(container, lesson, d);
+      const origin = globalThis.DSHandOff?.originLink(lesson);
+      if (origin) container.append(origin);
+
       // SECURITY: Inline card NEVER renders Allow/Deny buttons or receives requestId!
       // It only displays a banner directing the student to the extension-owned side panel.
       const notice = approvalNotices[d.id];

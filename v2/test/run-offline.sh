@@ -6,3 +6,4 @@ node --test "$HERE/reliability.test.mjs" "$HERE/context-caching.test.mjs" "$HERE
 node --test "$HERE/sections.test.mjs"
 node --test "$HERE/fact-check.test.mjs"
 node --test "$HERE/topics-search.test.mjs"
+node --test "$HERE/handoff.test.mjs"

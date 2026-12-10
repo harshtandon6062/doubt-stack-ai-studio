@@ -58,6 +58,7 @@
         const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Dismiss'; button.dataset.dismissFlag = claim.quoteHash;
         button.addEventListener('click', () => onDismiss(claim.quoteHash)); box.append(button);
       }
+      if (flag) globalThis.DSHandOff?.renderFlag(box, lesson, claim);
       container.append(box);
     }
   }

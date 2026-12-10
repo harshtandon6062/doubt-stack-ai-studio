@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Trees</title></head>
+<body>
+  <main><article data-message-author-role="assistant"><p>A forest. Trees have roots. Leaves grow.</p><p>Branches grow too.</p></article></main>
+  <form id="chat-composer"><label>Chat message <textarea id="prompt-textarea"></textarea></label><button id="send">Send</button></form>
+  <script>
+    globalThis.__submissions = 0;
+    document.querySelector('form').addEventListener('submit', event => { event.preventDefault(); globalThis.__submissions++; });
+    document.querySelector('#send').addEventListener('click', () => { globalThis.__submissions++; });
+    document.querySelector('textarea').addEventListener('keydown', event => { if (event.key === 'Enter') globalThis.__submissions++; });
+  </script>
+</body></html>

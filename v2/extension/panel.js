@@ -57,6 +57,8 @@
     return chrome.runtime.sendMessage(msg).catch(() => null);
   }
 
+  globalThis.DSHandOff?.configure({ send, prefix: 'panel', getTabId: () => currentPayload?.tab?.id ?? activeTabId });
+
   function renderMarkdownInto(el, rawText, options) {
     globalThis.DSAnswer.render(el, globalThis.DSFactCheck?.cleanText(rawText) ?? rawText, options);
   }
@@ -1135,6 +1137,8 @@
       container.appendChild(tEl);
     }
 
+    globalThis.DSHandOff?.renderDoubt(container, lesson, d);
+
     const kids = (lesson.doubts || []).filter((x) => x.parent === d.id && x.status !== 'deleted' && x.status !== 'held');
     if (kids.length || nestedDraft) {
       const nestedWrap = document.createElement('div');
@@ -1280,6 +1284,10 @@
     getPayload: () => currentPayload, getTabId: () => currentPayload?.tab?.id ?? activeTabId,
     renderMarkdownInto });
   topicUI?.setRecentRefresh(() => void loadRecentLessons());
+  const originParams = new URLSearchParams(location.search);
+  if (originParams.get('originLesson') && originParams.get('originDoubtUid')) {
+    void topicUI?.openSaved({ lessonId: originParams.get('originLesson'), doubtUid: originParams.get('originDoubtUid') });
+  }
 
   function render() {
     requestAnimationFrame(() => globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson));
@@ -1423,6 +1431,8 @@
     // Active Doubts for current Lesson (exclude deleted & held)
     doubtsEl.textContent = '';
     const lesson = payload.lesson;
+    const origin = globalThis.DSHandOff?.originLink(lesson);
+    if (origin) doubtsEl.append(origin);
     const roots = (lesson?.doubts || []).filter((d) => !d.parent && d.status !== 'deleted' && d.status !== 'held');
     const heldCount = (lesson?.doubts || []).filter((d) => d.status === 'held').length;
     const missingSet = new Set(payload.missing || []);
