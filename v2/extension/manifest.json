@@ -26,6 +26,7 @@
         "source-url.js",
         "sentence.js",
         "surface.js",
+        "scroll-stability.js",
         "shadow-card.js",
         "picture-capture.js",
         "content.js"

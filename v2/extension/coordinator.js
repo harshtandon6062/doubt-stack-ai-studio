@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, factCheckLevel: 'Notice', askFactCheckLevel: true },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -149,6 +149,7 @@
     const followupDrafts = new Map();       // `${tabId}:${lessonId}:${doubtId}` -> { text, caret, mode }
     const missingByTab = new Map();         // tabId -> Set<doubtId>
     const foundByTabFrame = new Map();      // tabId -> Map<frameId, Set<doubtId>>
+    const readingByTab = new Map();          // frame-local page order and reading position (UI only)
     const openState = new Map();            // `${tabId}:${lessonId}:${doubtId}` -> boolean (default true)
     const activeTabByGroup = new Map();     // `${tabId}:${lessonId}:${groupKey}` -> doubtId | '__draft__'
     const undoToastByLesson = new Map();    // lessonId -> UndoToastRecord
@@ -799,6 +800,7 @@
         undoToast: lesson ? serializeUndoToast(undoToastByLesson.get(lesson.id)) : null,
         aiAnswers: aiAnswersByTab.get(tabId) || [],
         missing,
+        readingOrder: [...(readingByTab.get(tabId)?.values() || [])].flatMap((frame) => frame.order || []),
         settings: { ...state.settings },
         helper: state.helper,
         helperError: state.helperError,
@@ -1583,6 +1585,7 @@
       tabs.delete(tabId);
       pageTextByTab.delete(tabId);
       aiAnswersByTab.delete(tabId);
+      readingByTab.delete(tabId);
       draftsByTab.delete(tabId);
       missingByTab.delete(tabId);
       foundByTabFrame.delete(tabId);
@@ -1768,6 +1771,22 @@
           }
           case 'panel.listLessons':
             return call('lesson.list', { limit: msg.limit || 12 }).then((r) => ({ ok: true, lessons: r.lessons }), (e) => ({ ok: false, error: e.message }));
+          case 'panel.clearSelection':
+            if (state.settings.clearSelectionOnType !== false) env.sendToTab(msg.tabId, { type:'ds.clearSelection' });
+            return { ok:true };
+          case 'panel.jumpDoubt':
+            env.sendToTab(msg.tabId, { type:'ds.jumpDoubt', doubtId:msg.doubtId });
+            return { ok:true };
+          case 'panel.sourceEnd':
+            env.sendToTab(msg.tabId, { type:'ds.sourceEnd' });
+            return { ok:true };
+          case 'panel.toggleOpen': {
+            const lesson = cache.get(msg.lessonId);
+            if (!byId(lesson, msg.doubtId)) return { ok:false };
+            openState.set(`${msg.tabId}:${msg.lessonId}:${msg.doubtId}`, !!msg.open);
+            broadcastTab(msg.tabId); broadcastPanels(msg.tabId);
+            return { ok:true };
+          }
           case 'panel.updateSettings': {
             const prevAlways = !!state.settings.alwaysSidePanel;
             Object.assign(state.settings, msg.settings || {});
@@ -2104,6 +2123,19 @@
       if (senderTabId == null) return { ok: false };
 
       switch (msg.type) {
+        case 'cs.readingPosition': {
+          const tab = tabs.get(senderTabId);
+          const lesson = tab && cacheBySource.get(tab.sourceKey);
+          const ids = new Set((lesson?.doubts || []).filter((d) => d.status !== 'deleted').map((d) => d.id));
+          let frames = readingByTab.get(senderTabId);
+          if (!frames) { frames = new Map(); readingByTab.set(senderTabId, frames); }
+          const prev = frames.get(senderFrameId) || {};
+          const order = Array.isArray(msg.order) ? [...new Set(msg.order.filter((id) => ids.has(id)))].slice(0, 10000) : prev.order;
+          frames.set(senderFrameId, { order });
+          env.sendToPanels({ type:'ds.readingPosition', tabId:senderTabId, lessonId:lesson?.id,
+            order:[...frames.values()].flatMap((frame) => frame.order || []), doubtId:ids.has(msg.doubtId) ? msg.doubtId : null });
+          return { ok:true };
+        }
         case 'cs.chooseSetupFactCheck': return chooseSetupFactCheck({ ...msg, tabId: senderTabId });
         case 'cs.chooseTopic': return chooseLessonTopic({ ...msg, tabId: senderTabId });
         case 'cs.skipLessonSetup': return chooseLessonTopic({ ...msg, tabId: senderTabId }, true);
@@ -2319,6 +2351,7 @@
             const cur = openState.has(k) ? openState.get(k) : true;
             openState.set(k, msg.open !== undefined ? !!msg.open : !cur);
             broadcastTab(senderTabId);
+            broadcastPanels(senderTabId);
           }
           return { ok: true };
         }

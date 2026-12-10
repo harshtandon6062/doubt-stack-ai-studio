@@ -90,7 +90,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
     }).catch(() => {});
   }
 });

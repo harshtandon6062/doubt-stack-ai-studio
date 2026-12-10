@@ -43,6 +43,7 @@
   // Rolling removal timestamps per card key (persists across re-renders)
   const removalHistory = new Map();
 
+  let returnToDoubt = null;
   let toastHost = null;
   let internalDomOp = 0;
 
@@ -67,13 +68,7 @@
   }
 
   function extractPageText() {
-    const clone = (globalThis.DSReaderRuntime?.root || document.body)?.cloneNode(true) || null;
-    if (!clone) return '';
-    for (const el of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript, template')) {
-      el.remove();
-    }
-    globalThis.DSLogical.replaceMath(clone);
-    return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    return S.extractCleanElementText(globalThis.DSReaderRuntime?.root || document.body);
   }
 
   function collectAiAnswers() {
@@ -144,7 +139,9 @@
     try { entry.resizeObs?.disconnect(); } catch {}
     internalDomOp++;
     try {
+      const row = entry.host.closest('[data-ds-card-row]');
       if (entry.host.isConnected) entry.host.remove();
+      row?.remove();
     } finally {
       internalDomOp--;
     }
@@ -193,6 +190,7 @@
     heldAnchorRanges.clear();
     removalHistory.clear();
     lastReportedMarksKey = '';
+    lastReadingOrder = '';
     if (toastHost) {
       internalDomOp++;
       try {
@@ -295,9 +293,7 @@
           fromGesture: true,
         });
       },
-      onToggleOpen: (lessonId, doubtId, open) => {
-        void send({ type: 'cs.toggleOpen', lessonId, doubtId, open });
-      },
+      onToggleOpen: (_lessonId, doubtId, open, manual) => foldReadingDoubt(doubtId, open, manual),
       onDeleteDoubt: (lessonId, doubtId) => {
         void send({ type: 'cs.deleteDoubt', lessonId, doubtId });
       },
@@ -544,6 +540,29 @@
   }
 
   function syncMountedCards() {
+    if (!globalThis.DSReading) return syncMountedCardsBody();
+    const oldHosts = new Set([...mountedCards.values()].map((entry) => entry.host));
+    const roots = [...new Set([...mountedCards.values()].map((entry) => DSReading.rootOf(entry.host)))];
+    const pendingRoot = DSReading.rootOf(pendingBlock);
+    if (pendingRoot) roots.push(pendingRoot);
+    const pinned = new Set(roots.filter((root) => root.scrollHeight - root.scrollTop - root.clientHeight < 12));
+    DSReading.stable(syncMountedCardsBody, { roots });
+    for (const entry of mountedCards.values()) {
+      if (!oldHosts.has(entry.host) && pinned.has(DSReading.rootOf(entry.host))) {
+        DSReading.place(entry.host, .2);
+        requestAnimationFrame(() => DSReading.place(entry.host, .2));
+      }
+    }
+    if (returnToDoubt) {
+      const { id, next } = returnToDoubt;
+      const rec = readingRecords().find((r) => r.d.id === id);
+      if (rec && !rec.open) { DSReading.place(rec.el); DSReading.pulse(next); returnToDoubt = null; }
+    }
+    readingControls?.track();
+    reportReadingOrder();
+  }
+
+  function syncMountedCardsBody() {
     requestAnimationFrame(() => {
       globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true });
       for (const entry of mountedCards.values()) if (entry.host.shadowRoot) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson);
@@ -702,7 +721,7 @@
       const savedInputs = entry.card.saveInputs();
       const snap = entry.card.captureDraftState();
 
-      if (list.length >= REMOVAL_LIMIT) {
+      if (list.length >= REMOVAL_LIMIT || entry.block?.tagName === 'TR') {
         // 5th removal within 30s: stop fighting host and move cleanly to side panel!
         entry.fallingBack = true;
         removalHistory.delete(key);
@@ -1056,9 +1075,87 @@
     return true;
   }
 
+  function readingRecords() {
+    const lesson = currentPayload?.lesson;
+    if (!lesson) return [];
+    const records = [];
+    for (const entry of mountedCards.values()) {
+      for (const el of entry.host.shadowRoot.querySelectorAll('[data-reading-card]')) {
+        const d = lesson.doubts.find((d) => d.id === el.dataset.doubtId);
+        if (d) records.push({ el, d, open: currentPayload.openState?.[d.id] !== false });
+      }
+    }
+    return records.sort((a,b) => {
+      const aHost = a.el.getRootNode().host, bHost = b.el.getRootNode().host;
+      return (aHost === bHost ? a.el.compareDocumentPosition(b.el) : aHost.compareDocumentPosition(bHost)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+  }
+  function foldReadingDoubt(doubtId, open, manual = false) {
+    const lesson = currentPayload?.lesson;
+    if (!lesson) return;
+    const rec = readingRecords().find((r) => r.d.id === doubtId);
+    const entry = [...mountedCards.values()].find((e) => e.host.shadowRoot.contains(rec?.el));
+    let next = entry?.host.closest('[data-ds-card-row]')?.nextElementSibling || entry?.host.nextElementSibling;
+    if (rec?.d.parent && entry) {
+      const range = T.findAnchor(entry.host.shadowRoot, rec.d.anchor);
+      if (range) next = T.blockOf(range.startContainer)?.nextElementSibling;
+    }
+    while (next?.matches('br,doubt-stack-slot,[data-ds-card-row]')) next = next.nextElementSibling;
+    if (manual && !open) returnToDoubt = { id:doubtId, next };
+    void send({ type:'cs.toggleOpen', lessonId:lesson.id, doubtId, open });
+  }
+  function jumpToDoubt(doubtId) {
+    const lesson = currentPayload?.lesson;
+    const d = lesson?.doubts.find((d) => d.id === doubtId);
+    let root = d;
+    while (root?.parent) root = lesson.doubts.find((d) => d.id === root.parent);
+    if (root) {
+      let ancestor = d;
+      while (ancestor) {
+        if (currentPayload.openState?.[ancestor.id] === false) void send({type:'cs.toggleOpen',lessonId:lesson.id,doubtId:ancestor.id,open:true});
+        ancestor = lesson.doubts.find((item) => item.id === ancestor.parent);
+      }
+      void send({ type:'cs.selectGroupTab', lessonId:lesson.id, groupKey:passageKeyOf(root.anchor), tabValue:root.id });
+      const entry = [...mountedCards.values()].find((e) => e.doubtIds?.has(root.id));
+      const el = readingRecords().find((r) => r.d.id === doubtId)?.el || entry?.host || anchorRanges.get(root.id)?.block;
+      DSReading.place(el); DSReading.pulse(el);
+    }
+  }
+  let lastReadingOrder = '';
+  function reportReadingOrder() {
+    const order = [...anchorRanges].filter(([,r]) => r.block?.isConnected).sort((a,b) => {
+      if (a[1].block === b[1].block) return 0;
+      return a[1].block.compareDocumentPosition(b[1].block) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    }).map(([id]) => id);
+    const sig = `${currentPayload?.lesson?.id || ''}:${JSON.stringify(order)}`;
+    if (sig !== lastReadingOrder) { lastReadingOrder = sig; void send({ type:'cs.readingPosition', order }); }
+  }
+  const readingControls = globalThis.DSReading?.install({
+    records:readingRecords, getPayload:() => currentPayload, fold:foldReadingDoubt,
+    cancel:() => void send({ type:'cs.draftCancel', draftId:currentPayload?.draft?.id }),
+    jump:jumpToDoubt,
+    onReading:(doubtId) => void send({ type:'cs.readingPosition', doubtId }),
+  });
+  let readingScrollTimer;
+  document.addEventListener('scroll', () => {
+    clearTimeout(readingScrollTimer);
+    readingScrollTimer = setTimeout(() => {
+      const closest = [...anchorRanges].filter(([,rec]) => rec.block?.isConnected).sort((a,b) => Math.abs(a[1].block.getBoundingClientRect().top - innerHeight * .35) - Math.abs(b[1].block.getBoundingClientRect().top - innerHeight * .35))[0];
+      if (closest) void send({ type:'cs.readingPosition', doubtId:closest[0] });
+    }, 100);
+  }, { capture:true, passive:true });
+
   // ---------- Messages from background coordinator ----------
   runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ds.clearSelection') { document.getSelection()?.removeAllRanges(); reply?.({ok:true}); return; }
+    if (msg.type === 'ds.jumpDoubt') { jumpToDoubt(msg.doubtId); reply?.({ok:true}); return; }
+    if (msg.type === 'ds.sourceEnd') {
+      const source = S.resolveWholeSourceContainer(globalThis.DSReaderRuntime?.root || document);
+      const el = [...(source?.querySelectorAll('p,pre,li,h1,h2,h3,h4,h5,h6') || [])].at(-1) || source?.lastElementChild || source;
+      if (el) DSReading.end(el);
+      reply?.({ok:true}); return;
+    }
     if (msg.type === 'ds.tabState') {
       currentPayload = msg.payload;
       reanchorDoubts({ reportStatus: true });
@@ -1078,7 +1175,9 @@
       if (root) {
         for (const entry of mountedCards.values()) {
           if (entry.kind === 'doubt' && entry.doubtIds?.has(root.id)) {
-            entry.card.updateTurnText(msg.doubtId, msg.turnId, msg.text);
+            const growing = entry.host.shadowRoot.querySelector(`[data-reading-card][data-doubt-id="${msg.doubtId}"]`) || entry.host;
+            if (globalThis.DSReading) DSReading.stable(() => entry.card.updateTurnText(msg.doubtId, msg.turnId, msg.text), { growing });
+            else entry.card.updateTurnText(msg.doubtId, msg.turnId, msg.text);
           }
         }
       }

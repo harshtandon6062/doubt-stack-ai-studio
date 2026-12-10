@@ -8,3 +8,4 @@ node --test "$HERE/fact-check.test.mjs"
 node --test "$HERE/topics-search.test.mjs"
 
 node --test "$HERE/lesson-reader-revision.test.mjs"
+node --test "$HERE/site-reading.test.mjs"
