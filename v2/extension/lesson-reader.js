@@ -14,9 +14,9 @@
       return true;
     });
   }
-  function flagView(flag, onDismiss) {
+  function flagView(flag, onDismiss, lesson) {
     const el = text('aside', '', 'reader-flag'); el.dataset.readerFlag = flag.id; el.tabIndex = -1;
-    globalThis.DSFactCheck.renderClaims(el, { factChecks: [flag] }, { dismissedFlags: [] }, onDismiss || (() => {}));
+    globalThis.DSFactCheck.renderClaims(el, { factChecks: [flag] }, lesson || { dismissedFlags: [] }, onDismiss || (() => {}));
     if (!onDismiss) el.querySelector('[data-dismiss-flag]')?.remove();
     return el;
   }
@@ -99,6 +99,8 @@
         select.onchange = () => void load({ lessonId: lesson.id, snapshotFile: select.value });
         label.append(select); toolbar.append(label);
       }
+      const origin = globalThis.DSHandOff?.originLink(lesson);
+      if (origin) toolbar.append(origin);
       root.append(toolbar);
       source = text('article', '', 'reader-source'); source.dataset.readerSource = '1'; root.append(source);
       for (const paragraph of String(sourceText).split(/\n\s*\n/)) source.append(text('p', paragraph));
@@ -125,14 +127,15 @@
           answers.append(section);
         }
         for (const child of doubts.filter(d => d.parent === doubt.id)) place(answers, child.anchor, card(child, nextPath), child.id);
-        for (const flag of flags.filter(f => f.doubtId === doubt.id)) place(answers, flag.anchor || { quote: flag.quote, turnId: flag.turnId }, flagView(flag, dismiss), 'flag-' + flag.id);
+        for (const flag of flags.filter(f => f.doubtId === doubt.id)) place(answers, flag.anchor || { quote: flag.quote, turnId: flag.turnId }, flagView(flag, dismiss, lesson), 'flag-' + flag.id);
+        globalThis.DSHandOff?.renderDoubt(el, lesson, doubt);
         const followup = form({ type: 'lessonReader.followup', doubtId: doubt.id }, doubt.id, 'Ask a follow-up'); el.append(followup);
         const stop = button('Stop answer', () => void send({ type: 'lessonReader.stop', lessonId: lesson.id, doubtId: doubt.id })); stop.dataset.readerStop = '1'; el.append(stop);
         return el;
       }
       for (const doubt of doubts.filter(d => !d.parent && (d.snapshotFile || lesson.snapshots?.[0]?.file || null) === snapshotFile)) place(source, doubt.anchor, card(doubt), doubt.id);
       for (const flag of flags.filter(f => !f.doubtId && (!f.snapshotFile || f.snapshotFile === snapshotFile))) {
-        place(source, flag.anchor || { quote: flag.quote }, flagView(flag, dismiss), 'flag-' + flag.id);
+        place(source, flag.anchor || { quote: flag.quote }, flagView(flag, dismiss, lesson), 'flag-' + flag.id);
       }
       if (previousComposer) { source.append(previousComposer); composer = previousComposer; }
       source.addEventListener('click', event => {

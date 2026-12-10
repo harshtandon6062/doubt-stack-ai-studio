@@ -2,7 +2,7 @@
 // Holds the authoritative DSCoordinator (native messaging port, Lesson cache, drafts,
 // fallback routing, and strict extension-owned approval gate).
 // Calls sidePanel.open() synchronously inside user-gesture handlers before any await.
-importScripts('source-url.js', 'coordinator.js', 'picture-capture.js', 'gdocs.js', 'chat-sources.js');
+importScripts('source-url.js', 'handoff.js', 'coordinator.js', 'picture-capture.js', 'gdocs.js', 'chat-sources.js');
 
 const PANEL_URL_PREFIX = chrome.runtime.getURL('panel.html');
 let activeTabId = null;
@@ -40,6 +40,10 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
     } catch { return false; }
   },
   getActiveTabId: () => activeTabId,
+  draftChat: (tabId, text) => chrome.tabs.sendMessage(tabId, { type: 'ds.handoffDraft', text }, { frameId: 0 }),
+  openChatTab: url => chrome.tabs.create({ url }),
+  loadHandoffOrigins: async () => (await chrome.storage.session.get('handoffOrigins')).handoffOrigins || [],
+  saveHandoffOrigins: rows => chrome.storage.session.set({ handoffOrigins: rows }),
   sendToTab: (tabId, msg) => {
     chrome.tabs.sendMessage(tabId, msg).catch(() => {});
     readerIntegration.deliver(tabId, msg);
@@ -91,7 +95,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
     }).catch(() => {});
   }
 });

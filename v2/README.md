@@ -166,6 +166,29 @@ Flags and exclude deleted/Btw subtrees. The hash includes target Turn identity
 and whitespace-normalized quote. Whole audits set `doubt.checkWhole: true` and
 use `whole-source` / `whole-answer` Anchors. No auxiliary model call is made.
 
+## Manual Chat hand-offs
+
+Doubt cards offer **Copy for a deep dive** on every Source. On supported AI-chat
+sites they also offer **Send to chat**, Source-Flag challenges, and a digest of
+checked Doubts with their saved Takeaways. Each action opens an editable preview.
+Drafting appends to the existing Chat composer; it never presses Send, synthesizes
+Enter, or reads Chat replies. Missing composers use clipboard copy with an inline
+status; denied clipboard APIs fall back to a copy command or selected manual text.
+Successful chat drafts/copies persist `doubt.askedInChat` across stale saves.
+
+Deep dive packages carry Source identity, passage surroundings and the ancestor
+Path up to the bound Turn. After copying, AI-chat Sources offer **Open a new chat
+on this site**. Only extension-opened tabs receive a correlation token, saved in
+Chrome session storage until the new Lesson is created or the tab leaves that
+site/closes. The Lesson inherits the parent's Topic through the shared setup hook
+and saves `source.originLink: { lessonId, doubtUid }`. Its backlink opens the exact
+saved originating Doubt, even offline. Pasting into an independently opened tab
+never creates an inferred origin.
+
+`extension/handoff.js` owns formatting, composer adapters, clipboard UI and the
+correlation service. Supported composer adapters cover ChatGPT, Claude, Gemini,
+Copilot and Perplexity; layout changes safely fall back to copy. The focused
+`test/handoff.test.mjs` suite uses Chromium fixtures and the real helper/store.
 ## Saved Lesson reader and revision
 
 Choose **Open Lesson tab** in the panel or a saved search result to study the

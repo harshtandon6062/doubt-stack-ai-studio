@@ -226,6 +226,6 @@
       }
     }
     void mutate('list', {});
-    return { update, recent, setRecentRefresh: fn => { recentRefresh = fn; } };
+    return { update, recent, openSaved, setRecentRefresh: fn => { recentRefresh = fn; } };
   } };
 })();
