@@ -899,7 +899,7 @@ const CONTENT_SCRIPTS = [
   'source-url.js',
   'sentence.js',
   'surface.js',
-  'shadow-card.js',
+  'scroll-stability.js', 'shadow-card.js',
   'content.js',
 ].map((rel) => ({ rel, code: fs.readFileSync(path.join(EXT_DIR, rel), 'utf8') }));
 const CONTENT_CSS = fs.readFileSync(path.join(EXT_DIR, 'content.css'), 'utf8');

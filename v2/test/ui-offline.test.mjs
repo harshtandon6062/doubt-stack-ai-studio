@@ -41,7 +41,7 @@ const CONTENT_SCRIPTS = [
   'source-url.js',
   'sentence.js',
   'surface.js',
-  'shadow-card.js',
+  'scroll-stability.js', 'shadow-card.js',
   'content.js',
 ].map((rel) => ({ rel, code: fs.readFileSync(path.join(EXT_DIR, rel), 'utf8') }));
 
@@ -1071,8 +1071,8 @@ test('streamed math in strict-CSP cards and panel preserves nested Anchor identi
     assert.equal(child.anchor.quote, 'After the formula we continue reading.');
     assert.equal(child.anchor.turnId, lesson.doubts.find(d => d.id === child.parent).turns[0].id);
     assert.equal(child.anchor.textVersion, 'tex-v1');
-    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
-    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
+    await page.locator('doubt-stack-slot').locator('.ds-card > .ds-head [data-action="toggle-fold"]').click();
+    await page.locator('doubt-stack-slot').locator('.ds-card > .ds-head [data-action="toggle-fold"]').click();
     await tab.reload();
     const recovered = await waitUntil(() => page.evaluate((anchor) => {
       const root = document.querySelector('doubt-stack-slot')?.shadowRoot; if (!root) return null;
@@ -1221,7 +1221,8 @@ test('Fact-check: settings, evidence blocks, Source/Tutor marks, Dismiss reload,
     assert.equal(whole.turns[0].factCheckLevel, 'Off');
     assert.equal(whole.turns[0].factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 3, 'all four audited; dismissed claim suppressed');
     await waitUntil(() => page.evaluate(() => [...(CSS.highlights.get('doubtstack-flags') || [])].filter(r => r.startContainer.getRootNode() === document).length === 3), { label: 'every whole-page Flag marked' });
-    await panel.locator('[data-action="check-whole-answer"]').first().click();
+    // Page-order navigation may put the whole-Source audit first; check the original Tutor Turn.
+    await panel.locator(`.turn[data-turn-id="${turnId}"] [data-action="check-whole-answer"]`).click();
     await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts.some(d => d.checkWhole && d.parent === root.id && d.turns[0]?.st === 'done'), { label: 'whole Tutor answer checked' });
     const tutorAudit = h.coordinator.buildTabPayload(1).lesson.doubts.find(d => d.checkWhole && d.parent === root.id);
     assert.equal(tutorAudit.anchor.kind, 'whole-answer');

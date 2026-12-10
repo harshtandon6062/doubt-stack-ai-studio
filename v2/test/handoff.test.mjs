@@ -122,7 +122,7 @@ test('Chromium: edited chat drafts, Flag and digest formatting, clipboard fallba
     await page.exposeBinding('__queryTab', () => [{ id, url: page.url(), title: 'Trees' }]);
     await page.goto(url);
     await page.evaluate(shim, { tabId: id, extensionBase: `${server.baseUrl}/ext/` });
-    for (const file of ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'content.js']) await page.evaluate(fs.readFileSync(path.join(EXT_DIR, file), 'utf8'));
+    for (const file of ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'content.js']) await page.evaluate(fs.readFileSync(path.join(EXT_DIR, file), 'utf8'));
     return page;
   }
   try {
@@ -149,6 +149,12 @@ test('Chromium: edited chat drafts, Flag and digest formatting, clipboard fallba
     await child.locator('[data-asked-in-chat]').waitFor();
     assert.equal((await c.callHelper('lesson.load', { id: l.id })).lesson.doubts[1].askedInChat, true);
     await panel.reload(); await child.locator('[data-asked-in-chat]').waitFor();
+    await send({ type: 'panel.updateSettings', settings: { panelLayout: 'copy' } });
+    const copyControls = panel.locator('#copy-lesson-view [data-handoff-controls="d2"]');
+    await copyControls.locator('[data-handoff="deep"]').click({ timeout: 2500 });
+    assert.match(await editor.inputValue(), /Focus topic: How do they anchor/);
+    await send({ type: 'panel.updateSettings', settings: { panelLayout: 'references' } });
+
     assert.equal(await panel.locator('[data-fact-check-flag="tutor-flag"] [data-handoff="flag"]').count(), 0);
     await panel.locator('[data-fact-check-flag="source-flag"] [data-handoff="flag"]').click();
     assert.equal(await editor.inputValue(), 'You said “Trees fly.”, but https://example.org/botany says “Trees stay rooted.” Which is right?');

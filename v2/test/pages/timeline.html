@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Bottom-pinned timeline</title>
+<style>body{font:16px/1.5 sans-serif} #timeline{height:600px;overflow:auto;scroll-behavior:smooth;border:1px solid} article{max-width:700px;margin:auto} #before{height:1400px}</style>
+<div id="timeline"><article><p>Earlier answer.</p><div id="before"></div><p id="last-answer">The newest answer is pinned to the bottom.</p></article></div>
+<script>
+const timeline=document.querySelector('#timeline');timeline.scrollTo({top:timeline.scrollHeight,behavior:'instant'});
+new MutationObserver(()=>timeline.scrollTo({top:timeline.scrollHeight,behavior:'instant'})).observe(timeline,{childList:true,subtree:true});
+</script>

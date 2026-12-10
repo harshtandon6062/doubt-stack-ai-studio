@@ -12,6 +12,7 @@
   const settingsDrawer = $('settings-drawer');
   const modelSelect = $('model-select');
   const effortSelect = $('effort-select');
+  const panelLayoutSelect = $('panel-layout-select');
   const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
   const crossLessonReadingToggle = $('cross-lesson-reading-toggle');
@@ -42,6 +43,8 @@
   let libraryOpen = false;
   const openTraces = new Set(); // `${lessonId}:${turnId}:a${attempt}`
   const traceCache = new Map(); // key -> { loading, trace, error }
+
+  const navigation = globalThis.DSPanelNav?.create({ send, getPayload:() => currentPayload, getTabId:() => activeTabId, labelOf });
 
   const REASON_COPY = {
     removed: 'Moved here automatically because the page kept clearing the inline card.',
@@ -1289,7 +1292,15 @@
     void topicUI?.openSaved({ lessonId: originParams.get('originLesson'), doubtUid: originParams.get('originDoubtUid') });
   }
 
+  const copyUI = globalThis.DSPanelLessonReader?.install({ send, getPayload: () => currentPayload });
+
   function render() {
+    if (globalThis.DSReading) DSReading.stable(renderBody);
+    else renderBody();
+    navigation?.afterRender();
+  }
+
+  function renderBody() {
     requestAnimationFrame(() => globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson));
     const payload = currentPayload;
     const saved = saveInputs();
@@ -1327,6 +1338,7 @@
       $('ask-fact-check-level').checked = payload.settings.askFactCheckLevel !== false;
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
+      if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
       if (tokenBudgetInput && document.activeElement !== tokenBudgetInput) {
         tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
       }
@@ -1438,16 +1450,7 @@
     const missingSet = new Set(payload.missing || []);
     const surfaces = payload.surfaces || {};
 
-    // Put panel-surfaced Doubts first, then inline-surfaced Doubts as a browseable archive.
-    const sortedRoots = [...roots].sort((a, b) => {
-      const aPanel = surfaces[a.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
-      const bPanel = surfaces[b.id]?.surface === 'panel' || payload.settings?.alwaysSidePanel ? 0 : 1;
-      if (aPanel !== bPanel) return aPanel - bPanel;
-      const aSeq = a.seq != null ? a.seq : Number.MAX_SAFE_INTEGER;
-      const bSeq = b.seq != null ? b.seq : Number.MAX_SAFE_INTEGER;
-      if (aSeq !== bSeq) return aSeq - bSeq;
-      return String(a.created || '').localeCompare(String(b.created || ''));
-    });
+    const sortedRoots = navigation ? navigation.order(roots, payload) : roots;
 
     for (const rootDoubt of sortedRoots) {
       const surf = surfaces[rootDoubt.id] || { surface: 'inline', reason: null };
@@ -1569,6 +1572,8 @@
     if (!hasAnything) void loadRecentLessons();
 
     restoreInputs(saved, focusDraft);
+    copyUI?.update(payload);
+    navigation?.sync();
   }
 
   async function loadRecentLessons() {
@@ -1646,6 +1651,7 @@
         factCheckLevel: $('fact-check-default').value,
         askFactCheckLevel: $('ask-fact-check-level').checked,
         model: modelSelect.value,
+        panelLayout: panelLayoutSelect?.value === 'copy' ? 'copy' : 'references',
         effort: effortSelect.value,
         doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
@@ -1656,6 +1662,7 @@
   $('fact-check-default').addEventListener('change', pushSettings);
   $('ask-fact-check-level').addEventListener('change', pushSettings);
   modelSelect.addEventListener('change', pushSettings);
+  panelLayoutSelect?.addEventListener('change', pushSettings);
   effortSelect.addEventListener('change', pushSettings);
   tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);
@@ -1674,6 +1681,7 @@
   // Live updates from background coordinator
   chrome.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== 'object') return;
+    navigation?.onMessage(msg, render);
     if (msg.type === 'ds.panelState') {
       if (msg.tabId != null) activeTabId = msg.tabId;
       currentPayload = msg.payload;
@@ -1687,12 +1695,15 @@
       const t = d?.turns?.find((x) => x.id === msg.turnId);
       if (t) t.a = msg.text;
       const aEl = document.querySelector(`[data-ds-answer="1"][data-doubt-id="${msg.doubtId}"][data-turn-id="${msg.turnId}"]`);
-      if (aEl) renderMarkdownInto(aEl, msg.text);
+      if (aEl) {
+        const growing = aEl.closest('[data-reading-card]') || aEl;
+        if (globalThis.DSReading) DSReading.stable(() => renderMarkdownInto(aEl, msg.text), { growing });
+        else renderMarkdownInto(aEl, msg.text);
+      }
       return;
     }
     if (msg.type === 'ds.focusDoubt') {
-      const card = document.querySelector(`[data-doubt-id="${msg.doubtId}"]`);
-      card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      navigation?.focus(msg.doubtId);
       return;
     }
     if (msg.type === 'ds.focusHeld') {

@@ -30,6 +30,15 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
     }
     return true;
   },
+  isLessonReaderSender: sender => {
+    if (sender?.id && sender.id !== chrome.runtime.id) return false;
+    try {
+      const url = new URL(sender.url);
+      const expected = new URL(chrome.runtime.getURL('lesson-reader.html'));
+      return url.protocol === expected.protocol && url.host === expected.host && url.pathname === expected.pathname
+        && (sender.frameId ?? 0) === 0;
+    } catch { return false; }
+  },
   getActiveTabId: () => activeTabId,
   draftChat: (tabId, text) => chrome.tabs.sendMessage(tabId, { type: 'ds.handoffDraft', text }, { frameId: 0 }),
   openChatTab: url => chrome.tabs.create({ url }),
@@ -85,7 +94,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
     }).catch(() => {});
   }
 });

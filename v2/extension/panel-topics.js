@@ -87,6 +87,7 @@
         const up = button('↑', () => move(-1)); up.disabled = index === 0; up.setAttribute('aria-label', `Move ${topic.name} up`);
         const down = button('↓', () => move(1)); down.disabled = index === topics.length - 1; down.setAttribute('aria-label', `Move ${topic.name} down`);
         row.append(name, save, up, down, button('Delete', () => void mutate('delete', { id: topic.id })));
+        row.append(button('Revision', () => void chrome.tabs.create({ url: globalThis.DSLessonReader.readerUrl({ topicId: topic.id }) })));
         list.append(row);
       }
     }
@@ -171,7 +172,9 @@
         const changed = await mutate('assign', { lessonId: savedLesson.id, topicId: picker.value || null });
         if (changed) savedLesson = changed.lesson;
       };
-      topicLabel.append(picker); view.append(close, heading, topicLabel);
+      const fullTab = button('Open Lesson tab', () => void chrome.tabs.create({ url: globalThis.DSLessonReader.readerUrl({ lessonId: savedLesson.id, doubtId: res.doubtId, turnId: res.turnId, snapshotFile: res.snapshotFile }) }));
+      const revise = button('Revision summary', () => void chrome.tabs.create({ url: globalThis.DSLessonReader.readerUrl({ lessonId: savedLesson.id, view: 'revision' }) }));
+      topicLabel.append(picker); view.append(close, heading, topicLabel, fullTab, revise);
       const source = document.createElement('details'); source.open = !res.doubtId;
       source.append(text('summary', 'Saved Source'), text('div', res.sourceText || 'No captured Source text.', 'saved-source-text'));
       view.append(source);
