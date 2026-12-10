@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { extractT3, saveChatCapture } from './chat-sources.mjs';
 import { parseFactCheck } from './fact-check.mjs';
 // Doubt Stack v2 helper: a Chrome native messaging host.
 // Chrome starts it when the extension calls chrome.runtime.connectNative('com.doubtstack.helper'),
@@ -12,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStore, reconcileInterruptedTurns } from './store.mjs';
+import { createStore, reconcileInterruptedTurns, normalizeSourceUrl } from './store.mjs';
 import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
 import {
@@ -209,6 +210,24 @@ const revision = createRevision({ store, topics, writeSummary: data => runAuxili
 
 async function handle(msg) {
   switch (msg.type) {
+    case 'chat.captureT3': {
+      const original = await store.load(msg.lessonId);
+      if (!original) throw new Error('This Lesson is no longer available.');
+      const capture = await extractT3({ url: original.source?.url,
+        t3Path: process.env.DOUBTSTACK_T3_BIN || config.t3Path,
+        dbFile: process.env.DOUBTSTACK_T3_DB || config.t3DbPath, env });
+      const result = await saveChatCapture({ store, lessonId: msg.lessonId, capture: { ...capture, url: original.source.url } });
+      return send({ type: 'chat.captured', req: msg.req, ...result, ...capture });
+    }
+    case 'chat.save': {
+      const result = await saveChatCapture({ store, lessonId: msg.lessonId, capture: msg.capture, additional: !!msg.additional });
+      return send({ type: 'chat.captured', req: msg.req, ...result });
+    }
+    case 'lesson.forSource': {
+      const lessons = (await store.list(Number.MAX_SAFE_INTEGER)).filter(l => normalizeSourceUrl(l.url) === normalizeSourceUrl(msg.url));
+      lessons.sort((a, b) => String(b.created).localeCompare(String(a.created)) || b.id.localeCompare(a.id));
+      return send({ type: 'lessons', req: msg.req, lessons });
+    }
     case 'revision.get':
       return send({ type: 'revision', req: msg.req, ...await revision.get(msg) });
     case 'revision.write':
@@ -312,6 +331,7 @@ async function handle(msg) {
         forDoubtId: msg.forDoubtId,
         url: msg.snapshotUrl,
         title: msg.snapshotTitle,
+        citations: msg.citations,
         prepare: async (disk, incoming, dir) => {
           await topics.prepareLesson(disk, incoming);
           await pictures.persistPendingPictures(incoming, disk, dir);
@@ -493,6 +513,7 @@ async function handle(msg) {
         isBtw,
       });
       const chatCitations = [
+        ...(lesson?.snapshots || []).flatMap(s => s.citations || []),
         ...(Array.isArray(lesson?.source?.citations) ? lesson.source.citations : []),
         ...(Array.isArray(msg.source?.citations) ? msg.source.citations : []),
         ...(Array.isArray(lesson?.chatCitations) ? lesson.chatCitations : []),

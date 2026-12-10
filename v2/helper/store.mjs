@@ -531,8 +531,14 @@ export function createStore(root) {
         url: opts.url || lesson.source?.url || '',
         title: opts.title || lesson.source?.title || '',
         bytes: Buffer.byteLength(sourceText, 'utf8'),
+        ...(opts.citations?.length ? { citations: [...new Set(opts.citations)] } : {}),
         ...(assetRel ? { assetFile: assetRel, assetType: asset.type } : {}),
       });
+    }
+
+    if (opts.citations?.length) {
+      const saved = lesson.snapshots.find(s => s.id === snapId);
+      saved.citations = [...new Set([...(saved.citations || []), ...opts.citations])];
     }
 
     if (asset) lesson.readerSnapshots = { ...lesson.readerSnapshots, [asset.type]: snapId };
@@ -631,6 +637,7 @@ export function createStore(root) {
           id: l.id,
           title: l.title,
           url: l.source?.url,
+          created: l.created || l.source?.firstCaptured || l.updated,
           updated: l.updated,
           doubts: activeCount,
           topicId: l.topicId || null,

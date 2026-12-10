@@ -1284,6 +1284,8 @@
     renderMarkdownInto });
   topicUI?.setRecentRefresh(() => void loadRecentLessons());
 
+  const chatSourceUI = globalThis.DSPanelChatSources?.install({ send, getPayload: () => currentPayload, getTabId: () => currentPayload?.tab?.id ?? activeTabId });
+
   const copyUI = globalThis.DSPanelLessonReader?.install({ send, getPayload: () => currentPayload });
 
   function render() {
@@ -1303,6 +1305,7 @@
     }
 
     topicUI?.update(payload);
+    chatSourceUI?.update(payload);
     const tabId = payload.tab?.id ?? activeTabId;
     pageTitleEl.textContent = payload.tab?.title || payload.tab?.url || 'Open a page and Alt+click any sentence';
     let readerButton = $('reader-open');
