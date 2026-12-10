@@ -248,6 +248,8 @@ test('Panel Chromium: compact setup keeps typing/send live, inline Topic creatio
     await panel.locator('#lesson-setup-card').waitFor({ state: 'visible' });
     await panel.locator('#setup-topic-name').fill('Trees');
     await panel.locator('#setup-topic-create button').click();
+    await panel.locator('#setup-topic-field').waitFor({ state: 'hidden' });
+    await panel.locator('#setup-fact-check-field select').selectOption('Check');
     await panel.locator('#lesson-setup-card').waitFor({ state: 'hidden' });
     const createdTopics = (await h.coordinator.callHelper('topics.list')).topics;
     const trees = createdTopics.find(t => t.name === 'Trees');
@@ -345,9 +347,9 @@ test('Inline Chromium: new-Lesson Topic picker stays alongside the first compose
     });
     h.tabListeners.add((_id, msg) => { if (!page.isClosed()) page.evaluate(msg => globalThis.__dsDeliver?.(msg), msg).catch(() => {}); });
     await page.goto(`${server.baseUrl}/pages/article.html`);
-    for (const file of ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'content.js']) await page.addScriptTag({ path: path.join(EXT_DIR, file) });
+    for (const file of ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'shadow-card.js', 'content.js']) await page.addScriptTag({ path: path.join(EXT_DIR, file) });
     await h.coordinator.handleMessage({ type: 'cs.capture', source: { url: page.url(), title: 'Article' }, anchor: { kind: 'whole-source', quote: 'Article' }, pageText: 'Saved article text', surface: 'inline' }, { tab: { id: 1, url: page.url(), title: 'Article' }, frameId: 0 });
-    const picker = page.locator('[data-lesson-setup] select');
+    const picker = page.locator('[data-lesson-setup] select[aria-label="New Lesson Topic"]');
     await picker.waitFor();
     const draft = page.locator('textarea[data-input-key="draft"]');
     await draft.fill('Keep typing while matching');

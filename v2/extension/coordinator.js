@@ -565,7 +565,7 @@
       if (lessonSetups.has(sk)) return lessonSetups.get(sk);
       const setup = { id: crypto.randomUUID(), source: { ...source }, sourceKey: sk,
         topicId: options.topicId ?? null, pending: !options.inherited, done: false, visible: true,
-        forceNew: !!options.forceNew, lessonId: null };
+        forceNew: !!options.forceNew, lessonId: null, factCheckLevel: state.settings.factCheckLevel || 'Notice', factCheckDone: state.settings.askFactCheckLevel === false };
       lessonSetups.set(sk, setup);
       void call('topics.list').then(r => { topicOptions = r.topics || []; broadcastPanels(); }).catch(() => {});
       if (options.inherited) return setup;
@@ -593,11 +593,27 @@
       return setup;
     }
 
+    async function chooseSetupFactCheck(msg) {
+      const tab = tabs.get(msg.tabId);
+      const setup = tab && lessonSetups.get(tab.sourceKey);
+      if (!setup || setup.id !== msg.setupId || !['Off', 'Notice', 'Check'].includes(msg.level)) return { ok: false };
+      setup.factCheckLevel = msg.level;
+      setup.factCheckDone = true;
+      const lesson = await ensureLesson(setup.source, tab.sourceKey);
+      lesson.factCheckLevel = msg.level;
+      await save(lesson);
+      const res = await call('factCheck.setLevel', { lessonId: lesson.id, level: msg.level });
+      applyMergedLesson(lesson, res.lesson);
+      broadcastForLesson(lesson.id);
+      return { ok: true };
+    }
+
     async function chooseLessonTopic(msg, skip = false) {
       const tab = tabs.get(msg.tabId);
       const setup = tab && lessonSetups.get(tab.sourceKey);
       if (!setup || setup.id !== msg.setupId) return { ok: false, error: 'This new-Lesson card is no longer active.' };
       const previous = { done: setup.done, topicId: setup.topicId };
+      if (skip) setup.factCheckDone = true;
       setup.done = true; // Fence the pending guess synchronously, before any I/O.
       if (!skip) setup.topicId = msg.topicId || null;
       try {
@@ -1601,7 +1617,7 @@
         return { ok: true };
       }
 
-      if (msg.type === 'panel.setFactCheckLevel' && fromPanel || msg.type === 'panel.dismissFlag' && fromPanel || msg.type === 'cs.dismissFlag' && sender.tab) {
+      if ((fromPanel && ['panel.setFactCheckLevel', 'panel.dismissFlag'].includes(msg.type)) || (msg.type === 'cs.dismissFlag' && sender.tab)) {
         const lesson = cache.get(msg.lessonId);
         if (!lesson || (!fromPanel && tabs.get(sender.tab.id)?.sourceKey !== normUrl(lesson.source?.url))) return { ok: false };
         const res = await call(msg.type.endsWith('setFactCheckLevel') ? 'factCheck.setLevel' : 'factCheck.dismiss', {
@@ -1655,6 +1671,7 @@
               return { ok: true, ...result, topics: topicOptions };
             } catch (e) { return { ok: false, error: e.message }; }
           }
+          case 'panel.chooseSetupFactCheck': return chooseSetupFactCheck(msg);
           case 'panel.chooseTopic': return chooseLessonTopic(msg);
           case 'panel.skipLessonSetup': return chooseLessonTopic(msg, true);
           case 'panel.archiveSearch':
@@ -2027,6 +2044,7 @@
       if (senderTabId == null) return { ok: false };
 
       switch (msg.type) {
+        case 'cs.chooseSetupFactCheck': return chooseSetupFactCheck({ ...msg, tabId: senderTabId });
         case 'cs.chooseTopic': return chooseLessonTopic({ ...msg, tabId: senderTabId });
         case 'cs.skipLessonSetup': return chooseLessonTopic({ ...msg, tabId: senderTabId }, true);
         case 'cs.readerLoad': {
@@ -2112,7 +2130,7 @@
           if (!lesson || !refDoubt || !tab) return { ok: false };
           const anchor = refDoubt.anchor;
           const groupKey = msg.groupKey || passageKeyOf(anchor);
-          return finishWholeCapture({ ...msg, tabId: senderTabId, type: msg.type === 'cs.checkWhole' ? 'checkWhole' : msg.type }, {
+          return createDraftForTab(senderTabId, {
             snapshotId: sender.reader ? msg.snapshotId : null,
             frameId: senderFrameId,
             parentId: null,

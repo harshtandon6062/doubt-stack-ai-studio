@@ -1095,7 +1095,7 @@
     // The inline surface mirrors the one Lesson setup; it never gates the composer.
     // Additional setup fields (ticket 13) belong in this same container.
     function buildLessonSetup(setup, topics = []) {
-      if (!setup || setup.done || setup.visible === false) return null;
+      if (!setup || (setup.done && setup.factCheckDone) || setup.visible === false) return null;
       const box = document.createElement('div');
       box.className = 'ds-lesson-setup'; box.dataset.lessonSetup = setup.id;
       const heading = document.createElement('strong'); heading.textContent = 'New Lesson';
@@ -1112,7 +1112,10 @@
       skip.addEventListener('click', () => callbacks.onSkipLessonSetup?.(setup.id));
       const hint = document.createElement('span'); hint.className = 'ds-hint';
       hint.textContent = setup.pending ? 'Matching a Topic… You can ask now.' : 'You can change this later.';
-      box.append(heading, label, create, skip, hint);
+      box.append(heading);
+      if (!setup.done) box.append(label, create);
+      if (!setup.factCheckDone) box.append(globalThis.DSFactCheck.levelPicker(setup.factCheckLevel, level => callbacks.onChooseSetupFactCheck?.(setup.id, level)));
+      box.append(skip, hint);
       return box;
     }
 

@@ -114,3 +114,69 @@ test('Helper persists evidence-backed Flags, rejects unsupported claims, and sup
     assert.equal(merged.lesson.dismissedFlags.length, 1);
   } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Helper applies Off/Notice/Check rules and audits more than three claims on whole answers at Off', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-fact-whole-'));
+  const client = createHelperClient(dir);
+  try {
+    let lesson = { v: 2, id: 'whole-check', source: { url: 'https://example.com/whole' }, counter: 1, doubts: [{ id: 'd1', uid: 'whole-u1', seq: 1, parent: null, anchor: { kind: 'whole-answer', paragraph: 'Two plus two is five. Another claim. Third claim. Fourth claim.' }, turns: [] }] };
+    for (const level of ['Off', 'Notice', 'Check']) {
+      const id = `echo-${level}`;
+      lesson.doubts[0].turns.push({ id, st: 'pending', q: '[ECHO_BLOCKS]', a: '' });
+      lesson = (await client.call('lesson.save', { lesson, sourceText: 'Two plus two is five. Another claim. Third claim. Fourth claim.', forDoubtId: 'd1' })).lesson;
+      const { final } = await client.askAndWait({ lessonId: lesson.id, doubtId: 'd1', turnId: id, factCheckLevel: level, question: '[ECHO_BLOCKS]' });
+      const echo = JSON.parse(final.text);
+      assert.match(echo.blocks.at(-1).text, new RegExp(`Fact-check level: ${level}`));
+      assert.match(echo.blocks.at(-1).text, level === 'Off' ? /Explain only/ : level === 'Notice' ? /only if you spot a problem/ : /Open with an explicit verdict/);
+      lesson = (await client.call('lesson.load', { id: lesson.id })).lesson;
+    }
+    const offId = 'off-no-flags';
+    lesson.doubts[0].turns.push({ id: offId, st: 'pending', q: '[FACT_CHECK]', a: '' });
+    lesson = (await client.call('lesson.save', { lesson })).lesson;
+    const off = await client.askAndWait({ lessonId: lesson.id, doubtId: 'd1', turnId: offId, factCheckLevel: 'Off', question: '[FACT_CHECK]' });
+    assert.deepEqual(off.final.factChecks, []);
+    lesson = (await client.call('lesson.load', { id: lesson.id })).lesson;
+    lesson.doubts.push({ id: 'd2', uid: 'whole-u2', seq: 2, parent: null, checkWhole: true, anchor: { kind: 'whole-answer', paragraph: 'Two plus two is five. Another claim. Third claim. Fourth claim.' }, turns: [{ id: 'whole', st: 'pending', q: '[FACT_CHECK]', a: '' }] });
+    lesson = (await client.call('lesson.save', { lesson })).lesson;
+    const { final } = await client.askAndWait({ lessonId: lesson.id, doubtId: 'd2', turnId: 'whole', factCheckLevel: 'Off', question: '[FACT_CHECK]' });
+    assert.equal(final.factChecks.filter(c => c.verdict === 'Tutor disagrees').length, 4);
+    const reopened = (await client.call('lesson.load', { id: lesson.id })).lesson;
+    assert.equal(reopened.doubts[1].turns.at(-1).factChecks.length, 4);
+  } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Helper gates Flags on full-Source attestation, saved claims, and each supported evidence form', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-fact-evidence-'));
+  const client = createHelperClient(dir);
+  try {
+    let lesson = { v: 2, id: 'evidence', source: { url: 'https://example.com/evidence' }, doubts: [{ id: 'd1', uid: 'ev-u1', seq: 1, parent: null, anchor: { quote: 'Two plus two is five.' }, turns: [] }] };
+    const sourceText = 'Two plus two is five.\nLater: two plus two is four.';
+    const sourceEvidence = { kind: 'source', quote: 'Two plus two is four.', url: 'https://example.org/arithmetic' };
+    const cases = [
+      { sourceRead: true, evidence: sourceEvidence, expected: 'Tutor disagrees' },
+      { sourceRead: false, evidence: sourceEvidence, expected: "Couldn't check" },
+      { sourceRead: true, evidence: { ...sourceEvidence, url: 'javascript:alert(1)' }, expected: "Couldn't check" },
+      { sourceRead: true, evidence: { kind: 'contradiction', quotes: ['Two plus two is five.', 'Later: two plus two is four.'] }, expected: 'Tutor disagrees' },
+      { sourceRead: true, evidence: { kind: 'contradiction', quotes: ['Two plus two is five.', 'An invented passage.'] }, expected: "Couldn't check" },
+      { sourceRead: true, evidence: { kind: 'calculation', code: 'print(2 + 2) # 4' }, expected: 'Tutor disagrees' },
+      { sourceRead: true, evidence: null, expected: "Couldn't check" },
+    ];
+    for (const [index, item] of cases.entries()) {
+      const question = '[FACT_REPORT:' + Buffer.from(JSON.stringify({ sourceRead: item.sourceRead, claims: [{ quote: 'Two plus two is five.', verdict: 'Tutor disagrees', evidence: item.evidence, right: 'Two plus two is four.' }, { quote: 'An invented claim.', verdict: 'Tutor disagrees', evidence: sourceEvidence, right: 'Invented.' }] })).toString('base64') + ']';
+      const id = `evidence-${index}`;
+      lesson.doubts[0].turns.push({ id, q: question, st: 'pending', a: '' });
+      lesson = (await client.call('lesson.save', { lesson, sourceText, forDoubtId: 'd1' })).lesson;
+      const { final } = await client.askAndWait({ lessonId: lesson.id, doubtId: 'd1', turnId: id, question, factCheckLevel: 'Check' });
+      assert.equal(final.factChecks.length, 1, 'claims absent from saved text cannot become Flags');
+      assert.equal(final.factChecks[0].verdict, item.expected);
+      lesson = (await client.call('lesson.load', { id: lesson.id })).lesson;
+    }
+  } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Whole-answer audits retain the entire answer in the uncached tail', () => {
+  const answer = 'Material claim. '.repeat(2000) + 'LAST MATERIAL CLAIM.';
+  const auditDoubt = { ...doubt, checkWhole: true, anchor: { kind: 'whole-answer', paragraph: answer } };
+  const payload = buildPromptPayload({ lesson, doubt: auditDoubt, sourceText: 'Saved Source.', factCheckLevel: 'Off', question: 'Check all claims.' });
+  assert.ok(payload.contentBlocks.at(-1).text.includes(answer));
+});

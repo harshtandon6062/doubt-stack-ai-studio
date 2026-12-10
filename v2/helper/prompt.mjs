@@ -27,7 +27,7 @@ Takeaway:
 Checking what you explain:
 - If the passage, or something the doubt depends on, looks wrong, say so only with evidence the student can check: a quoted line from a source you found, with its link; two places where the Source contradicts itself, both quoted; or code or a calculation shown in full.
 - Before flagging, read the whole saved Source (or source.txt / saved snapshot file), in case the Source qualifies the claim elsewhere.
-- Put a flag at the top of your answer as "**Tutor disagrees:**", then the quoted claim, the evidence, and one line on what you think is right. Then answer the doubt.
+- Follow the active tail instructions for structured Flags. The interface displays each validated "Tutor disagrees" block at the top, with the quoted claim, evidence and one line on what you think is right. Then answer the doubt.
 - Without evidence, don't flag. At most add one line: "I'm not sure this holds, because …".
 - This applies to your own earlier answers in this Lesson too.
 
@@ -118,14 +118,14 @@ function formatShortSources(sources) {
     .join('; ');
 }
 
-function anchorBlock(anchor) {
+function anchorBlock(anchor, { whole = false } = {}) {
   if (!anchor) return '';
   if (anchor.kind === 'whole-source') return '';
   if (anchor.kind === 'whole-answer') {
     const parts = [];
     if (anchor.label) parts.push(`Anchor: ${clip(anchor.label, 120)}`);
     const body = anchor.paragraph || anchor.quote || '';
-    if (body) parts.push(`<answer>\n${clip(body, 6000)}\n</answer>`);
+    if (body) parts.push(`<answer>\n${whole ? body : clip(body, 6000)}\n</answer>`);
     return parts.join('\n\n');
   }
   const parts = [];
@@ -494,7 +494,7 @@ function buildTailText({
       const intro = hasParent
         ? "The student is asking about this entire Tutor answer above:"
         : 'The student is asking about this entire AI answer:';
-      const ab = anchorBlock(anchor);
+      const ab = anchorBlock(anchor, { whole: checkWhole });
       parts.push(ab ? `${intro}\n\n${ab}` : intro);
     } else {
       const intro = hasParent

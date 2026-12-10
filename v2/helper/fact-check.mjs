@@ -41,7 +41,8 @@ export function parseFactCheck(text, { lesson, doubt, sourceText = '', level = '
       targetText = t.a;
     } else if (doubt?.parent) {
       const d = lesson?.doubts?.find(d => d.id === doubt.parent);
-      const t = d?.turns?.find(t => t.id === doubt.anchor?.answerId) || [...(d?.turns || [])].reverse().find(t => t.a);
+      const boundTurn = doubt.anchor?.turnId || doubt.anchor?.answerId;
+      const t = boundTurn ? d?.turns?.find(t => t.id === boundTurn) : [...(d?.turns || [])].reverse().find(t => t.a);
       if (!t) continue;
       target = { doubtId: d.id, turnId: t.id };
       targetText = t.a;

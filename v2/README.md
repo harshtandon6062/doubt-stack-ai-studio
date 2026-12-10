@@ -114,3 +114,27 @@ in `#lesson-setup-fields` (panel) / `data-lesson-setup` (inline), on the same ca
 The helper's `topics.suggest` accepts `source`, optional `inheritFromLessonId`, or
 `source.originLink`. Assignments use `topics.assign` and helper-issued `topicRev`;
 checkpoint saves cannot overwrite a later assignment or explicit clearing.
+
+Fact-check Settings default to **Notice**, with a per-new-Lesson level prompt on.
+The level picker shares the Topic setup card and never gates the first Doubt.
+The panel's Lesson row can change the saved level later. **Off** explains only;
+**Notice** flags problems noticed while answering; **Check** asks for an explicit
+passage verdict. **Check this whole page/answer** audits all material claims at
+any level, with no three-Flag cap. Flags use the shared Markdown/math renderer's
+logical-text anchors and CSS highlights; Dismiss persists across reloads.
+
+For reader/revision/Watch consumers, verdicts live on each saved
+`lesson.doubts[].turns[].factChecks` array. Each item is
+`{ quote, quoteHash, target, verdict, evidence?, right }`, where `verdict` is
+`Holds`, `Tutor disagrees`, or `Couldn't check`. `target: {}` means Source text;
+`target: { doubtId, turnId }` binds Tutor text to its immutable earlier Turn.
+`evidence` is `{ kind: 'source', quote, url }`,
+`{ kind: 'contradiction', quotes: [first, second] }`, or
+`{ kind: 'calculation', code }`. The helper validates saved claim membership,
+evidence shape and the Tutor's full-Source-read attestation; citation truth and
+calculation correctness remain reviewable Tutor judgments. Invalid evidence
+becomes `Couldn't check`, never a marked Flag. `lesson.dismissedFlags` contains
+`{ quoteHash, quote, target, dismissedAt }`; consumers must suppress matching
+Flags and exclude deleted/Btw subtrees. The hash includes target Turn identity
+and whitespace-normalized quote. Whole audits set `doubt.checkWhole: true` and
+use `whole-source` / `whole-answer` Anchors. No auxiliary model call is made.

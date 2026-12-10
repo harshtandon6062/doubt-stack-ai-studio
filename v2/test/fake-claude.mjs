@@ -337,7 +337,10 @@ async function runTurn(content) {
   const padMatch = /\[PAD:(\d+)\]/.exec(tailText);
   const takeawayMatch = /\[TAKEAWAY:([^\]]+)\]/.exec(tailText);
 
-  if (/\[FACT_CHECK\]/.test(tailText) || /Check this whole answer or page\. Report every material claim\./.test(tailText)) {
+  const factReport = /\[FACT_REPORT:([A-Za-z0-9+/=]+)\]/.exec(tailText);
+  if (factReport) {
+    chunks = ['Checked the saved passage.\n\n```doubtstack-fact-check\n' + Buffer.from(factReport[1], 'base64').toString('utf8') + '\n```\n\nTakeaway: Review the evidence.'];
+  } else if (/\[FACT_CHECK\]/.test(tailText) || /Check this whole answer or page\. Report every material claim\./.test(tailText)) {
     const whole = /audit ALL material claims/.test(tailText);
     const targetMatch = /\[FACT_TARGET:([^:]+):([^\]]+)\]/.exec(tailText);
     const target = targetMatch ? { doubtId: targetMatch[1], turnId: targetMatch[2] } : undefined;

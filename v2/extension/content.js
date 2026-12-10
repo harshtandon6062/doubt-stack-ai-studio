@@ -334,6 +334,7 @@
       onStopTurn: (lessonId, doubtId) => {
         void send({ type: 'cs.stopTurn', lessonId, doubtId });
       },
+      onChooseSetupFactCheck: (setupId, level) => { void send({ type: 'cs.chooseSetupFactCheck', setupId, level }); },
       onChooseTopic: (setupId, topicId) => { void send({ type: 'cs.chooseTopic', setupId, topicId }); },
       onSkipLessonSetup: (setupId) => { void send({ type: 'cs.skipLessonSetup', setupId }); },
       onOpenPanel: () => {
