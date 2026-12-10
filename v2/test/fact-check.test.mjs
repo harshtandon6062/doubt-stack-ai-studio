@@ -180,3 +180,20 @@ test('Whole-answer audits retain the entire answer in the uncached tail', () => 
   const payload = buildPromptPayload({ lesson, doubt: auditDoubt, sourceText: 'Saved Source.', factCheckLevel: 'Off', question: 'Check all claims.' });
   assert.ok(payload.contentBlocks.at(-1).text.includes(answer));
 });
+
+test('A contradiction against an earlier Tutor Turn stays bound to that Turn after a Follow-up', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-fact-earlier-'));
+  const client = createHelperClient(dir);
+  try {
+    const report = { sourceRead: true, claims: [{ quote: 'Two plus two is five.', verdict: 'Tutor disagrees', evidence: { kind: 'contradiction', quotes: ['Two plus two is five.', 'Later: two plus two is four.'] }, right: 'Two plus two is four.' }] };
+    const question = '[FACT_REPORT:' + Buffer.from(JSON.stringify(report)).toString('base64') + ']';
+    const lesson = { v: 2, id: 'earlier-turn', source: { url: 'https://example.com/earlier' }, doubts: [
+      { id: 'd1', uid: 'earlier-u1', seq: 1, parent: null, turns: [{ id: 'old', st: 'done', a: 'Two plus two is five.' }, { id: 'new', st: 'done', a: 'A later answer.' }] },
+      { id: 'd2', uid: 'earlier-u2', seq: 1, parent: 'd1', anchor: { quote: 'Two plus two is five.', turnId: 'old' }, turns: [{ id: 'audit', st: 'pending', q: question, a: '' }] },
+    ] };
+    await client.call('lesson.save', { lesson, sourceText: 'Later: two plus two is four.', forDoubtId: 'd1' });
+    const { final } = await client.askAndWait({ lessonId: lesson.id, doubtId: 'd2', turnId: 'audit', question, factCheckLevel: 'Check' });
+    assert.equal(final.factChecks[0]?.verdict, 'Tutor disagrees');
+    assert.deepEqual(final.factChecks[0].target, { doubtId: 'd1', turnId: 'old' });
+  } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

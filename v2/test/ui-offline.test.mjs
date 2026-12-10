@@ -1207,7 +1207,7 @@ test('Fact-check: settings, evidence blocks, Source/Tutor marks, Dismiss reload,
     await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.doubts[1]?.turns[0]?.st === 'done', { label: 'Tutor answer Flag' });
     await waitUntil(() => panel.locator('[data-fact-check-flag]').count().then(n => n === 2), { label: 'panel Source and Tutor Flags' });
     assert.match(await panel.locator('[data-fact-check-flag]').last().innerText(), /Tutor's earlier Doubt/);
-    await panel.locator('[data-dismiss-flag]').first().click();
+    await page.locator('[data-dismiss-flag]').first().click();
     await waitUntil(() => h.coordinator.buildTabPayload(1).lesson.dismissedFlags?.length === 1, { label: 'dismissal persisted' });
     await tab.goto('/pages/fact-check.html');
     await waitUntil(() => page.evaluate(() => [...(CSS.highlights.get('doubtstack-flags') || [])].every(r => r.startContainer.getRootNode() !== document)), { label: 'Source mark remains dismissed after reload' });

@@ -55,7 +55,7 @@ export function parseFactCheck(text, { lesson, doubt, sourceText = '', level = '
     const e = item.evidence;
     const evidence = e?.kind === 'source' && normalized(e.quote) && /^https?:\/\/[^\s]+$/i.test(e.url || '')
       ? { kind: 'source', quote: normalized(e.quote), url: e.url }
-      : e?.kind === 'contradiction' && e.quotes?.length === 2 && e.quotes[0] !== e.quotes[1] && e.quotes.every(q => includes(sourceText, q))
+      : e?.kind === 'contradiction' && e.quotes?.length === 2 && e.quotes[0] !== e.quotes[1] && e.quotes.every(q => includes(sourceText, q) || includes(targetText, q))
         ? { kind: 'contradiction', quotes: e.quotes.map(normalized) }
         : e?.kind === 'calculation' && normalized(e.code) ? { kind: 'calculation', code: String(e.code) } : null;
     if (verdict === 'Tutor disagrees' && (report.sourceRead !== true || !evidence || !normalized(item.right))) verdict = "Couldn't check";
