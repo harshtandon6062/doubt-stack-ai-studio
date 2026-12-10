@@ -139,7 +139,7 @@ test('Chromium: edited chat drafts, Flag and digest formatting, clipboard fallba
     await panel.addInitScript(shim, { panelMode: true, extensionBase: `${server.baseUrl}/ext/` });
     h.listeners.add(m => { if (!panel.isClosed()) panel.evaluate(m => globalThis.__deliver?.(m), m).catch(() => {}); });
     await panel.goto(`${server.baseUrl}/ext/panel.html`);
-    const child = panel.locator('[data-handoff-controls="d2"]');
+    const child = panel.locator('#doubts-section [data-handoff-controls="d2"]');
     await child.locator('[data-handoff="send"]').click();
     const editor = panel.locator('doubt-stack-handoff textarea');
     assert.equal(await editor.inputValue(), 'Passage: “They anchor trees.”\n\nAncestor questions:\n- Why roots?\n\nMy question: How do they anchor?');
@@ -155,12 +155,12 @@ test('Chromium: edited chat drafts, Flag and digest formatting, clipboard fallba
     assert.match(await editor.inputValue(), /Focus topic: How do they anchor/);
     await send({ type: 'panel.updateSettings', settings: { panelLayout: 'references' } });
 
-    assert.equal(await panel.locator('[data-fact-check-flag="tutor-flag"] [data-handoff="flag"]').count(), 0);
-    await panel.locator('[data-fact-check-flag="source-flag"] [data-handoff="flag"]').click();
+    assert.equal(await panel.locator('#doubts-section [data-fact-check-flag="tutor-flag"] [data-handoff="flag"]').count(), 0);
+    await panel.locator('#doubts-section [data-fact-check-flag="source-flag"] [data-handoff="flag"]').click();
     assert.equal(await editor.inputValue(), 'You said “Trees fly.”, but https://example.org/botany says “Trees stay rooted.” Which is right?');
     await panel.locator('doubt-stack-handoff [data-handoff="draft"]').click();
     await waitUntil(async () => (await chat.locator('#prompt-textarea').inputValue()).includes('Which is right?'));
-    await panel.locator('[data-handoff-tick="d1"]').check(); await panel.locator('[data-handoff-tick="d2"]').check();
+    await panel.locator('#doubts-section [data-handoff-tick="d1"]').check(); await panel.locator('#doubts-section [data-handoff-tick="d2"]').check();
     await child.locator('[data-handoff="digest"]').click();
     assert.equal(await editor.inputValue(), 'Question: Why roots?\nTakeaway: Roots anchor trees.\n\nQuestion: How do they anchor?\nTakeaway: Roots spread underground.\n\nNo need to re-explain these.');
     // No composer: exercise the legacy copy fallback as well as the modern API.
@@ -190,10 +190,10 @@ test('Chromium: edited chat drafts, Flag and digest formatting, clipboard fallba
     assert.match(await panel.locator('[data-saved-doubt-id="d2"]').textContent(), /How do they anchor/);
     const article = lesson(); article.source = { url: `${server.baseUrl}/pages/article.html`, title: 'Article' };
     await h.seed(article); await panel.goto(`${server.baseUrl}/ext/panel.html`);
-    await panel.locator('[data-handoff-controls="d2"]').waitFor();
-    assert.equal(await panel.locator('[data-handoff="send"]').count(), 0);
-    assert.equal(await panel.locator('[data-handoff="flag"]').count(), 0);
-    await panel.locator('[data-handoff-controls="d2"] [data-handoff="deep"]').click();
+    await panel.locator('#doubts-section [data-handoff-controls="d2"]').waitFor();
+    assert.equal(await panel.locator('#doubts-section [data-handoff="send"]').count(), 0);
+    assert.equal(await panel.locator('#doubts-section [data-handoff="flag"]').count(), 0);
+    await panel.locator('#doubts-section [data-handoff-controls="d2"] [data-handoff="deep"]').click();
     assert.equal(await panel.locator('doubt-stack-handoff [data-handoff="open"]').count(), 0);
     await panel.locator('doubt-stack-handoff [data-handoff="copy"]').click();
     await waitUntil(async () => (await panel.evaluate(() => globalThis.__copied || '')).includes('Article'));
