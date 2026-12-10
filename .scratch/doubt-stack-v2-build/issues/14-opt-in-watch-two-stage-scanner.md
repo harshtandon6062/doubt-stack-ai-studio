@@ -8,7 +8,7 @@
 
 **Spec:** [Doubt Stack v2 Specification](../../doubt-stack-v2/spec.md)
 
-- [x] When a Lesson's Fact-check level is `Watch`, Watch triggers automatically on each newly completed AI Chat response, once on Lesson start for articles, on newly scrolled sections of long PDFs, and on finished Tutor answers (never scanning pages outside an explicit Lesson).
+- [x] When a Lesson's Fact-check level is `Watch`, Watch triggers automatically on each newly completed AI Chat response, once on Lesson start for articles, on newly scrolled sections of long PDFs, and on finished Tutor answers (never scanning pages outside an explicit Lesson). (verified with fakes; manual check pending)
 - [x] Stage 1 (claim lister) uses a configurable model (Setting, default Haiku) to extract up to N checkable claims (Setting, default 12: facts, numbers, API names, complexities) from the newly completed text.
 - [x] Stage 2 (judge) uses a configurable model (Setting, default one tier above the Tutor—Opus when Tutor is Sonnet or Opus, Sonnet when Tutor is Haiku) to evaluate only those extracted candidates against the full saved Source/answer, enforcing the strict checkable-evidence rule (dropping "not sure" findings completely), prioritizing material mistakes over trivial nits, and suppressing repeated warnings already flagged or dismissed across Source and Tutor text.
 - [x] Watch renders at most M margin marks per response (Setting, default 3; zero marks when no material issue holds), where clicking a margin mark opens the same "Tutor disagrees" Flag block with Dismiss support (and hides Send to chat on Flags targeting Tutor text).
