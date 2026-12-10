@@ -49,7 +49,7 @@ function loadNodeCoordinator() {
 
 const CONTENT_SCRIPTS = [
   'vendor/marked.min.js',
-  'vendor/purify.min.js',
+  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'logical-text.js',
   'source-url.js',
   'sentence.js',
   'surface.js',
@@ -869,7 +869,7 @@ test('3. Offline Browser UI: multi-Doubt tabs, Held tray, short titles, Delete+U
     await page.mouse.click(hlPt.x, hlPt.y);
     await waitUntil(() => page.evaluate(() => {
       const sr = document.querySelector('doubt-stack-slot')?.shadowRoot;
-      return sr?.querySelectorAll('button.ds-tab[role="tab"]').length === 2;
+      return sr?.querySelectorAll('button.ds-tab[role="tab"]').length === 2 && !!sr.querySelector('.ds-body');
     }), { label: 'tapping highlight reopens tabbed slot' });
 
     // ---------------------------------------------------------

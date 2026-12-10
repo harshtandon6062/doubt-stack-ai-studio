@@ -3,13 +3,14 @@
 // Enhancements in v2:
 //   - Protects abbreviations (e.g., i.e., Fig. 3, Eq. 2, Dr., decimals)
 //   - Anchors <pre> code blocks line-by-line regardless of length
-//   - Skips hidden DOM copies, <style>/<script>/<noscript>/<template>, and .katex-mathml
+//   - Skips hidden/UI copies and reads one canonical TeX annotation per KaTeX formula
 //   - Tracks actively mutating blocks so a streaming short paragraph is NEVER taken whole
 //   - Supports caretPositionFromPoint across ShadowRoot boundaries for nested Doubts
 // Defines globalThis.DSText.
 (() => {
   if (globalThis.DSText) return;
 
+  const L = globalThis.DSLogical;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'CANVAS', 'TEXTAREA', 'INPUT', 'SELECT', 'BUTTON']);
   const BLOCK_TAGS = new Set(['P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'BLOCKQUOTE', 'TD', 'TH', 'DD', 'DT', 'FIGCAPTION', 'SUMMARY', 'ARTICLE', 'SECTION', 'MAIN', 'BODY']);
   const WHOLE_TAGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TD', 'TH', 'DT', 'SUMMARY', 'FIGCAPTION']);
@@ -67,6 +68,8 @@
 
   function blockOf(node) {
     let el = node?.nodeType === 1 ? node : node?.parentElement;
+    const math = el?.closest('.katex');
+    if (math) el = (math.closest('.katex-display') || math).parentElement;
     while (el && el !== document.documentElement && !isBlock(el)) el = el.parentElement;
     return el || document.body;
   }
@@ -89,43 +92,27 @@
   }
 
   function textNodesOf(block, { includeNested = false } = {}) {
-    const out = [];
-    const doc = block.ownerDocument || document;
-    const walker = doc.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode(n) {
-        if (n.nodeType === 1) {
-          if (SKIP.has(n.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
-          if (n.tagName === 'DOUBT-STACK-SLOT' || (n.dataset && n.dataset.dsUi !== undefined)) return NodeFilter.FILTER_REJECT;
-          if (n.hidden) return NodeFilter.FILTER_REJECT;
-          if (n.classList && n.classList.contains('katex-mathml')) return NodeFilter.FILTER_REJECT;
-          try {
-            const d = getComputedStyle(n).display;
-            if (d === 'none') return NodeFilter.FILTER_REJECT;
-            if (!includeNested && n !== block && isBlock(n) && n.tagName !== 'BR') {
-              return NodeFilter.FILTER_REJECT;
-            }
-          } catch {}
-          return NodeFilter.FILTER_SKIP;
-        }
-        return visibleTextNode(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-      },
+    return L.units(block, (n) => {
+      if (n.nodeType === 3) return visibleTextNode(n);
+      if (SKIP.has(n.tagName) || n.hidden || n.matches('doubt-stack-slot,[data-ds-ui]')) return false;
+      try { if (getComputedStyle(n).display === 'none') return false; } catch {}
+      if (L.formula(n) || n.matches('.katex-display')) return true;
+      return includeNested || n === block || !isBlock(n) || n.tagName === 'BR';
     });
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
-    return out;
   }
 
   function joined(nodes) {
     let text = '';
     const starts = [];
-    for (const n of nodes) { starts.push(text.length); text += n.data; }
+    for (const n of nodes) { starts.push(text.length); text += L.data(n); }
     return { text, starts };
   }
 
   function pointAt(nodes, starts, off, preferEnd) {
     for (let i = 0; i < nodes.length; i++) {
-      const s = starts[i], e = s + nodes[i].data.length;
+      const s = starts[i], e = s + L.data(nodes[i]).length;
       if (off < e || (preferEnd && off === e) || i === nodes.length - 1) {
-        return { node: nodes[i], offset: Math.max(0, Math.min(off - s, nodes[i].data.length)) };
+        return L.point(nodes[i], Math.max(0, Math.min(off - s, L.data(nodes[i]).length)), preferEnd);
       }
     }
     return null;
@@ -175,60 +162,41 @@
   }
 
   function textAfter(range, n = 500) {
-    let out = '';
-    const rootNode = range.endContainer.getRootNode?.();
-    const walkRoot = (rootNode && rootNode instanceof ShadowRoot) ? rootNode : document.body;
-    if (!walkRoot) return '';
-    const walker = document.createTreeWalker(walkRoot, NodeFilter.SHOW_TEXT, {
-      acceptNode: (t) => visibleTextNode(t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
-    });
-    const endNode = range.endContainer;
-    if (endNode.nodeType === 3) {
-      walker.currentNode = endNode;
-      out += endNode.data.slice(range.endOffset);
-    } else {
-      walker.currentNode = endNode.childNodes[range.endOffset] || endNode;
-    }
-    for (let t = walker.nextNode(); t && out.length < n * 2; t = walker.nextNode()) out += ' ' + t.data;
-    return norm(out).slice(0, n);
-  }
-
-  function textBefore(nodes, starts, startNode, startOffset, n = 160) {
-    const { text } = joined(nodes);
-    const i = nodes.indexOf(startNode);
-    const off = i >= 0 ? starts[i] + startOffset : 0;
-    return norm(text.slice(Math.max(0, off - n * 2), off)).slice(-n);
+    const root = range.endContainer.getRootNode();
+    const scope = root instanceof ShadowRoot ? root : document.body;
+    if (!scope) return '';
+    const nodes = textNodesOf(scope, { includeNested: true });
+    const end = L.offset(nodes, range.endContainer, range.endOffset, true);
+    return norm(joined(nodes).text.slice(end)).slice(0, n);
   }
 
   function rangeText(range) {
-    const root = range.commonAncestorContainer;
-    if (root.nodeType === 3) return visibleTextNode(root) ? root.data.slice(range.startOffset, range.endOffset) : '';
+    let root = range.commonAncestorContainer;
+    const math = (root.nodeType === 1 ? root : root.parentElement)?.closest('.katex');
+    if (math) return L.data(math);
+    const nodes = textNodesOf(root, { includeNested: true });
     let out = '';
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (t) => visibleTextNode(t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
-    });
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      if (!range.intersectsNode(t)) continue;
-      const s = t === range.startContainer ? range.startOffset : 0;
-      const e = t === range.endContainer ? range.endOffset : t.data.length;
-      out += t.data.slice(s, e);
+    for (const n of nodes) {
+      if (!range.intersectsNode(n)) continue;
+      const s = n === range.startContainer ? range.startOffset : 0;
+      const e = n === range.endContainer ? range.endOffset : L.data(n).length;
+      out += L.data(n).slice(s, e);
     }
     return out;
   }
 
   function makeAnchor(range, block, how) {
     const nodes = textNodesOf(block);
-    const { text, starts } = joined(nodes);
-    const paragraph = norm(text);
-    const quote = norm(rangeText(range));
+    const { text } = joined(nodes);
+    const start = L.offset(nodes, range.startContainer, range.startOffset);
+    const end = L.offset(nodes, range.endContainer, range.endOffset, true);
+    const answer = block.closest?.('[data-ds-answer]');
     return {
-      kind: how,
-      quote,
-      prefix: nodes.length ? textBefore(nodes, starts, range.startContainer, range.startOffset) : '',
-      after: textAfter(range),
-      paragraph: paragraph.slice(0, 6000),
-      how,
-      tag: block.tagName.toLowerCase(),
+      kind: how, quote: norm(rangeText(range)),
+      prefix: norm(text.slice(Math.max(0, start - 320), start)).slice(-160),
+      after: textAfter(range), paragraph: norm(text).slice(0, 6000),
+      how, tag: block.tagName.toLowerCase(), start, end, textVersion: 'tex-v1',
+      ...(answer ? { turnId: answer.dataset.turnId, block: Number(block.dataset.dsBlock), doubtId: answer.dataset.doubtId } : {}),
     };
   }
 
@@ -251,10 +219,11 @@
     const pre = node.parentElement && node.parentElement.closest('pre');
     const targetBlock = pre || block;
     const nodes = textNodesOf(targetBlock);
-    const idx = nodes.indexOf(node);
+    const formula = node.parentElement?.closest('.katex');
+    const idx = nodes.indexOf(formula || node);
     if (idx < 0) return null;
     const { text, starts } = joined(nodes);
-    const at = starts[idx] + offset;
+    const at = starts[idx] + (formula ? 0 : offset);
     const streaming = opts.streaming || isBlockStreaming(targetBlock);
 
     let span;
@@ -296,15 +265,12 @@
     const nodes = [];
     const root = rootEl || document.body;
     if (!root) return { nodes, text: '', mapNode: [], mapOff: [] };
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (t) => visibleTextNode(t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
-    });
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) nodes.push(t);
+    nodes.push(...textNodesOf(root, { includeNested: true }));
     let text = '';
     const mapNode = [], mapOff = [];
     let lastSpace = true;
     nodes.forEach((n, ni) => {
-      const d = n.data;
+      const d = L.data(n);
       for (let i = 0; i < d.length; i++) {
         const ch = d[i];
         if (/\s/.test(ch)) {
@@ -326,8 +292,9 @@
     const toRange = (h) => {
       const e = h + q.length - 1;
       const r = document.createRange();
-      r.setStart(idx.nodes[idx.mapNode[h]], idx.mapOff[h]);
-      r.setEnd(idx.nodes[idx.mapNode[e]], idx.mapOff[e] + 1);
+      const a = L.point(idx.nodes[idx.mapNode[h]], idx.mapOff[h]);
+      const b = L.point(idx.nodes[idx.mapNode[e]], idx.mapOff[e] + 1, true);
+      r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset);
       return r;
     };
     const seen = (r) => { const b = r.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
@@ -351,6 +318,24 @@
     return toRange(best);
   }
 
+  // Resolve within the saved parent Turn before quote recovery. Never cross to another Follow-up.
+  function findAnchor(root, anchor) {
+    let scope = root;
+    if (anchor.turnId) {
+      scope = [root, ...root.querySelectorAll('[data-ds-answer]')].find((el) => el.dataset?.turnId === anchor.turnId);
+      if (!scope) return null;
+    }
+    const block = scope.querySelector(`[data-ds-block="${Number(anchor.block)}"]`);
+    if (anchor.textVersion === 'tex-v1' && block) {
+      const nodes = textNodesOf(block), { text, starts } = joined(nodes);
+      if (norm(text.slice(anchor.start, anchor.end)) === norm(anchor.quote)) {
+        const a = pointAt(nodes, starts, anchor.start, false), b = pointAt(nodes, starts, anchor.end, true);
+        if (a && b) { const r = document.createRange(); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); return r; }
+      }
+    }
+    return findQuote(pageIndex(scope), anchor.quote, anchor.prefix);
+  }
+
   function rangeAlive(r) {
     return !!(r && r.startContainer.isConnected && r.endContainer.isConnected && !r.collapsed);
   }
@@ -362,7 +347,7 @@
   }
 
   globalThis.DSText = {
-    norm, rangeText, anchorAtPoint, anchorFromSelection, pageIndex, findQuote,
+    norm, rangeText, findAnchor, anchorAtPoint, anchorFromSelection, pageIndex, findQuote,
     rangeAlive, pointInRange, sentenceSpans, blockOf, isBlockStreaming, markMutated,
   };
 })();

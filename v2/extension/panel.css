@@ -1154,3 +1154,8 @@ button:disabled {
 }
 
 
+
+/* Display formulas stay readable at narrow panel widths. */
+.katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 2px 0; }
+
+.ds-display-math { display: block; }

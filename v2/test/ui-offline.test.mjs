@@ -37,7 +37,7 @@ function loadNodeCoordinator() {
 
 const CONTENT_SCRIPTS = [
   'vendor/marked.min.js',
-  'vendor/purify.min.js',
+  'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'logical-text.js',
   'source-url.js',
   'sentence.js',
   'surface.js',
@@ -555,7 +555,7 @@ test('3. Shadow DOM isolation: strict CSP (style-src none), :host flow-root, and
       };
     }));
     assert.equal(styles.hostDisplay, 'flow-root');
-    assert.equal(styles.adoptedCount, 1);
+    assert.equal(styles.adoptedCount, 2);
     assert.equal(styles.inlineStyleTags, 0);
     assert.notEqual(styles.cardBg, 'rgba(0, 0, 0, 0)');
     assert.equal(styles.cardRadius, '10px');
@@ -956,4 +956,219 @@ test('7. Stop mid-stream and helper restart -> interrupted Turn with in-place Re
   } finally {
     await h.close();
   }
+});
+
+test('streaming math freezes completed blocks and retains safe Markdown, code and currency', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage();
+    const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/article.html');
+    const result = await page.evaluate(() => {
+      const el = document.createElement('div'); document.body.append(el);
+      const first = 'Before $x^2$ after.\n\n';
+      DSAnswer.render(el, first + 'Next $\\fra');
+      const frozen = el.firstElementChild;
+      DSAnswer.render(el, first + 'Next $\\frac{1}{2}$ done.\n\n');
+      const stable = frozen === el.firstElementChild;
+      DSAnswer.render(el, first + 'Next $\\frac{1}{2}$ done.\n\n$$\\sum_i x_i$$\n\n`$code$` and $5 or $10. <img src=x onerror="alert(1)">', { final: true });
+      return { stable, math: el.querySelectorAll('.katex').length, text: el.textContent,
+        code: el.querySelector('code')?.textContent, unsafe: !!el.querySelector('[onerror]') };
+    });
+    assert.equal(result.stable, true);
+    assert.equal(result.math, 3);
+    assert.equal(result.code, '$code$');
+    assert.match(result.text, /\$5 or \$10/);
+    assert.equal(result.unsafe, false);
+  } finally { await h.close(); }
+});
+
+test('math Anchors map canonical TeX before, across and after formulas in host snapshots and rebuilt Turns', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage();
+    const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/article.html');
+    const result = await page.evaluate(() => {
+      const answer = document.createElement('article');
+      answer.dataset.dsAiAnswer = '1'; answer.dataset.messageId = 'math';
+      document.body.append(answer);
+      DSAnswer.render(answer, 'Before $x^2$ after.\n\n$$\\frac{a}{b}$$', { final: true });
+      const p = answer.querySelector('p');
+      const a = p.firstChild, b = p.lastChild;
+      const capture = (start, so, end, eo) => {
+        const r = document.createRange(); r.setStart(start, so); r.setEnd(end, eo);
+        return DSText.anchorFromSelection({ isCollapsed: false, rangeCount: 1, getRangeAt: () => r }).anchor;
+      };
+      const before = capture(a, 0, a, 6);
+      const across = capture(a, 0, b, b.length);
+      const after = capture(b, 1, b, b.length);
+      const snapshot = DSSurface.describeAiAnswer(answer, 0).fullText;
+      const hostRecovered = DSText.findQuote(DSText.pageIndex(answer), across.quote);
+      const hostText = DSText.rangeText(hostRecovered);
+      answer.dataset.dsAnswer = '1'; answer.dataset.turnId = 'turn-two'; answer.dataset.doubtId = 'd1';
+      const bound = capture(b, 1, b, b.length);
+      const parent = document.createElement('div'); document.body.append(parent);
+      for (const id of ['turn-one', 'turn-two']) {
+        const el = document.createElement('div');
+        el.dataset.dsAnswer = '1'; el.dataset.turnId = id; el.dataset.doubtId = 'd1';
+        DSAnswer.render(el, 'Before $x^2$ after.', { final: true }); parent.append(el);
+      }
+      const reopened = DSText.findAnchor(parent, JSON.parse(JSON.stringify(bound)));
+      const point = reopened.startContainer.parentElement.closest('[data-ds-answer]');
+      return { before, across, after, snapshot, hostText, bound,
+        reopened: DSText.rangeText(reopened), turn: point.dataset.turnId };
+    });
+    assert.equal(result.before.quote, 'Before');
+    assert.equal(result.across.quote, 'Before $x^2$ after.');
+    assert.equal(result.across.start, 0); assert.equal(result.across.end, 19);
+    assert.equal(result.after.quote, 'after.');
+    assert.equal(result.after.start, 13); assert.equal(result.after.end, 19);
+    assert.equal(result.snapshot, 'Before $x^2$ after.\n$$\\frac{a}{b}$$');
+    assert.equal(result.hostText, 'Before $x^2$ after.');
+    assert.equal(result.reopened, 'after.'); assert.equal(result.turn, 'turn-two');
+    assert.equal(result.bound.turnId, 'turn-two'); assert.equal(result.bound.block, 0);
+  } finally { await h.close(); }
+});
+
+test('streamed math in strict-CSP cards and panel preserves nested Anchor identity through fold and Lesson reload', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage(); const tab = await h.attachTab(page, 1);
+    const panel = await h.openPanel();
+    await tab.goto('/pages/strict-csp.html');
+    await altClickText(page, '#csp-p', 'adoptedStyleSheets');
+    await page.locator('doubt-stack-slot').locator('textarea[data-input-key="draft"]').waitFor();
+    await page.keyboard.type('[MATH_STREAM] [SLOW:100] Explain math.'); await page.keyboard.press('Enter');
+    await waitUntil(() => page.evaluate(() => {
+      const el = document.querySelector('doubt-stack-slot')?.shadowRoot?.querySelector('[data-ds-answer] p');
+      if (!el?.querySelector('.katex')) return false;
+      window.__frozenMath = el; return true;
+    }), { label: 'first math paragraph streamed' });
+    await waitUntil(() => page.evaluate(() => {
+      const el = document.querySelector('doubt-stack-slot')?.shadowRoot?.querySelector('[data-ds-answer]');
+      return el?.querySelectorAll('.katex').length === 3 && !el.textContent.includes('Takeaway:');
+    }), { label: 'inline and display math completed' });
+    await waitUntil(() => [...h.coordinator.cache.values()][0]?.doubts[0]?.turns[0]?.st === 'done');
+    // The terminal payload may rebuild cards; stable streaming nodes are exercised separately above.
+    await waitUntil(() => panel.locator('[data-ds-answer] .katex').count().then(n => n === 3));
+    const styled = await page.evaluate(() => {
+      const root = document.querySelector('doubt-stack-slot').shadowRoot;
+      const k = root.querySelector('.katex');
+      return { family: getComputedStyle(k).fontFamily, sheets: root.adoptedStyleSheets.length,
+        overflow: getComputedStyle(root.querySelector('.katex-display')).overflowX };
+    });
+    assert.match(styled.family, /KaTeX_Main/); assert.equal(styled.sheets, 2); assert.equal(styled.overflow, 'auto');
+    await altClickText(page, '[data-ds-answer]', 'After the formula', { inShadow: true });
+    await page.keyboard.type('Explain the following sentence.'); await page.keyboard.press('Enter');
+    await waitUntil(() => page.evaluate(() => document.querySelector('doubt-stack-slot')?.shadowRoot?.querySelector('.ds-nested [data-ds-answer]')?.textContent.includes('clear anchor')));
+    const lesson = [...h.coordinator.cache.values()][0];
+    const child = lesson.doubts.find(d => d.parent);
+    assert.equal(child.anchor.quote, 'After the formula we continue reading.');
+    assert.equal(child.anchor.turnId, lesson.doubts.find(d => d.id === child.parent).turns[0].id);
+    assert.equal(child.anchor.textVersion, 'tex-v1');
+    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
+    await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
+    await tab.reload();
+    const recovered = await waitUntil(() => page.evaluate((anchor) => {
+      const root = document.querySelector('doubt-stack-slot')?.shadowRoot; if (!root) return null;
+      const r = DSText.findAnchor(root, anchor); if (!r) return null;
+      return { text: DSText.rangeText(r), turn: r.startContainer.parentElement.closest('[data-ds-answer]').dataset.turnId };
+    }, child.anchor), { label: 'nested math Anchor on reopened parent Turn' });
+    assert.equal(recovered.text, child.anchor.quote); assert.equal(recovered.turn, child.anchor.turnId);
+    assert.deepEqual(h.pageErrors, []);
+  } finally { await h.close(); }
+});
+
+test('math stream handles split code fences, lists, tables, references and surrogate pairs', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage(); const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/article.html');
+    const result = await page.evaluate(() => {
+      const el = document.createElement('div'); document.body.append(el);
+      let text = ''; let first;
+      const chunks = ['A stable $x$ paragraph.\n\n', '- first $y$\n', '- second\n\n',
+        '| A | B |\n| -', '-- | --- |\n| $z$ | ok |\n\n', '`', '``tex\n$x$\n', '```\n\n',
+        '[reference][r]\n\n', 'emoji \ud83d', '\ude00.\n\n', '[r]: https://example.org/\n'];
+      let stable = true;
+      for (const chunk of chunks) {
+        text += chunk; DSAnswer.render(el, text);
+        if (!first) first = el.firstElementChild;
+        stable &&= el.firstElementChild === first;
+      }
+      return { stable, math: el.querySelectorAll('.katex').length,
+        code: el.querySelector('pre code')?.textContent, rows: el.querySelectorAll('tbody tr').length,
+        list: el.querySelectorAll('li').length, link: el.querySelector('a')?.href,
+        rel: el.querySelector('a')?.rel, text: el.textContent };
+    });
+    assert.equal(result.stable, true); assert.equal(result.math, 3);
+    assert.equal(result.code, '$x$\n'); assert.equal(result.rows, 1); assert.equal(result.list, 2);
+    assert.equal(result.link, 'https://example.org/'); assert.equal(result.rel, 'noopener noreferrer');
+    assert.match(result.text, /emoji 😀/);
+  } finally { await h.close(); }
+});
+
+test('host KaTeX snapshots and partial formula selections contain one atomic TeX source', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage(); const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/math-host.html');
+    const captured = await page.evaluate(() => {
+      const formula = document.querySelector('.katex-html .glyph');
+      const r = document.createRange(); r.selectNodeContents(formula);
+      const hit = DSText.anchorFromSelection({ isCollapsed: false, rangeCount: 1, getRangeAt: () => r });
+      const mapped = DSText.findQuote(DSText.pageIndex(document.body), hit.anchor.quote);
+      return { anchor: hit.anchor, recovered: DSText.rangeText(mapped), source: DSSurface.describeAiAnswer(document.querySelector('article'), 0).fullText };
+    });
+    assert.equal(captured.anchor.quote, '$x^2$'); assert.equal(captured.recovered, '$x^2$');
+    assert.equal(captured.anchor.start, 7); assert.equal(captured.anchor.end, 12);
+    assert.equal(captured.source, 'Before $x^2$ after.\nDisplay $$\\frac{a}{b}$$ done.');
+    await altClickText(page, '#math-p', 'after.');
+    const draft = page.locator('doubt-stack-slot textarea[data-input-key="draft"]'); await draft.fill('[ECHO_BLOCKS] Explain host math.'); await draft.press('Enter');
+    await waitUntil(() => [...h.coordinator.cache.values()][0]?.doubts[0]?.turns[0]?.st === 'done');
+    const lesson = [...h.coordinator.cache.values()][0];
+    const answer = JSON.parse(lesson.doubts[0].turns[0].a).blocks.map(b => b.text).join('\n');
+    assert.match(answer, /Before \$x\^2\$ after\./);
+    assert.match(answer, /Display \$\$\\frac\{a\}\{b\}\$\$ done\./);
+    assert.doesNotMatch(answer, /DECORATIVE|DUPLICATE/);
+    // Read through the helper's public reopen boundary, retaining the bound canonical quote.
+    const reopened = await h.coordinator.callHelper('lesson.load', { id: lesson.id });
+    assert.equal(reopened.lesson.doubts[0].anchor.quote, 'Before $x^2$ after.');
+  } finally { await h.close(); }
+});
+
+test('selection ending at a formula boundary keeps exact offsets and canonical trailing context', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage(); const tab = await h.attachTab(page, 1);
+    await tab.goto('/pages/math-host.html');
+    const result = await page.evaluate(() => {
+      const p = document.querySelector('#math-p');
+      const r = document.createRange(); r.setStart(p, 0); r.setEnd(p, 1);
+      return DSText.anchorFromSelection({ isCollapsed: false, rangeCount: 1, getRangeAt: () => r }).anchor;
+    });
+    assert.equal(result.quote, 'Before'); assert.equal(result.start, 0); assert.equal(result.end, 7);
+    assert.match(result.after, /^\$x\^2\$ after\./);
+    assert.doesNotMatch(result.after, /DECORATIVE|DUPLICATE/);
+  } finally { await h.close(); }
+});
+
+test('Trusted Types refusal leaves readable plain answer text without unsafe HTML', async () => {
+  const h = await createOfflineHarness();
+  try {
+    const page = await h.context.newPage();
+    await page.route('**/pages/article.html', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "default-src 'none'; style-src 'none'; script-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'" } });
+    });
+    const tab = await h.attachTab(page, 1); await tab.goto('/pages/article.html');
+    const text = '**Readable** $x^2$ <img src=x onerror="alert(1)">';
+    const result = await page.evaluate(text => {
+      const el = document.createElement('div'); document.body.append(el);
+      DSAnswer.render(el, text, { final: true });
+      return { text: el.textContent, math: el.querySelectorAll('.katex').length, unsafe: el.querySelectorAll('img').length };
+    }, text);
+    assert.equal(result.text, text); assert.equal(result.math, 0); assert.equal(result.unsafe, 0);
+  } finally { await h.close(); }
 });

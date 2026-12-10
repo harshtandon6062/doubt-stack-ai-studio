@@ -75,3 +75,8 @@ node v2/test/e2e-pdf-gdocs.mjs
 
 The live check verifies the PDF redirect to Google's export host, PDF.js rendering,
 and the HTML export. It does not print or check in the Doc's contents or export URLs.
+
+Tutor answers share an incremental Markdown + KaTeX 0.16.11 renderer in the inline
+card, side panel and PDF reader. KaTeX, its styles and fonts are bundled locally.
+See [the rendering interfaces](extension/RENDERING.md) before adding answer, Flag
+or saved-reader views; those interfaces also define canonical TeX Anchor offsets.

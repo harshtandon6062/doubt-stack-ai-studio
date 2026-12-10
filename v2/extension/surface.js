@@ -60,6 +60,7 @@
     for (const bad of clone.querySelectorAll('doubt-stack-slot, doubt-stack-toast, [data-ds-ui], script, style, noscript')) {
       bad.remove();
     }
+    globalThis.DSLogical.replaceMath(clone);
     return String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
   }
 

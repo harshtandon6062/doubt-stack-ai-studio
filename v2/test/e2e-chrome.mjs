@@ -220,6 +220,23 @@ async function run() {
     assert.equal(cspStyles.display, 'flow-root');
     assert.notEqual(cspStyles.bg, 'rgba(0, 0, 0, 0)');
     console.log('✓ Strict CSP Shadow DOM styling passed');
+    if (!useRealClaude) {
+      const draft = page.locator('doubt-stack-slot textarea[data-input-key="draft"]');
+      await draft.fill('[MATH_STREAM] Explain math.'); await draft.press('Enter');
+      await waitUntil(() => page.locator('doubt-stack-slot .katex').count().then(n => n === 3), { label: 'strict-CSP math with actual extension scripts' });
+      const fontStatus = await page.evaluate(async () => {
+        const root = document.querySelector('doubt-stack-slot').shadowRoot;
+        await document.fonts.ready;
+        const family = getComputedStyle(root.querySelector('.katex')).fontFamily;
+        const faces = [...document.fonts].filter(f => f.family.includes('KaTeX'));
+        return { family, strutHeight: parseFloat(getComputedStyle(root.querySelector('.strut')).height), loaded: faces.some(f => f.status === 'loaded'), failed: faces.filter(f => f.status === 'error').map(f => f.family) };
+      });
+      assert.match(fontStatus.family, /KaTeX_Main/);
+      assert.equal(fontStatus.loaded, true, JSON.stringify(fontStatus));
+      assert.deepEqual(fontStatus.failed, []);
+      assert.ok(fontStatus.strutHeight > 0, 'KaTeX inline formula metrics survive strict style CSP');
+      console.log('✓ Strict CSP KaTeX rendering and bundled font loading passed');
+    }
 
     // 3. Clipped container -> automatic fallback to side panel
     await page.goto(`${server.baseUrl}/pages/clipped.html`, { waitUntil: 'load' });
