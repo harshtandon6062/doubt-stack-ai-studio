@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -291,6 +291,7 @@
         }
         return;
       }
+      if (m.type === 'watch' && m.lesson && cache.has(m.lesson.id)) { applyMergedLesson(cache.get(m.lesson.id), m.lesson); broadcastForLesson(m.lesson.id); }
       if (m.type === 'ev') onAnswerEvent(m);
     }
 
@@ -403,7 +404,7 @@
       if (Array.isArray(merged.collapsedLogEntries)) {
         target.collapsedLogEntries = [...new Set([...(target.collapsedLogEntries || []), ...merged.collapsedLogEntries])];
       }
-      for (const key of ['factCheckLevel', 'factCheckUpdatedAt', 'factCheckSetupPending', 'dismissedFlags']) {
+      for (const key of ['factCheckLevel', 'factCheckUpdatedAt', 'factCheckSetupPending', 'dismissedFlags', 'watchScans']) {
         if (merged[key] !== undefined) target[key] = merged[key];
       }
       target.updated = merged.updated || target.updated;
@@ -597,7 +598,7 @@
     async function chooseSetupFactCheck(msg) {
       const tab = tabs.get(msg.tabId);
       const setup = tab && lessonSetups.get(tab.sourceKey);
-      if (!setup || setup.id !== msg.setupId || !['Off', 'Notice', 'Check'].includes(msg.level)) return { ok: false };
+      if (!setup || setup.id !== msg.setupId || !['Off', 'Notice', 'Check', 'Watch'].includes(msg.level)) return { ok: false };
       setup.factCheckLevel = msg.level;
       setup.factCheckDone = true;
       const lesson = await ensureLesson(setup.source, tab.sourceKey);
@@ -1453,6 +1454,7 @@
         factCheckLevel: turn.factCheckLevel || lesson.factCheckLevel || 'Notice',
         doubtLogTokenBudget: Number(state.settings.doubtLogTokenBudget || 70000),
         crossLessonReading: state.settings.crossLessonReading !== false,
+        watchSettings: { ...state.settings },
         question: turn.q,
         source: isBtw ? null : lesson.source,
         snapshotFile: isBtw ? null : (d.snapshotFile || null),
@@ -1730,7 +1732,7 @@
           case 'panel.updateSettings': {
             const prevAlways = !!state.settings.alwaysSidePanel;
             Object.assign(state.settings, msg.settings || {});
-            if (!['Off', 'Notice', 'Check'].includes(state.settings.factCheckLevel)) state.settings.factCheckLevel = 'Notice';
+            if (!['Off', 'Notice', 'Check', 'Watch'].includes(state.settings.factCheckLevel)) state.settings.factCheckLevel = 'Notice';
             await env.saveSettings?.({ ...state.settings });
             if (!prevAlways && state.settings.alwaysSidePanel) {
               // Move active inline drafts to panel seamlessly.
@@ -2063,6 +2065,24 @@
       if (senderTabId == null) return { ok: false };
 
       switch (msg.type) {
+        case 'cs.watchScan': {
+          const tab = tabs.get(senderTabId);
+          const lesson = tab && cacheBySource.get(tab.sourceKey);
+          if (senderFrameId !== 0 || !lesson || lesson.id !== msg.lessonId || lesson.factCheckLevel !== 'Watch') return { ok: false };
+          if (!['article', 'chat', 'pdf'].includes(msg.kind) || (msg.kind === 'pdf' && !sender.reader)) return { ok: false };
+          const text = typeof msg.pageText === 'string' ? msg.pageText : pageTextByTab.get(senderTabId);
+          let snapshotId = sender.reader ? msg.snapshotId : null;
+          if (!snapshotId && text) {
+            const saved = await save(lesson, { sourceText: text });
+            snapshotId = saved.res?.snapshot?.id;
+          }
+          if (!snapshotId) return { ok: false };
+          const res = await call('watch.scan', { lessonId: lesson.id, kind: msg.kind, snapshotId,
+            responseId: msg.responseId, text: msg.text, anchor: msg.anchor, settings: { ...state.settings } });
+          if (res.lesson) applyMergedLesson(lesson, res.lesson);
+          broadcastForLesson(lesson.id);
+          return { ok: true };
+        }
         case 'cs.readingPosition': {
           const tab = tabs.get(senderTabId);
           const lesson = tab && cacheBySource.get(tab.sourceKey);

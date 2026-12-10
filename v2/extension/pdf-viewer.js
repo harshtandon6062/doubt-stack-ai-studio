@@ -33,7 +33,7 @@ async function request(msg) {
 // Reuse the same Anchor, highlight, Shadow DOM card and fallback engine as web pages.
 // All identity and snapshot metadata are attached here, outside exported HTML.
 globalThis.DSReaderRuntime = {
-  root,
+  root, watchKind: format,
   sendMessage(msg) {
     return request({ ...msg, source: { url: source, title: document.title }, url: source,
       pageText: sourceText, snapshotId });

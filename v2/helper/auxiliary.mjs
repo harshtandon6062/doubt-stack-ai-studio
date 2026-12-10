@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 import { claudeArgs, buildClaudeEnv } from './tutor-backend.mjs';
 
-export function runAuxiliary({ claudePath, env = process.env, cwd, systemPrompt, prompt, timeoutMs = 120_000 }) {
+export function runAuxiliary({ claudePath, env = process.env, cwd, systemPrompt, prompt, timeoutMs = 120_000, model = 'haiku' }) {
   return new Promise((resolve, reject) => {
-    const args = claudeArgs({ model: 'haiku', systemPrompt, tools: '', settings: { permissions: { allow: [], deny: [] } } });
+    const args = claudeArgs({ model, systemPrompt, tools: '', settings: { permissions: { allow: [], deny: [] } } });
     const isScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
     const child = spawn(isScript ? process.execPath : (claudePath || 'claude'), isScript ? [claudePath, ...args] : args, {
       cwd, env: buildClaudeEnv(env), stdio: ['pipe', 'pipe', 'pipe'],
