@@ -22,8 +22,8 @@ const includes = (text, quote) => !!normalized(quote) && normalized(text).includ
 // It cannot establish the truth of a citation or calculation; those remain visible for review.
 export function parseFactCheck(text, { lesson, doubt, sourceText = '', level = 'Notice', whole = false } = {}) {
   const raw = String(text || '');
-  const match = /```doubtstack-fact-check\s*\n([\s\S]*?)```/.exec(raw);
-  const clean = raw.replace(/```doubtstack-fact-check[\s\S]*?(?:```|$)/g, '').trim();
+  const match = /^```doubtstack-fact-check[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```[^\S\r\n]*$/m.exec(raw);
+  const clean = raw.replace(/^```doubtstack-fact-check[^\S\r\n]*\r?\n[\s\S]*?(?:\r?\n```[^\S\r\n]*(?=\r?$)|(?![\s\S]))/gm, '').trim();
   if (!match || (level === 'Off' && !whole)) return { text: clean, claims: [] };
   let report;
   try { report = JSON.parse(match[1]); } catch { return { text: clean, claims: [] }; }

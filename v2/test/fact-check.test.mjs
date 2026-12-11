@@ -197,3 +197,19 @@ test('A contradiction against an earlier Tutor Turn stays bound to that Turn aft
     assert.deepEqual(final.factChecks[0].target, { doubtId: 'd1', turnId: 'old' });
   } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Fact-check calculation evidence can contain code fences without dropping claims or leaking JSON', async () => {
+  const { parseFactCheck } = await import('../helper/fact-check.mjs');
+  const { runInNewContext } = await import('node:vm');
+  const code = '```python\nprint(2 + 2)\n```';
+  const report = { sourceRead: true, claims: [{ quote: 'Two plus two is five.', verdict: 'Tutor disagrees', evidence: { kind: 'calculation', code }, right: 'Two plus two is four.' }] };
+  const text = 'Explanation.\n\n```doubtstack-fact-check\n' + JSON.stringify(report) + '\n```\n\nTakeaway: Four.';
+  const parsed = parseFactCheck(text, { sourceText: 'Two plus two is five.' });
+  assert.equal(parsed.claims.length, 1);
+  assert.equal(parsed.claims[0].evidence.code, code);
+  assert.equal(parsed.text, 'Explanation.\n\n\n\nTakeaway: Four.');
+  const scope = {};
+  runInNewContext(fs.readFileSync('v2/extension/fact-check.js', 'utf8'), scope);
+  assert.equal(scope.DSFactCheck.cleanText(text), parsed.text);
+  assert.equal(scope.DSFactCheck.cleanText('Answer.\n```doubtstack-fact-check\n{"partial":"```'), 'Answer.');
+});

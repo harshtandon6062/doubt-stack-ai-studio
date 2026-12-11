@@ -1,7 +1,7 @@
 // Structured verdict views and persistent passage marks. Markdown/math stays in DSAnswer.
 (() => {
   const roots = new Map();
-  const cleanText = text => String(text || '').replace(/```doubtstack-fact-check[\s\S]*?(?:```|$)/g, '').trimEnd();
+  const cleanText = text => String(text || '').replace(/^```doubtstack-fact-check[^\S\r\n]*\r?\n[\s\S]*?(?:\r?\n```[^\S\r\n]*(?=\r?$)|(?![\s\S]))/gm, '').trimEnd();
   const eligible = (lesson, id) => {
     const seen = new Set(); let d = lesson?.doubts?.find(d => d.id === id);
     while (d) {
