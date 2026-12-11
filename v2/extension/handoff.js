@@ -31,10 +31,11 @@
     let text;
     if (flagHash) {
       const owner = lesson.doubts.find(d => available(lesson, d) && d.turns?.some(t => t.factChecks?.some(f => f.quoteHash === flagHash)));
-      const flag = owner?.turns.flatMap(t => t.factChecks || []).find(f => f.quoteHash === flagHash);
+      const flag = owner?.turns.flatMap(t => t.factChecks || []).find(f => f.quoteHash === flagHash)
+        || (lesson.watchScans || []).flatMap(s => s.factChecks || []).find(f => f.quoteHash === flagHash);
       if (!flag || flag.verdict !== 'Tutor disagrees' || lesson.dismissedFlags?.some(f => f.quoteHash === flagHash)) throw new Error('This Flag is no longer available.');
       if (flag.target?.doubtId || flag.target?.turnId) throw new Error('Flags against Tutor answers cannot be sent to chat.');
-      selected = [owner];
+      selected = owner ? [owner] : [];
       const e = flag.evidence;
       const source = e?.kind === 'source' ? e.url : e?.kind === 'calculation' ? 'the calculation' : 'the Source';
       const right = flag.right || e?.quote || e?.quotes?.find(q => oneLine(q) !== oneLine(flag.quote));
@@ -61,7 +62,7 @@
         text += `\n\nMy question: ${questions(d).join('\nFollow-up: ')}`;
       }
     }
-    return { text, doubtUids: selected.map(d => d.uid), doubtId: selected[0].id };
+    return { text, doubtUids: selected.map(d => d.uid), doubtId: selected[0]?.id };
   }
   function createService({ getLesson, getTab, save, broadcast, draftChat, openChatTab, loadOrigins, saveOrigins }) {
     const receipts = new Map(), origins = new Map();

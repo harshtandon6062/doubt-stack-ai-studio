@@ -18,6 +18,17 @@
           sources: flag.evidence?.kind === 'source' ? [{ url: flag.evidence.url, title: 'Cited source' }] : [] });
       }
     }
+    for (const scan of lesson.watchScans || []) for (const flag of scan.factChecks || []) {
+      if (flag.verdict !== 'Tutor disagrees' || dismissed.has(flag.quoteHash)) continue;
+      const doubtId = flag.target?.doubtId || null, turnId = flag.target?.turnId || null;
+      if (doubtId && !eligibleIds.has(doubtId)) continue;
+      const target = (lesson.doubts || []).find(d => d.id === doubtId);
+      flags.set(flag.quoteHash, { ...flag, id: flag.quoteHash, doubtId, turnId,
+        reportedByDoubtId: null, reportedByTurnId: null,
+        snapshotFile: target?.snapshotFile || lesson.snapshots?.find(s => s.id === scan.snapshotId)?.file || null,
+        explanation: flag.right || '',
+        sources: flag.evidence?.kind === 'source' ? [{ url: flag.evidence.url, title: 'Cited source' }] : [] });
+    }
     return [...flags.values()];
   }
   globalThis.DSLessonFlags = { read };
