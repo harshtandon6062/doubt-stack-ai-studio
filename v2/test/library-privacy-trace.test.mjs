@@ -776,6 +776,9 @@ test('Panel UI (offline headless Chromium): @ picker with handles + titles and z
 
     // 1) Cross-Lesson reading Setting is checked by default and toggleable.
     await panel.click('#settings-toggle');
+    assert.equal(await panel.isChecked('#subagents-toggle'), false);
+    await panel.check('#subagents-toggle');
+    await waitUntil(() => coordinator.state.settings.subagents === true, { label: 'subagents enabled' });
     assert.equal(await panel.isChecked('#cross-lesson-reading-toggle'), true, 'Cross-Lesson reading must be on by default');
     await panel.uncheck('#cross-lesson-reading-toggle');
     await waitUntil(() => coordinator.state.settings.crossLessonReading === false, { label: 'setting off' });
@@ -791,6 +794,11 @@ test('Panel UI (offline headless Chromium): @ picker with handles + titles and z
     const drawerText = await panel.locator('[data-library-drawer="1"]').textContent();
     assert.ok(drawerText.includes('@pic-1') && drawerText.includes('Architecture diagram'));
     assert.ok(drawerText.includes('@file-1') && drawerText.includes('Cache notes'));
+
+    assert.equal(await panel.locator('[data-connector-toggle]').count(), 5);
+    assert.equal(await panel.isChecked('[data-connector-toggle="gmail"]'), false);
+    await panel.check('[data-connector-toggle="gmail"]');
+    await waitUntil(() => coordinator.cache.get(lessonId)?.connectors?.includes('gmail'), { label: 'Gmail enabled' });
 
     // 3) @ picker in Follow-up input lists handles + titles with ZERO thumbnails and inserts handle on click.
     const followupTa = panel.locator('textarea[data-input-key^="followup:"]').first();
@@ -853,6 +861,24 @@ test('Panel UI (offline headless Chromium): @ picker with handles + titles and z
     assert.ok(traceText.includes('scratch/ writes') && traceText.includes('scratch/work.txt'), traceText);
     assert.ok(traceText.includes('Blocked network calls') && traceText.includes('https://blocked-ext.example/secret'), traceText);
     assert.ok(traceText.includes('Refs: @pic-1'), traceText);
+
+    // Child approvals remain panel-only after the parent's initial result.
+    const targetDoubt = coordinator.cache.get(lessonId).doubts[0];
+    const childAsk = await coordinator.handleMessage({ type: 'panel.askFollowup', lessonId, doubtId: targetDoubt.id, question: '[BACKGROUND_AGENT]' }, { url: PANEL_ORIGIN_URL });
+    assert.equal(childAsk.ok, true);
+    await approvalCard.waitFor({ state: 'visible' });
+    assert.match(await approvalCard.textContent(), /gmail_read_message/);
+    const pending = [...coordinator.pendingApprovals.values()][0];
+    const forged = await coordinator.handleMessage({ type: 'permission.reply', requestId: pending.requestId, allow: true }, { tab: { id: activeTabId }, url: pageUrl });
+    assert.equal(forged.rejected, true);
+    await approvalCard.locator('[data-action="allow-approval"]').click();
+    await waitUntil(() => targetDoubt.turns.at(-1)?.st === 'done', { label: 'child finished' });
+    const childCard = panel.locator('#doubts-section .card').filter({ hasText: 'Parent answer.' }).first();
+    await childCard.locator('[data-action="toggle-trace"]').last().click();
+    const nested = childCard.locator('[data-trace-tool-id="agent-call"] [data-trace-tool-id="child-read"]');
+    await nested.waitFor({ state: 'visible' });
+    assert.match(await nested.textContent(), /ALLOW.*panel/);
+    assert.ok(!(await nested.textContent()).includes('PRIVATE_MAIL_BODY'));
 
     assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join('; ')}`);
   } finally {

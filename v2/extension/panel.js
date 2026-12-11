@@ -16,6 +16,7 @@
   const tokenBudgetInput = $('token-budget-input');
   const alwaysPanelToggle = $('always-panel-toggle');
   const crossLessonReadingToggle = $('cross-lesson-reading-toggle');
+  const subagentsToggle = $('subagents-toggle');
   const preferencesInput = $('preferences-input');
   const preferencesSaveBtn = $('preferences-save');
   const preferencesStatusEl = $('preferences-status');
@@ -426,13 +427,38 @@
       addSection(`Tool calls (${tr.toolCalls.length})`, (sec) => {
         const list = document.createElement('div');
         list.className = 'trace-list';
+        const rows = new Map();
         for (const tc of tr.toolCalls) {
           const row = document.createElement('div');
           row.className = tc.isError ? 'trace-row trace-row-deny' : 'trace-row';
+          row.dataset.traceToolId = tc.id || '';
+          if (tc.agentId) row.dataset.agentId = tc.agentId;
           const inputText = tc.input ? JSON.stringify(tc.input) : '';
           const resText = tc.result ? ` → ${tc.result.slice(0, 260)}` : '';
-          row.textContent = `${tc.name}(${inputText})${resText}`;
-          list.appendChild(row);
+          const label = document.createElement('div');
+          label.textContent = `${tc.name}(${inputText})${resText}`;
+          row.appendChild(label);
+          for (const decision of (tr.decisions || []).filter(d => d.toolUseId && d.toolUseId === tc.id)) {
+            const line = document.createElement('div');
+            line.textContent = `${decision.decision.toUpperCase()} · ${decision.source} · ${decision.reason || ''}`;
+            row.appendChild(line);
+          }
+          if (tc.id) rows.set(tc.id, row);
+        }
+        // A second pass also handles child events received before their parent row.
+        for (const tc of tr.toolCalls) {
+          const row = rows.get(tc.id);
+          if (!row) continue;
+          const ancestors = new Set([tc.id]);
+          let parent = tc;
+          while (parent?.parentToolUseId && !ancestors.has(parent.parentToolUseId)) {
+            ancestors.add(parent.parentToolUseId);
+            parent = tr.toolCalls.find(t => t.id === parent.parentToolUseId);
+          }
+          const cyclic = parent?.parentToolUseId && ancestors.has(parent.parentToolUseId);
+          const parentRow = !cyclic && rows.get(tc.parentToolUseId);
+          if (parentRow) row.classList.add('trace-child');
+          (parentRow || list).appendChild(row);
         }
         sec.appendChild(list);
       });
@@ -550,6 +576,29 @@
     head.className = 'library-drawer-head';
     head.textContent = `Lesson Library (${items.length}) · Type @ in any box to reference`;
     libraryDrawerEl.appendChild(head);
+
+    const connectorHead = document.createElement('div');
+    connectorHead.className = 'hint';
+    connectorHead.textContent = 'Read-only connectors for this Lesson · each call needs Allow once in this panel. Enabling marks the Lesson private.';
+    libraryDrawerEl.appendChild(connectorHead);
+    for (const [id, title] of [['gmail', 'Gmail'], ['drive', 'Google Drive'], ['calendar', 'Google Calendar'], ['sheets', 'Google Sheets'], ['docs', 'Claude Docs']]) {
+      const label = document.createElement('label');
+      label.className = 'setting-check';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.dataset.connectorToggle = id;
+      toggle.checked = (lesson.connectors || []).includes(id);
+      toggle.addEventListener('change', async () => {
+        toggle.disabled = true;
+        const connectors = new Set(currentPayload?.lesson?.connectors || []);
+        if (toggle.checked) connectors.add(id); else connectors.delete(id);
+        const result = await send({ type: 'panel.setConnectors', lessonId: lesson.id, connectors: [...connectors] });
+        if (!result?.ok) { toggle.checked = !toggle.checked; connectorHead.textContent = result?.error || 'Could not change connectors. Try again.'; }
+        toggle.disabled = false;
+      });
+      label.append(toggle, document.createTextNode(title));
+      libraryDrawerEl.appendChild(label);
+    }
 
     if (!items.length) {
       const empty = document.createElement('div');
@@ -758,7 +807,7 @@
       detail.className = 'approval-detail';
       detail.textContent = a.tool === 'WebFetch'
         ? 'The Tutor wants to fetch this page to answer your doubt:'
-        : `The Tutor wants to run ${a.tool}:`;
+        : `${a.agentId ? 'Verification subagent' : 'The Tutor'} wants to run ${a.tool}:`;
 
       card.append(title, detail);
 
@@ -1343,6 +1392,7 @@
         tokenBudgetInput.value = String(payload.settings.doubtLogTokenBudget || 70000);
       }
       alwaysPanelToggle.checked = !!payload.settings.alwaysSidePanel;
+      if (subagentsToggle) subagentsToggle.checked = payload.settings.subagents === true;
       if (crossLessonReadingToggle) {
         crossLessonReadingToggle.checked = payload.settings.crossLessonReading !== false;
       }
@@ -1656,6 +1706,7 @@
         doubtLogTokenBudget: budgetVal,
         alwaysSidePanel: alwaysPanelToggle.checked,
         crossLessonReading: crossLessonReadingToggle ? crossLessonReadingToggle.checked : true,
+        subagents: subagentsToggle?.checked === true,
       },
     });
   }
@@ -1667,6 +1718,7 @@
   tokenBudgetInput?.addEventListener('change', pushSettings);
   alwaysPanelToggle.addEventListener('change', pushSettings);
   crossLessonReadingToggle?.addEventListener('change', pushSettings);
+  subagentsToggle?.addEventListener('change', pushSettings);
 
   preferencesSaveBtn?.addEventListener('click', async () => {
     preferencesSaveBtn.disabled = true;

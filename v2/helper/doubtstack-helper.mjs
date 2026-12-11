@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore, reconcileInterruptedTurns } from './store.mjs';
-import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS } from './tutor-backend.mjs';
+import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS, normalizeConnectors } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
 import {
   DEFAULT_TOKEN_BUDGET,
@@ -340,6 +340,14 @@ async function handle(msg) {
     }
     case 'lesson.list':
       return send({ type: 'lessons', req: msg.req, lessons: await store.list(msg.limit) });
+    case 'connectors.set': {
+      const connectors = normalizeConnectors(msg.connectors);
+      const { lesson } = await store.updateLesson(msg.lessonId, l => {
+        l.connectors = connectors;
+        if (connectors.length) { l.connectorPrivate = true; l.privacy = 'private'; }
+      });
+      return send({ type: 'lesson', req: msg.req, lesson });
+    }
     case 'library.attach': {
       const { lesson, result: item } = await store.updateLesson(msg.lessonId, (l, dir) =>
         attachLibraryItem({
@@ -462,6 +470,7 @@ async function handle(msg) {
 
       // Snapshot Lesson privacy, cross-Lesson reading setting, @ refs, and readable roots at Turn start
       // so policy never shifts mid-Turn.
+      const connectors = isBtw ? [] : normalizeConnectors(lesson?.connectors);
       const lessonPrivacy = classifyLessonPrivacy(lesson || { source: msg.source });
       const crossLessonReading = msg.crossLessonReading !== undefined ? !!msg.crossLessonReading : true;
       const atReferences = parseAtReferences(msg.question || '');
@@ -647,6 +656,8 @@ async function handle(msg) {
         key,
         cwd,
         tools: isBtw ? BTW_TOOLS : DEFAULT_TOOLS,
+        connectors,
+        subagents: !isBtw && msg.subagents === true,
         settings: toolSettings,
         systemPrompt,
         mode,
@@ -736,6 +747,7 @@ async function handle(msg) {
             name: ev.name,
             input: ev.input,
             parentToolUseId: ev.parentToolUseId || null,
+            agentId: ev.agentId || null,
           });
           const rec = activeState.get(activeKey);
           if (rec) {
@@ -750,6 +762,7 @@ async function handle(msg) {
           const target = ev.input?.url || ev.input?.file_path || ev.input?.path || ev.input?.host || ev.input?.query || '';
           turnTrace?.addDecision({
             requestId: ev.requestId,
+            toolUseId: ev.toolUseId, parentToolUseId: ev.parentToolUseId, agentId: ev.agentId,
             tool: ev.tool,
             target,
             decision: ev.decision,

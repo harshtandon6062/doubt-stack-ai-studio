@@ -1192,3 +1192,5 @@ button:disabled {
 .ds-fact-check pre { white-space: pre-wrap; overflow: auto; }
 .ds-fact-check button, .ds-fact-check-picker select { font: inherit; }
 ::highlight(doubtstack-flags) { background-color: rgba(219, 157, 44, .24); text-decoration: underline wavy #bd7500 1.5px; }
+
+.trace-child { margin-left: 16px; border-left: 2px solid var(--border); padding-left: 10px; }
