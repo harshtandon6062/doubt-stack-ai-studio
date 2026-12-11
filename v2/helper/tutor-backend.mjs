@@ -22,7 +22,7 @@ import {
   stripCacheMarkers,
 } from './prompt.mjs';
 import { prepareSandbox, inspectSandboxHost, normalizeDomain, readDomainDecisions, saveDomainDecision, PACKAGE_DOMAINS, scratchState } from './bash-sandbox.mjs';
-import { stripGitHubTokensFromEnv } from './github.mjs';
+import { buildClaudeEnv } from './claude-env.mjs';
 
 export const DEFAULT_TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
 export const BTW_TOOLS = 'WebSearch,WebFetch';
@@ -88,14 +88,7 @@ export function isCacheMarker400Error(m) {
   return /\b400\b/.test(detail) && /cache[_\s-]?control|cache\s*breakpoint|ephemeral/i.test(detail);
 }
 
-export function buildClaudeEnv(baseEnv = process.env) {
-  return {
-    ...stripGitHubTokensFromEnv(baseEnv),
-    DISABLE_AUTOUPDATER: '1',
-    DISABLE_COMPACT: '1',
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-  };
-}
+export { buildClaudeEnv } from './claude-env.mjs';
 
 export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS, tools = TOOLS, connectors = [], subagents = false } = {}) {
   const resolvedModel = normalizeModel(model);

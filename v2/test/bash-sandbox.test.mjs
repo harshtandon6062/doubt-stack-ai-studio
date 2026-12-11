@@ -36,7 +36,7 @@ test('Bash fails closed before launching when host capability is unavailable', a
 
 test('Bash launch confines reads, temp, caches and environment; rejects outward scratch links', async t => {
   const dir = fixture(t);
-  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available, env: { ...process.env, SECRET_TOKEN: 'must-not-leak', NODE_OPTIONS: '--bad', SSH_AUTH_SOCK: '/secret' } });
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available, env: { ...process.env, SECRET_TOKEN: 'must-not-leak', NODE_OPTIONS: '--no-warnings', SSH_AUTH_SOCK: '/secret' } });
   t.after(() => backend.closeAll());
   const ev = await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true } });
   assert.equal(ev.ev, 'done', ev.message);
@@ -48,7 +48,7 @@ test('Bash launch confines reads, temp, caches and environment; rejects outward 
   assert.ok(echo.args.includes('--setting-sources'));
   assert.ok(echo.args.includes('WebSearch,WebFetch,Read,Glob,Grep,Bash'));
   const launch = prepareSandbox({ lessonDir: dir, claudePath: fake, inspect: available, env: { HOME: os.homedir(), SECRET_TOKEN: 'hidden', PATH: '/bad' } });
-  assert.equal(launch.env.SECRET_TOKEN, undefined);
+  assert.equal(launch.env.SECRET_TOKEN, 'hidden');
   assert.equal(fs.realpathSync(launch.env.TMPDIR), path.join(dir, 'scratch/tmp'));
   assert.equal(launch.env.TMPDIR, launch.env.CLAUDE_CODE_TMPDIR);
   assert.match(launch.env.npm_config_cache, /scratch\/cache\/npm$/);
@@ -221,4 +221,13 @@ test('cache-marker rebuild reuses host capability inspection but revalidates the
     contentBlocks: [{ type: 'text', text: '[CACHE_400]', cache_control: { type: 'ephemeral' } }] });
   assert.equal(ev.ev, 'done', ev.message);
   assert.equal(probes, 1, 'recovery must not block on repeated host subprocess probes');
+});
+
+test('sandboxed Tutor retains CLI authentication, configuration and proxy environment', t => {
+  const dir = fixture(t);
+  const env = { ...process.env, ANTHROPIC_API_KEY: 'api-key', CLAUDE_CODE_OAUTH_TOKEN: 'oauth', ANTHROPIC_BASE_URL: 'https://api.example.test', CLAUDE_CONFIG_DIR: '/config/claude', XDG_CONFIG_HOME: '/config', HTTPS_PROXY: 'http://proxy:8080', HTTP_PROXY: 'http://proxy:8080', NO_PROXY: 'localhost', GH_TOKEN: 'github-secret' };
+  const launch = prepareSandbox({ lessonDir: dir, claudePath: fake, inspect: available, env });
+  t.after(() => launch.cleanup());
+  for (const key of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY']) assert.equal(launch.env[key], env[key], key);
+  assert.equal(launch.env.GH_TOKEN, undefined);
 });

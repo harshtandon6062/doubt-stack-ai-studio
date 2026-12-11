@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { buildClaudeEnv } from './claude-env.mjs';
 import { SECRET_FILE_GLOBS, isWithinDir } from './privacy.mjs';
 
 export const APPARMOR_PROFILE = fs.readFileSync(new URL('./bwrap.apparmor', import.meta.url), 'utf8');
@@ -85,8 +86,7 @@ export function prepareSandbox({ lessonDir, policy = {}, claudePath, env = proce
   const alias = fs.mkdtempSync('/tmp/ds-');
   fs.chmodSync(alias, 0o700);
   fs.symlinkSync(path.join(scratch, 'tmp'), path.join(alias, 't'));
-  const launchEnv = {};
-  for (const key of ['HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TERM']) if (env[key]) launchEnv[key] = env[key];
+  const launchEnv = buildClaudeEnv(env);
   launchEnv.PATH = ['/usr/bin', '/bin', path.dirname(process.execPath)].join(':');
   launchEnv.TMPDIR = launchEnv.CLAUDE_CODE_TMPDIR = path.join(alias, 't');
   for (const [key, name] of Object.entries({ XDG_CACHE_HOME: 'xdg', GOCACHE: 'go', npm_config_cache: 'npm', PIP_CACHE_DIR: 'pip' })) launchEnv[key] = path.join(scratch, 'cache', name);
