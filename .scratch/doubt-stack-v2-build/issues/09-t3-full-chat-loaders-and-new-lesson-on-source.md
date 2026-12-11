@@ -18,6 +18,7 @@
 ## Verification
 
 - `node --test v2/test/chat-sources.test.mjs`: 7 passing checks using the real helper, fake `t3`, read-only fixture SQLite, authenticated local API servers and Chromium.
+- `bash v2/test/run-offline.sh`: 112 passing, 0 failing after merging current `main` (including tickets 12, 14 and 15).
 - Full Chat drafts and later Doubts bind to immutable full snapshots; a huge captured Chat exercises the existing section contents/window path.
-- Topic/Fact-check setup and ticket 15 hand-off tests pass together; ticket 14 is merged from `main`.
+- Topic/Fact-check setup and ticket 15 hand-off tests pass together; tickets 12 and 14 are merged from `main`.
 - Manual checks pending: real T3 extraction with the configured executable/database, signed-in Claude/ChatGPT API compatibility and real Gemini/AI Studio timelines. No personal Chrome profile or thread contents were used in the offline fixtures.
