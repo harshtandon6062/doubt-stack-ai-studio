@@ -305,3 +305,56 @@ test('BR paragraph capture and placement preserve host nodes and other live high
   assert.equal(result.paragraph, 'Second email paragraph.');
   assert.equal(result.placed, true);
 });
+
+test('a scroll burst paints Flags once per frame', async t => {
+  const { page } = await browserFixture(t);
+  await installContent(page, { id: 'lesson', doubts: [doubt('d1', null, 1, 'First email paragraph.')] });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const paints = await page.evaluate(async () => {
+    let paints = 0;
+    const paint = DSFactCheck.paint;
+    DSFactCheck.paint = (root, ...args) => { if (root === document.body) paints++; return paint(root, ...args); };
+    for (let i = 0; i < 30; i++) document.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return paints;
+  });
+  assert.equal(paints, 1);
+});
+
+test('Flags share one page text index across paints and invalidate it after host mutations', async t => {
+  const { page } = await browserFixture(t);
+  await page.addScriptTag({ path: path.join(EXT_DIR, 'fact-check.js') });
+  const result = await page.evaluate(async () => {
+    let builds = 0;
+    const units = DSLogical.units;
+    DSLogical.units = (root, ...args) => { if (root === document.body) builds++; return units(root, ...args); };
+    const claims = ['First email paragraph.', 'Second email paragraph.', 'Signature.'].map((quote, i) => ({ quote, quoteHash: String(i), target: {}, verdict: 'Tutor disagrees' }));
+    const lesson = { doubts: [{ id: 'd1', status: 'active', turns: [{ factChecks: claims }] }] };
+    DSFactCheck.paint(document.body, lesson, { source: true });
+    DSFactCheck.paint(document.body, lesson, { source: true });
+    const initial = builds;
+    document.querySelector('#email').firstChild.data = 'Changed email paragraph.';
+    // Mutation invalidation must also work before observer callbacks are delivered.
+    const changed = DSText.findAnchor(document.body, { quote: 'Changed email paragraph.' });
+    return { initial, after: builds, changed: changed?.toString() };
+  });
+  assert.equal(result.initial, 1);
+  assert.equal(result.after, 2);
+  assert.equal(result.changed, 'Changed email paragraph.');
+});
+
+test('ordinary text ticks do not schedule full reanchoring and Source extraction', async t => {
+  const { page } = await browserFixture(t);
+  await installContent(page, { id: 'lesson', doubts: [doubt('d1', null, 1, 'First email paragraph.')] });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    globalThis.reanchorScans = 0;
+    const find = DSSurface.findAiAnswerElements;
+    DSSurface.findAiAnswerElements = (...args) => { reanchorScans++; return find(...args); };
+  });
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(i => document.querySelector('#reading-position').firstChild.data = `Clock tick ${i}`, i);
+    await page.waitForTimeout(160);
+  }
+  assert.equal(await page.evaluate(() => reanchorScans), 0);
+});

@@ -46,6 +46,7 @@
   let returnToDoubt = null;
   let toastHost = null;
   let internalDomOp = 0;
+  let flagPaintPending = false;
 
   function passageKeyOf(anchor) {
     if (!anchor) return 'unknown';
@@ -616,11 +617,18 @@
     reportReadingOrder();
   }
 
-  function syncMountedCardsBody() {
+  function scheduleFlagPaint() {
+    if (flagPaintPending) return;
+    flagPaintPending = true;
     requestAnimationFrame(() => {
+      flagPaintPending = false;
       globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true, onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
       for (const entry of mountedCards.values()) if (entry.host.shadowRoot) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson, { onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
     });
+  }
+
+  function syncMountedCardsBody() {
+    scheduleFlagPaint();
     const payload = currentPayload;
     if (!payload) {
       clearAllMounted();
@@ -879,7 +887,9 @@
       let removedCheckNeeded = false;
       let otherMutation = false;
       for (const r of records) {
-        if (r.target?.closest?.('[data-ds-ui], doubt-stack-watch, doubt-stack-slot')) continue;
+        const target = r.target?.nodeType === 3 ? r.target.parentElement : r.target;
+        if (target?.closest?.('[data-ds-ui], doubt-stack-watch, doubt-stack-slot')) continue;
+        if (r.type === 'characterData') { scheduleWatch(); continue; }
         if (r.type !== 'childList') { otherMutation = true; continue; }
         for (const n of r.removedNodes) {
           if (n.nodeType === 1 && (n.tagName === 'DOUBT-STACK-SLOT' || n.querySelector?.('doubt-stack-slot'))) {
@@ -1196,10 +1206,7 @@
   let readingScrollTimer;
   document.addEventListener('scroll', () => {
     scheduleWatch();
-    requestAnimationFrame(() => {
-      globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true, onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
-      for (const entry of mountedCards.values()) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson, { onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
-    });
+    scheduleFlagPaint();
     clearTimeout(readingScrollTimer);
     readingScrollTimer = setTimeout(() => {
       const closest = [...anchorRanges].filter(([,rec]) => rec.block?.isConnected).sort((a,b) => Math.abs(a[1].block.getBoundingClientRect().top - innerHeight * .35) - Math.abs(b[1].block.getBoundingClientRect().top - innerHeight * .35))[0];

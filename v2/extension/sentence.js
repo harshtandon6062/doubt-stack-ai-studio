@@ -266,7 +266,25 @@
   }
 
   // ---- finding a saved quote again (re-renders, virtualized rows, Shadow DOM answers) ----
+  const pageIndexes = new WeakMap();
+  function indexMutation(records) {
+    const ui = node => (node.nodeType === 1 ? node : node.parentElement)?.closest?.('doubt-stack-slot,doubt-stack-toast,doubt-stack-watch,[data-ds-ui]');
+    return records.some(r => !ui(r.target) && (r.type !== 'childList' || [...r.addedNodes, ...r.removedNodes].some(n => !ui(n))));
+  }
   function pageIndex(rootEl) {
+    const root = rootEl || document.body;
+    if (!root) return { nodes: [], text: '', mapNode: [], mapOff: [] };
+    let cached = pageIndexes.get(root);
+    if (!cached) {
+      cached = { index: null, observer: new MutationObserver(records => { if (indexMutation(records)) cached.index = null; }) };
+      cached.observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+      pageIndexes.set(root, cached);
+    }
+    if (indexMutation(cached.observer.takeRecords())) cached.index = null;
+    if (!cached.index) cached.index = buildPageIndex(root);
+    return cached.index;
+  }
+  function buildPageIndex(rootEl) {
     const nodes = [];
     const root = rootEl || document.body;
     if (!root) return { nodes, text: '', mapNode: [], mapOff: [] };
