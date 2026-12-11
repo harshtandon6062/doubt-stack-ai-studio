@@ -189,6 +189,20 @@
     document.addEventListener('keydown', keyboard, true);
     return { track, keyboard };
   }
-  try { const sheet = new CSSStyleSheet(); sheet.replaceSync(css + '\nhtml,body { overflow-anchor:none }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; } catch {}
+  try {
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(css);
+    const anchoring = new CSSStyleSheet(); anchoring.replaceSync('html,body { overflow-anchor:none }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const updateAnchoring = () => {
+      const mounted = !!document.querySelector('doubt-stack-slot');
+      const adopted = document.adoptedStyleSheets.includes(anchoring);
+      if (mounted && !adopted) document.adoptedStyleSheets = [...document.adoptedStyleSheets, anchoring];
+      if (!mounted && adopted) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== anchoring);
+    };
+    new MutationObserver(records => {
+      if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches('doubt-stack-slot') || n.querySelector('doubt-stack-slot'))))) updateAnchoring();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    updateAnchoring();
+  } catch {}
   globalThis.DSReading = { stable, rootOf, bounds, place, end, pulse, decorate, install, css, colors };
 })();

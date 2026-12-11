@@ -252,3 +252,14 @@ test('Got it returns its chip to 20 percent and highlights the next parent parag
   await page.evaluate(() => deliver({type:'ds.sourceEnd'}));
   assert.ok(await page.locator('#reading-position').evaluate((el) => Math.abs(el.getBoundingClientRect().bottom - innerHeight + 24) < 2));
 });
+
+test('host scroll anchoring is disabled only while an inline card or draft is mounted', async t => {
+  const { page } = await browserFixture(t);
+  await page.addScriptTag({ path: path.join(EXT_DIR, 'scroll-stability.js') });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowAnchor), 'auto');
+  await installContent(page, { id: 'lesson', doubts: [doubt('d1', null, 1, 'First email paragraph.')] });
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).overflowAnchor === 'none');
+  await page.evaluate(() => { fixturePayload.lesson.doubts = []; deliver({ type: 'ds.tabState', payload: fixturePayload }); });
+  await page.waitForFunction(() => !document.querySelector('doubt-stack-slot'));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowAnchor), 'auto');
+});
