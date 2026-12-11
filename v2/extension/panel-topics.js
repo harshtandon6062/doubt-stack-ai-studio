@@ -91,7 +91,25 @@
         list.append(row);
       }
     }
+    let switcherSignature = '';
+    const sourceRow = document.createElement('label'); sourceRow.id = 'source-lessons-row';
+    sourceRow.className = 'lesson-topic-row'; sourceRow.append(text('span', 'Lessons on this Source'));
+    const sourceSelect = document.createElement('select'); sourceSelect.id = 'source-lessons'; sourceSelect.setAttribute('aria-label', 'Lessons on this Source');
+    sourceSelect.onchange = () => void request({ type: 'panel.selectSourceLesson', tabId: getTabId(), lessonId: sourceSelect.value });
+    sourceRow.append(sourceSelect); $('lesson-topic-row').before(sourceRow);
     function update(payload) {
+      const entries = payload?.sourceLessons || [];
+      sourceRow.hidden = entries.length < 2;
+      const switchKey = JSON.stringify([entries, payload?.lesson?.id]);
+      if (switchKey !== switcherSignature && document.activeElement !== sourceSelect) {
+        switcherSignature = switchKey; sourceSelect.textContent = '';
+        for (const lesson of entries) {
+          const date = new Date(lesson.created || lesson.updated);
+          const label = Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Saved Lesson';
+          sourceSelect.append(new Option(`${label} · ${lesson.title}`, lesson.id));
+        }
+        sourceSelect.value = payload?.lesson?.id || '';
+      }
       if (Array.isArray(payload?.topics)) setTopics(payload.topics);
       const setup = payload?.lessonSetup;
       const field = $('setup-topic-field'); field.hidden = !setup || setup.done || setup.visible === false;

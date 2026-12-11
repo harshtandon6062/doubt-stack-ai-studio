@@ -29,6 +29,7 @@
         "scroll-stability.js",
         "shadow-card.js",
         "picture-capture.js",
+        "chat-sources.js",
         "content.js"
       ],
       "css": ["content.css"],

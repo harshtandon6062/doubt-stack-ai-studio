@@ -532,8 +532,20 @@ export function createStore(root) {
         url: opts.url || lesson.source?.url || '',
         title: opts.title || lesson.source?.title || '',
         bytes: Buffer.byteLength(sourceText, 'utf8'),
+        ...(opts.citations?.length ? { citations: [...new Set(opts.citations)] } : {}),
+        ...(opts.captureKind ? { captureKind: opts.captureKind } : {}),
+        ...(opts.sourcePictures?.length ? { pictures: opts.sourcePictures.map(p => {
+          const picture = (lesson.library || []).find(i => i.kind === 'picture' && i.sourceUrl === p.url);
+          return { url: p.url, alt: p.alt || '', ...(picture ? { file: picture.path, handle: picture.handle } : {}) };
+        }) } : {}),
         ...(assetRel ? { assetFile: assetRel, assetType: asset.type } : {}),
       });
+    }
+
+    if (opts.captureKind) lesson.snapshots.find(s => s.id === snapId).captureKind = opts.captureKind;
+    if (opts.citations?.length) {
+      const saved = lesson.snapshots.find(s => s.id === snapId);
+      saved.citations = [...new Set([...(saved.citations || []), ...opts.citations])];
     }
 
     if (asset) lesson.readerSnapshots = { ...lesson.readerSnapshots, [asset.type]: snapId };
@@ -632,6 +644,7 @@ export function createStore(root) {
           id: l.id,
           title: l.title,
           url: l.source?.url,
+          created: l.created || l.source?.firstCaptured || l.updated,
           updated: l.updated,
           doubts: activeCount,
           topicId: l.topicId || null,

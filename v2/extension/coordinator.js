@@ -131,6 +131,7 @@
     };
 
     const cache = new Map();                // lessonId -> Lesson
+    const sourceLessons = new Map();       // sourceKey -> newest-created-first Lesson summaries
     const cacheBySource = new Map();        // sourceKey -> Lesson
     const loadErrorBySource = new Map();    // sourceKey -> { sourceKey, url, message, code }
     const recoveredBySource = new Map();    // sourceKey -> boolean
@@ -142,6 +143,9 @@
     const askingDoubts = new Set();         // `${lessonId}/${doubtUidOrId}`
 
     const tabs = new Map();                 // tabId -> { id, windowId, url, title, sourceKey }
+    const sourceWarningBySource = new Map();
+    const pagePicturesByTab = new Map();
+    const newLessonInFlight = new Set();
     const pageTextByTab = new Map();        // tabId -> string (latest captured Source text)
     const aiAnswersByTab = new Map();       // tabId -> Array<{ answerId, answerIndex, label, excerpt, fullText }>
     const draftsByTab = new Map();          // tabId -> draft
@@ -381,7 +385,7 @@
       }));
     }
 
-    function registerLesson(lesson) {
+    function registerLesson(lesson, { selectSource = true } = {}) {
       if (!lesson) return null;
       for (const d of lesson.doubts || []) {
         if (!d.uid) d.uid = crypto.randomUUID();
@@ -391,7 +395,7 @@
         }
       }
       cache.set(lesson.id, lesson);
-      if (lesson.source?.url) cacheBySource.set(normUrl(lesson.source.url), lesson);
+      if (selectSource && lesson.source?.url) cacheBySource.set(normUrl(lesson.source.url), lesson);
       return lesson;
     }
 
@@ -510,6 +514,15 @@
       return target;
     }
 
+    function rememberSourceLesson(lesson) {
+      if (!lesson?.source?.url) return;
+      const sk = normUrl(lesson.source.url);
+      const entries = (sourceLessons.get(sk) || []).filter(l => l.id !== lesson.id);
+      entries.push({ id: lesson.id, title: lesson.title, url: lesson.source.url, created: lesson.created, updated: lesson.updated });
+      entries.sort((a, b) => String(b.created).localeCompare(String(a.created)) || b.id.localeCompare(a.id));
+      sourceLessons.set(sk, entries);
+    }
+
     function save(lesson, opts = {}) {
       if (!lesson) return Promise.resolve({ ok: false, error: new Error('No lesson') });
       const prev = saveChains.get(lesson.id) || Promise.resolve();
@@ -518,13 +531,16 @@
           lesson,
           sourceText: typeof opts.sourceText === 'string' ? opts.sourceText : null,
           sourceAsset: opts.sourceAsset || null,
+          sourcePictures: opts.sourceText ? (opts.sourcePictures || []) : [],
           forDoubtUid: opts.forDoubtUid || null,
           forDoubtId: opts.forDoubtId || null,
           snapshotUrl: opts.snapshotUrl || lesson.source?.url || null,
           snapshotTitle: opts.snapshotTitle || lesson.source?.title || null,
         });
+        if (res.warning) sourceWarningBySource.set(normUrl(lesson.source?.url), res.warning);
         if (res.lesson) {
           applyMergedLesson(lesson, res.lesson, res.idRemap || {});
+          rememberSourceLesson(lesson);
         }
         return { ok: true, res };
       });
@@ -570,7 +586,8 @@
       }
       const p = (async () => {
         try {
-          const r = await call('lesson.find', { url });
+          const [r, listing] = await Promise.all([call('lesson.find', { url }), call('lesson.forSource', { url })]);
+          sourceLessons.set(sk, listing.lessons || []);
           loadErrorBySource.delete(sk);
           recoveredBySource.set(sk, !!r.recoveredFromBackup);
           let l = r.lesson;
@@ -821,6 +838,8 @@
       const base = {
         tab,
         lesson,
+        sourceLessons: sourceLessons.get(sk) || [],
+        sourceCaptureWarning: sourceWarningBySource.get(sk) || null,
         lessonSetup: lessonSetups.has(sk) ? { ...lessonSetups.get(sk), source: undefined } : null,
         topics: topicOptions,
         draft: validDraft,
@@ -919,7 +938,8 @@
         source: { ...opts.source, url: canonicalPageUrl, title: canonicalTitle },
         sourceKey: sk,
         sourceText: typeof opts.pageText === 'string' ? opts.pageText : (pageTextByTab.get(tabId) || ''),
-        snapshotId: opts.snapshotId || null,
+        sourcePictures: opts.sourcePictures || pagePicturesByTab.get(tabId) || [],
+        snapshotId: opts.snapshotId || (!opts.parentId ? [...(cacheBySource.get(sk)?.snapshots || [])].reverse().find(s => ['chat-full', 't3-full'].includes(s.captureKind))?.id : null) || null,
         text: typeof opts.text === 'string' ? opts.text : '',
         caret: null,
         kind: inheritedBtw ? 'btw' : 'normal',
@@ -940,6 +960,15 @@
     }
 
     async function finishWholeCapture(msg, opts) {
+      const tab = tabs.get(msg.tabId);
+      if (!opts.parentId && !Array.isArray(msg.sourcePictures) && /^https:\/\/(gemini|aistudio)\.google\.com\//.test(tab?.url || '') && env.captureLazySource) {
+        const capture = await env.captureLazySource(msg.tabId);
+        if (capture?.text) {
+          opts.pageText = capture.text + '\n\n' + (capture.pictures || []).map(p => `[Picture: ${p.alt || 'Source picture'}] ${p.url}`).join('\n');
+          opts.sourcePictures = capture.pictures || [];
+          pageTextByTab.set(msg.tabId, opts.pageText); pagePicturesByTab.set(msg.tabId, opts.sourcePictures);
+        }
+      }
       if (!opts.parentId) await prepareHandoffOrigin(msg.tabId, opts.source?.url);
       const result = await createDraftForTab(msg.tabId, opts);
       if (!result.ok || !msg.type.includes('checkWhole')) return result;
@@ -1026,6 +1055,7 @@
       await askTurn(lesson, d, qText, {
         mode,
         sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
+        sourcePictures: draft.sourcePictures,
         snapshotUrl: draft.source?.url || lesson.source?.url,
         snapshotTitle: draft.source?.title || lesson.source?.title,
       });
@@ -1098,6 +1128,7 @@
       try {
         await save(lesson, {
           sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
+          sourcePictures: draft.sourcePictures,
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: draft.source?.url || lesson.source?.url,
@@ -1188,6 +1219,7 @@
       return askTurn(lesson, d, qText, {
         mode,
         sourceText: fallbackSourceText,
+        sourcePictures: pagePicturesByTab.get(tabId) || [],
         snapshotUrl: lesson.source?.url,
         snapshotTitle: lesson.source?.title,
       });
@@ -1367,6 +1399,7 @@
       const needSourceCapture = !latestSnap && tabId != null && pageTextByTab.get(tabId);
       await save(lesson, {
         sourceText: needSourceCapture ? pageTextByTab.get(tabId) : null,
+        sourcePictures: pagePicturesByTab.get(tabId) || [],
         forDoubtUid: target.uid,
         forDoubtId: target.id,
         snapshotUrl: lesson.source?.url,
@@ -1454,6 +1487,7 @@
       try {
         const saved = await save(lesson, {
           sourceText: isBtw ? null : opts.sourceText,
+          sourcePictures: opts.sourcePictures || [],
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: opts.snapshotUrl,
@@ -1624,6 +1658,7 @@
       void handoff?.removeTab(tabId).catch(() => {});
       tabs.delete(tabId);
       pageTextByTab.delete(tabId);
+      pagePicturesByTab.delete(tabId);
       aiAnswersByTab.delete(tabId);
       readingByTab.delete(tabId);
       draftsByTab.delete(tabId);
@@ -1806,14 +1841,67 @@
           case 'panel.newLessonOnSource': {
             const tab = tabs.get(msg.tabId);
             const parent = cache.get(msg.fromLessonId) || cacheBySource.get(tab?.sourceKey);
-            if (!tab || !parent || normUrl(parent.source?.url) !== tab.sourceKey) return { ok: false };
+            if (!tab || !parent || newLessonInFlight.has(tab.sourceKey) || cacheBySource.get(tab.sourceKey)?.id !== parent.id || normUrl(parent.source?.url) !== tab.sourceKey) return { ok: false };
+            newLessonInFlight.add(tab.sourceKey);
+            try {
+              await save(parent);
+              lessonSetups.delete(tab.sourceKey);
+              cacheBySource.delete(tab.sourceKey);
+              draftsByTab.delete(msg.tabId);
+              beginLessonSetup({ ...parent.source, title: tab.title }, tab.sourceKey,
+                { forceNew: true, inherited: true, topicId: parent.topicId });
+              const lesson = await ensureLesson({ ...parent.source, title: tab.title }, tab.sourceKey);
+              await save(lesson);
+              broadcastTab(msg.tabId); broadcastPanels(msg.tabId);
+              return { ok: true, lessonId: lesson.id };
+            } finally { newLessonInFlight.delete(tab.sourceKey); }
+          }
+          case 'panel.selectSourceLesson': {
+            const tab = tabs.get(msg.tabId);
+            if (!tab) return { ok: false };
+            const result = await call('lesson.load', { id: msg.lessonId });
+            if (!result.lesson || normUrl(result.lesson.source?.url) !== tab.sourceKey) return { ok: false };
+            const old = cacheBySource.get(tab.sourceKey);
+            if (old) await save(old);
+            const lesson = cache.get(result.lesson.id);
+            if (lesson) applyMergedLesson(lesson, result.lesson);
+            else cache.set(result.lesson.id, result.lesson);
+            cacheBySource.set(tab.sourceKey, lesson || result.lesson);
             lessonSetups.delete(tab.sourceKey);
-            cacheBySource.delete(tab.sourceKey);
-            draftsByTab.delete(msg.tabId);
-            beginLessonSetup({ ...parent.source, title: tab.title }, tab.sourceKey,
-              { forceNew: true, inherited: true, topicId: parent.topicId });
-            broadcastTab(msg.tabId); broadcastPanels(msg.tabId);
-            return { ok: true };
+            for (const [id, t] of tabs) if (t.sourceKey === tab.sourceKey) { draftsByTab.delete(id); broadcastTab(id); }
+            broadcastPanels();
+            return { ok: true, lessonId: result.lesson.id };
+          }
+          case 'panel.loadFullChat':
+          case 'panel.addAnotherChat': {
+            const tab = tabs.get(msg.tabId);
+            if (!tab) return { ok: false };
+            const sk = tab.sourceKey;
+            try {
+              const lesson = await ensureLesson({ url: tab.url, title: tab.title }, sk);
+              await save(lesson);
+              const additional = msg.type === 'panel.addAnotherChat';
+              let result;
+              if (!additional && /^(?:https?:\/\/)app\.t3\.codes\//.test(tab.url)) {
+                result = await call('chat.captureT3', { lessonId: lesson.id });
+                if (tabs.get(msg.tabId)?.sourceKey === sk) pageTextByTab.set(msg.tabId, result.text);
+              } else {
+                if (!env.captureChat) throw new Error('Reload the extension to enable full Chat capture.');
+                const capture = await env.captureChat(msg.tabId, additional ? msg.url : tab.url);
+                if (!capture?.text) throw new Error('Could not load the Chat. Keep studying the page snapshot.');
+                result = await call('chat.save', { lessonId: lesson.id, capture, additional });
+                if (!additional && tabs.get(msg.tabId)?.sourceKey === sk) pageTextByTab.set(msg.tabId, capture.text);
+              }
+              applyMergedLesson(lesson, result.lesson); rememberSourceLesson(lesson);
+              if (!additional) {
+                const draft = draftsByTab.get(msg.tabId);
+                if (draft && !draft.parentId && draft.sourceKey === sk && cacheBySource.get(sk)?.id === lesson.id) draft.snapshotId = result.snapshot?.id || draft.snapshotId;
+              }
+              // The user may have switched Lessons while the API was running. Only its
+              // originating Lesson receives the capture; no selection is changed here.
+              broadcastForLesson(lesson.id);
+              return { ok: true, warning: result.warning || null, item: result.item || null };
+            } catch (e) { return { ok: false, error: e.message }; }
           }
           case 'panel.listLessons':
             return call('lesson.list', { limit: msg.limit || 12 }).then((r) => ({ ok: true, lessons: r.lessons }), (e) => ({ ok: false, error: e.message }));
@@ -2099,7 +2187,7 @@
               if (r.lesson) {
                 const cached = cache.get(r.lesson.id);
                 if (cached) applyMergedLesson(cached, r.lesson);
-                else registerLesson(r.lesson);
+                else registerLesson(r.lesson, { selectSource: false });
                 broadcastForLesson(r.lesson.id);
               }
               return { ok: true, item: r.item, lesson: r.lesson, privacy: r.privacy };
@@ -2113,7 +2201,7 @@
               if (r.lesson) {
                 const cached = cache.get(r.lesson.id);
                 if (cached) applyMergedLesson(cached, r.lesson);
-                else registerLesson(r.lesson);
+                else registerLesson(r.lesson, { selectSource: false });
                 broadcastForLesson(r.lesson.id);
               }
               return { ok: true, removed: r.removed, lesson: r.lesson, privacy: r.privacy };
@@ -2127,7 +2215,7 @@
               if (r.lesson) {
                 const cached = cache.get(r.lesson.id);
                 if (cached) applyMergedLesson(cached, r.lesson);
-                else registerLesson(r.lesson);
+                else registerLesson(r.lesson, { selectSource: false });
                 broadcastForLesson(r.lesson.id);
               }
               return { ok: true, item: r.item, lesson: r.lesson };
@@ -2188,7 +2276,7 @@
           const text = typeof msg.pageText === 'string' ? msg.pageText : pageTextByTab.get(senderTabId);
           let snapshotId = sender.reader ? msg.snapshotId : null;
           if (!snapshotId && text) {
-            const saved = await save(lesson, { sourceText: text });
+            const saved = await save(lesson, { sourceText: text, sourcePictures: pagePicturesByTab.get(senderTabId) || [] });
             snapshotId = saved.res?.snapshot?.id;
           }
           if (!snapshotId) return { ok: false };
@@ -2261,6 +2349,7 @@
         }
         case 'cs.checkWhole':
         case 'cs.capture': {
+          if (senderFrameId === 0 && Array.isArray(msg.sourcePictures)) pagePicturesByTab.set(senderTabId, msg.sourcePictures);
           // Use the top-level tab URL for nested srcdoc / about:blank frames so artifacts belong to the tab's Lesson.
           const isFallbackFrame = !msg.source?.url || /^about:(srcdoc|blank)/i.test(msg.source.url);
           const canonicalPageUrl = (senderFrameId !== 0 || isFallbackFrame)
@@ -2284,6 +2373,7 @@
             source: { url: canonicalPageUrl, title: canonicalTitle },
             sourceKey: sk,
             pageText: msg.pageText || '',
+            sourcePictures: msg.sourcePictures,
             mode: msg.mode,
             kind: msg.kind,
             surface: msg.surface,

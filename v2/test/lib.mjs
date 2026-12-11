@@ -12,6 +12,7 @@ export const V2_ROOT = path.resolve(HERE, '..');
 export const EXT_DIR = path.join(V2_ROOT, 'extension');
 export const HELPER_JS = path.join(V2_ROOT, 'helper', 'doubtstack-helper.mjs');
 export const FAKE_CLAUDE = path.join(HERE, 'fake-claude.mjs');
+export const FAKE_T3 = path.join(HERE, 'fake-t3.mjs');
 export const FAKE_GH = path.join(HERE, 'fake-gh.mjs');
 export const PAGES_DIR = path.join(HERE, 'pages');
 
@@ -95,7 +96,7 @@ export function findHeadlessChromium() {
 }
 
 // Creates a native-messaging-compatible Port backed by a real doubtstack-helper.mjs OS process.
-export function spawnHelperPort({ dataDir, claudeBin = FAKE_CLAUDE, ghBin = FAKE_GH, extraEnv = {} }) {
+export function spawnHelperPort({ dataDir, claudeBin = FAKE_CLAUDE, ghBin = FAKE_GH, t3Bin = FAKE_T3, extraEnv = {} }) {
   const child = spawn(process.execPath, [HELPER_JS], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: {
@@ -104,6 +105,8 @@ export function spawnHelperPort({ dataDir, claudeBin = FAKE_CLAUDE, ghBin = FAKE
       DOUBTSTACK_DIR: dataDir,
       DOUBTSTACK_DATA: dataDir,
       DOUBTSTACK_CLAUDE_BIN: claudeBin,
+      DOUBTSTACK_T3_BIN: extraEnv.DOUBTSTACK_T3_BIN || t3Bin,
+      DOUBTSTACK_T3_DB: extraEnv.DOUBTSTACK_T3_DB || path.join(dataDir, 'fixture-t3.sqlite'),
       ...(ghBin ? { DOUBTSTACK_GH_BIN: ghBin } : {}),
       DOUBTSTACK_IDLE_MS: String(10 * 60 * 1000),
     },

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { extractT3, saveChatCapture, t3ThreadId } from './chat-sources.mjs';
 import { createWatchScanner } from './watch.mjs';
 import { parseFactCheck } from './fact-check.mjs';
 // Doubt Stack v2 helper: a Chrome native messaging host.
@@ -13,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStore, reconcileInterruptedTurns } from './store.mjs';
+import { createStore, reconcileInterruptedTurns, normalizeSourceUrl } from './store.mjs';
 import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS, normalizeConnectors } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
 import {
@@ -214,6 +215,25 @@ async function handle(msg) {
   switch (msg.type) {
     case 'diagnostics.get':
       return send({ type: 'diagnostics', req: msg.req, ...inspectSandboxHost({ claudePath }) });
+
+    case 'chat.captureT3': {
+      const original = await store.load(msg.lessonId);
+      if (!original) throw new Error('This Lesson is no longer available.');
+      const capture = await extractT3({ url: original.source?.url,
+        t3Path: process.env.DOUBTSTACK_T3_BIN || config.t3Path,
+        dbFile: process.env.DOUBTSTACK_T3_DB || config.t3DbPath, env });
+      const result = await saveChatCapture({ store, lessonId: msg.lessonId, capture: { ...capture, url: original.source.url } });
+      return send({ type: 'chat.captured', req: msg.req, ...result, ...capture });
+    }
+    case 'chat.save': {
+      const result = await saveChatCapture({ store, lessonId: msg.lessonId, capture: msg.capture, additional: !!msg.additional });
+      return send({ type: 'chat.captured', req: msg.req, ...result, warning: msg.capture?.warning || null });
+    }
+    case 'lesson.forSource': {
+      const lessons = (await store.list(Number.MAX_SAFE_INTEGER)).filter(l => normalizeSourceUrl(l.url) === normalizeSourceUrl(msg.url));
+      lessons.sort((a, b) => String(b.created).localeCompare(String(a.created)) || b.id.localeCompare(a.id));
+      return send({ type: 'lessons', req: msg.req, lessons });
+    }
     case 'revision.get':
       return send({ type: 'revision', req: msg.req, ...await revision.get(msg) });
     case 'revision.write':
@@ -315,20 +335,41 @@ async function handle(msg) {
     case 'lesson.readerAsset':
       return send({ type: 'reader.asset', req: msg.req, asset: await store.readReaderAsset(msg.id, msg.format) });
     case 'lesson.save': {
+      let captureKind = null, warning = null;
+      if (typeof msg.sourceText === 'string' && msg.sourceText && t3ThreadId(msg.lesson?.source?.url)) {
+        try {
+          const capture = await extractT3({ url: msg.lesson.source.url,
+            t3Path: process.env.DOUBTSTACK_T3_BIN || config.t3Path,
+            dbFile: process.env.DOUBTSTACK_T3_DB || config.t3DbPath, env });
+          msg.sourceText = capture.text; warning = capture.warning; captureKind = 't3-full';
+        } catch { warning = 'T3 extraction is unavailable. Saved the page snapshot; configure t3Path or try Load the full chat later.'; }
+      }
       const res = await topics.withRegistryLock(() => store.saveWithResult(msg.lesson, msg.sourceText, {
         sourceAsset: msg.sourceAsset,
         forDoubtUid: msg.forDoubtUid,
         forDoubtId: msg.forDoubtId,
         url: msg.snapshotUrl,
         title: msg.snapshotTitle,
+        citations: msg.citations,
+        captureKind,
+        sourcePictures: msg.sourcePictures,
         prepare: async (disk, incoming, dir) => {
           await topics.prepareLesson(disk, incoming);
           await pictures.persistPendingPictures(incoming, disk, dir);
+          if (Array.isArray(msg.sourcePictures)) {
+            incoming.library = [...(disk?.library || []), ...(incoming.library || []).filter(i => !(disk?.library || []).some(d => d.handle === i.handle))];
+            for (const picture of msg.sourcePictures) {
+              if (!/^data:image\/png;base64,/.test(picture.dataUrl || '') || incoming.library.some(i => i.kind === 'picture' && i.sourceUrl === picture.url)) continue;
+              const entry = await attachLibraryItem({ lesson: incoming, lessonDir: dir, item: { kind: 'picture', title: picture.alt || 'Source picture', dataBase64: picture.dataUrl.split(',')[1], ext: 'png' } });
+              entry.sourceUrl = picture.url;
+            }
+          }
         },
       }));
       return send({
         type: 'saved',
         req: msg.req,
+        warning,
         id: res.lesson.id,
         dir: res.dir,
         lesson: res.lesson,
@@ -512,6 +553,7 @@ async function handle(msg) {
         isBtw,
       });
       const chatCitations = [
+        ...(lesson?.snapshots || []).flatMap(s => s.citations || []),
         ...(Array.isArray(lesson?.source?.citations) ? lesson.source.citations : []),
         ...(Array.isArray(msg.source?.citations) ? msg.source.citations : []),
         ...(Array.isArray(lesson?.chatCitations) ? lesson.chatCitations : []),

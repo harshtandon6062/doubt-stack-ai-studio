@@ -59,7 +59,18 @@
     return `passage:${q}||${pre}||${suf}`;
   }
 
+  let lazyCapture = null;
   function send(msg) {
+    if (window === window.top && msg.type === 'cs.capture' && !msg.parentId &&
+        globalThis.DSChatSources?.platformFor(location.href) === 'lazy') {
+      lazyCapture ||= DSChatSources.captureLazy({ extractText: extractPageText }).finally(() => { lazyCapture = null; });
+      const capturedUrl = location.href;
+      return lazyCapture.then(capture => {
+        if (location.href !== capturedUrl) return null;
+        const pictures = capture.pictures.map(p => `[Picture: ${p.alt || 'Source picture'}] ${p.url}`).join('\n');
+        return runtime.sendMessage({ ...msg, pageText: capture.text + (pictures ? '\n\n' + pictures : ''), sourcePictures: capture.pictures });
+      }).catch(() => runtime.sendMessage(msg).catch(() => null));
+    }
     try {
       return runtime.sendMessage(msg).catch(() => null);
     } catch {

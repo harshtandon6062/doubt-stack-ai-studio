@@ -294,6 +294,61 @@ DOUBTSTACK_LIVE_SANDBOX=1 DOUBTSTACK_CLAUDE_BIN=/absolute/path/to/pinned/claude 
 This uses the existing Claude subscription and makes one real test Turn. It
 reads no real secret files, runs no root actions and never modifies AppArmor.
 
+## Full Chat capture and multiple Lessons
+
+On Claude and ChatGPT, **Load the full chat** explicitly reads the conversation
+API with that site's existing browser login. Opening the panel never fetches the
+conversation. The saved copy includes all returned branches, tool and connector
+outputs, extracted document fields and citation URLs. ChatGPT text-document file
+pointers are downloaded during that same explicit action; files without readable
+text are named in a visible warning. **Add another chat** accepts a Claude or
+ChatGPT conversation URL and saves it under the current Lesson's `chats/` library.
+A different site's login is used in an existing tab, or a temporary inactive tab
+that closes after capture. Session tokens and signed download URLs are not saved.
+
+T3 Sources use the helper's read-only `thread show … --json` command and read-only
+SQLite history when a Source snapshot is saved. The default executable lookup is
+`~/.t3/bin/t3`, then `t3` on PATH; set `t3Path` / `t3DbPath` in the helper config or
+`DOUBTSTACK_T3_BIN` / `DOUBTSTACK_T3_DB` to override them. Both `turn_items` and
+`orchestration_v2_projection_turn_items` schemas are recognized. SQLite support
+uses Node 22's built-in reader. Missing/schema-changed history keeps CLI text;
+a missing CLI keeps the ordinary page snapshot with a warning. No project folder
+is attached by extraction. Gemini and AI Studio captures first load earlier turns
+by scrolling their timeline to the top, collect text and pictures, then restore
+the reading position. Saved picture bytes appear in the Lesson library; any
+unavailable cross-origin picture retains its URL and alt text.
+
+**New Lesson on this Source** saves a fresh Lesson immediately. It reuses the
+Topic/Fact-check setup card and inherits the currently selected Lesson's Topic.
+The compact **Lessons on this Source** selector lists all study passes by creation
+date, newest first. A helper/worker restart defaults to the newest created Lesson,
+even if an older Lesson was updated more recently. Switching never deletes a
+previous Lesson or creates a duplicate. Selection is shared by live tabs on the
+same normalized Source; saved-reader tabs always retain their exact Lesson ID.
+
+Integration contract for new-Chat hand-offs: `panel.newLessonOnSource` takes
+`{tabId, fromLessonId}` and returns `{ok, lessonId}`. Stale/repeated actions are
+rejected. `panel.selectSourceLesson` takes `{tabId, lessonId}`, verifies exact
+Source identity, clears live unsent drafts and selects that saved Lesson.
+`payload.sourceLessons` is the date-ordered list of `{id,title,url,created,updated}`.
+`panel.prepareLessonFromOrigin` and ticket 15's correlated origin-token path keep
+their existing Topic/backlink behavior; `forceNew` setup takes precedence over
+Source lookup until it is bound to its own Lesson. Loading unrelated saved readers
+or library metadata does not select another Source Lesson.
+
+Explicitly loaded full Chats are ordinary immutable Source snapshots marked with
+`captureKind: 'chat-full'` (or `'t3-full'`) and `citations: string[]`. New source
+Doubts bind to that full copy, including a draft already open when loading finishes;
+earlier Doubts keep their original copy. Huge captures flow through the existing
+`helper/sections.mjs` contents and section-window path. Citation metadata feeds
+private-Lesson WebFetch rules. Reopening or streaming a page never syncs its Chat.
+
+`node --test v2/test/chat-sources.test.mjs` exercises the real helper with fake T3,
+fixture SQLite and local authenticated conversation servers, plus Chromium lazy
+loading, explicit panel actions, Lesson switching and huge-Chat windowing. Real
+T3 extraction and authenticated live-site API checks remain manual installation
+checks; no personal threads or Chrome profiles are used by the offline suite.
+
 ## Read-only connectors and verification subagents
 
 Open the side panel's **Library** drawer to enable Gmail, Google Drive, Google

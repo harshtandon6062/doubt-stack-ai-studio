@@ -2,7 +2,7 @@
 // Holds the authoritative DSCoordinator (native messaging port, Lesson cache, drafts,
 // fallback routing, and strict extension-owned approval gate).
 // Calls sidePanel.open() synchronously inside user-gesture handlers before any await.
-importScripts('source-url.js', 'handoff.js', 'coordinator.js', 'picture-capture.js', 'gdocs.js');
+importScripts('source-url.js', 'handoff.js', 'coordinator.js', 'picture-capture.js', 'gdocs.js', 'chat-sources.js');
 
 const PANEL_URL_PREFIX = chrome.runtime.getURL('panel.html');
 let activeTabId = null;
@@ -51,6 +51,12 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
   sendToPanels: (msg) => {
     chrome.runtime.sendMessage(msg).catch(() => {});
   },
+  captureLazySource: async tabId => {
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['chat-sources.js'] });
+    const results = await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: async () => DSChatSources.captureLazy({ extractText: () => globalThis.DSSurface?.extractCleanElementText(document.body) || document.body.innerText }) });
+    return results[0]?.result;
+  },
+  captureChat: (tabId, url) => captureChat(tabId, url),
   loadSettings: async () => {
     try {
       const { settings } = await chrome.storage.local.get('settings');
@@ -94,7 +100,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'chat-sources.js', 'content.js'],
     }).catch(() => {});
   }
 });
@@ -184,3 +190,33 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'ds-ask-picture') void triggerContentCapture(tab, 0, 'picture-pick-context', 'context-menu');
   if (info.menuItemId === 'ds-snip-picture') void triggerContentCapture(tab, 0, 'start-picture-snip', 'context-menu');
 });
+
+// All conversation API traffic runs in the site's existing browser session, only
+// after an extension-owned panel action. Tokens never leave that isolated world.
+async function captureChat(tabId, url) {
+  const source = new URL(url);
+  if (!['claude', 'chatgpt'].includes(DSChatSources.platformFor(source.href))) throw new Error('Enter a Claude or ChatGPT conversation URL.');
+  let target = await chrome.tabs.get(tabId), temporary = false;
+  try {
+    if (new URL(target.url).origin !== source.origin) {
+      const tabs = await chrome.tabs.query({ url: source.origin + '/*' });
+      target = tabs[0];
+      if (!target) {
+        target = await chrome.tabs.create({ url: source.href, active: false }); temporary = true;
+        await new Promise((resolve, reject) => {
+          const finish = error => { clearTimeout(timer); chrome.tabs.onUpdated.removeListener(updated); error ? reject(error) : resolve(); };
+          const updated = (id, change) => { if (id === target.id && change.status === 'complete') finish(); };
+          const timer = setTimeout(() => finish(new Error('The Chat did not finish loading. Open it, sign in, then try again.')), 30000);
+          chrome.tabs.onUpdated.addListener(updated);
+          chrome.tabs.get(target.id).then(t => { if (t.status === 'complete') finish(); }, finish);
+        });
+      }
+    }
+    await chrome.scripting.executeScript({ target: { tabId: target.id, frameIds: [0] }, files: ['chat-sources.js'] });
+    const results = await chrome.scripting.executeScript({ target: { tabId: target.id, frameIds: [0] },
+      func: async url => { try { return await DSChatSources.loadFullChat({ url }); } catch (e) { return { error: e.message }; } }, args: [source.href] });
+    const result = results[0]?.result;
+    if (result?.error) throw new Error(result.error);
+    return result;
+  } finally { if (temporary && target) await chrome.tabs.remove(target.id).catch(() => {}); }
+}

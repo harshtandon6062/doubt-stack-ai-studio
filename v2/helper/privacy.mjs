@@ -30,6 +30,7 @@ export const PRIVATE_SOURCE_KINDS = new Set([
 ]);
 
 const PRIVATE_HOST_PATTERNS = [
+  /^app\.t3\.codes$/i,
   /^claude\.ai$/i,
   /^chatgpt\.com$/i,
   /^chat\.openai\.com$/i,
