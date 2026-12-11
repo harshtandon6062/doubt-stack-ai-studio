@@ -170,7 +170,7 @@
     function updateLesson(next) {
       if (!lesson || next.id !== lesson.id) return;
       lesson = next;
-      const nextSignature = JSON.stringify([lesson.id, snapshotFile, eligible(lesson).map(d => [d.id, d.parent, d.snapshotFile, d.title, d.turns?.map(t => [t.id, t.q]), d.turns?.map(t => t.factChecks)]), lesson.dismissedFlags, lesson.topicId]);
+      const nextSignature = JSON.stringify([lesson.id, snapshotFile, eligible(lesson).map(d => [d.id, d.parent, d.snapshotFile, d.title, d.turns?.map(t => [t.id, t.q]), d.turns?.map(t => t.factChecks)]), lesson.dismissedFlags, lesson.watchScans, lesson.topicId]);
       if (nextSignature !== signature) { signature = nextSignature; render(); } else updateTurns();
     }
     async function load(args) {

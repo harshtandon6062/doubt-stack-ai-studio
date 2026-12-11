@@ -1350,7 +1350,7 @@
   }
 
   function renderBody() {
-    requestAnimationFrame(() => globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson));
+    requestAnimationFrame(() => globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { onDismiss: quoteHash => void send({ type: 'panel.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) }));
     const payload = currentPayload;
     const saved = saveInputs();
 
@@ -1385,6 +1385,9 @@
     if (payload.settings) {
       $('fact-check-default').value = payload.settings.factCheckLevel || 'Notice';
       $('ask-fact-check-level').checked = payload.settings.askFactCheckLevel !== false;
+      $('watch-lister-model').value = payload.settings.watchListerModel || 'haiku';
+      $('watch-judge-model').value = payload.settings.watchJudgeModel || '';
+      for (const [id, value] of [['watch-max-claims', payload.settings.watchMaxClaims ?? 12], ['watch-max-marks', payload.settings.watchMaxMarks ?? 3]]) if (document.activeElement !== $(id)) $(id).value = value;
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
       if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
@@ -1700,6 +1703,10 @@
       settings: {
         factCheckLevel: $('fact-check-default').value,
         askFactCheckLevel: $('ask-fact-check-level').checked,
+        watchListerModel: $('watch-lister-model').value,
+        watchJudgeModel: $('watch-judge-model').value,
+        watchMaxClaims: Math.max(1, Math.min(100, Number($('watch-max-claims').value) || 12)),
+        watchMaxMarks: Math.max(1, Math.min(20, Number($('watch-max-marks').value) || 3)),
         model: modelSelect.value,
         panelLayout: panelLayoutSelect?.value === 'copy' ? 'copy' : 'references',
         effort: effortSelect.value,
@@ -1710,6 +1717,7 @@
       },
     });
   }
+  for (const id of ['watch-lister-model', 'watch-judge-model', 'watch-max-claims', 'watch-max-marks']) $(id).addEventListener('change', pushSettings);
   $('fact-check-default').addEventListener('change', pushSettings);
   $('ask-fact-check-level').addEventListener('change', pushSettings);
   modelSelect.addEventListener('change', pushSettings);

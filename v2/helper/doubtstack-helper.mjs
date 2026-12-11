@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createWatchScanner } from './watch.mjs';
 import { parseFactCheck } from './fact-check.mjs';
 // Doubt Stack v2 helper: a Chrome native messaging host.
 // Chrome starts it when the extension calls chrome.runtime.connectNative('com.doubtstack.helper'),
@@ -75,6 +76,7 @@ const idleCheckMs = Number(process.env.DOUBTSTACK_IDLE_CHECK_MS || 60_000);
 
 const store = createStore(root);
 const backend = createTutorBackend({ claudePath, log, env, maxLive, idleMs, idleCheckMs });
+const watch = createWatchScanner({ store, auxiliary: options => runAuxiliary({ claudePath, env, cwd: root, ...options }) });
 const reassembler = createChunkReassembler();
 const activeTraces = new Map(); // turnId -> TurnTrace
 const preparingSources = new Set(); // stop guards while one-time contents jobs run
@@ -260,8 +262,12 @@ async function handle(msg) {
       const prefPath = await store.writePreferences(content);
       return send({ type: 'preferences', req: msg.req, content, path: prefPath });
     }
+    case 'watch.scan': {
+      const lesson = await watch.scan(msg);
+      return send({ type: 'lesson', req: msg.req, lesson });
+    }
     case 'factCheck.setLevel': {
-      if (!['Off', 'Notice', 'Check'].includes(msg.level)) throw new Error('Choose Off, Notice, or Check.');
+      if (!['Off', 'Notice', 'Check', 'Watch'].includes(msg.level)) throw new Error('Choose Off, Notice, Check, or Watch.');
       const { lesson } = await store.updateLesson(msg.lessonId, l => {
         l.factCheckLevel = msg.level;
         l.factCheckUpdatedAt = new Date().toISOString();
@@ -271,7 +277,7 @@ async function handle(msg) {
     }
     case 'factCheck.dismiss': {
       const { lesson } = await store.updateLesson(msg.lessonId, l => {
-        const claim = l.doubts.flatMap(d => (d.turns || []).flatMap(t => t.factChecks || [])).find(f => f.quoteHash === msg.quoteHash && f.verdict === 'Tutor disagrees');
+        const claim = [...l.doubts.flatMap(d => (d.turns || []).flatMap(t => t.factChecks || [])), ...(l.watchScans || []).flatMap(s => s.factChecks || [])].find(f => f.quoteHash === msg.quoteHash && f.verdict === 'Tutor disagrees');
         if (!claim) throw new Error('This Flag is no longer available.');
         if (!(l.dismissedFlags || []).some(f => f.quoteHash === claim.quoteHash)) {
           (l.dismissedFlags ||= []).push({ quoteHash: claim.quoteHash, quote: claim.quote, target: claim.target, dismissedAt: new Date().toISOString() });
@@ -832,6 +838,11 @@ async function handle(msg) {
               ...ev,
               ...(traceFile ? { traceFile } : {}),
             });
+            if (!ev.stopped && !isBtw) {
+              void watch.scan({ lessonId: msg.lessonId, kind: 'tutor', target: { doubtId: msg.doubtId, turnId: doneTurnId }, settings: { ...msg.watchSettings, model: msg.model } })
+                .then(lesson => { if (lesson?.watchScans?.length) send({ type: 'watch', lesson }); })
+                .catch(e => log(`Watch failed: ${e.message}`));
+            }
           });
           return;
         } else if (ev.ev === 'error') {

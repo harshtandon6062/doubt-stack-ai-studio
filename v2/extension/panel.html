@@ -58,8 +58,12 @@
       <input id="subagents-toggle" type="checkbox">
       <span>Allow read-only verification subagents (uses more plan allowance)</span>
     </label>
-    <div class="setting-row"><label for="fact-check-default">Default Fact-check level</label><select id="fact-check-default"><option>Off</option><option selected>Notice</option><option>Check</option></select></div>
+    <div class="setting-row"><label for="fact-check-default">Default Fact-check level</label><select id="fact-check-default"><option>Off</option><option selected>Notice</option><option>Check</option><option>Watch</option></select></div>
     <label class="setting-check"><input id="ask-fact-check-level" type="checkbox" checked><span>Ask for a level on each new Lesson</span></label>
+    <div class="setting-row"><label for="watch-lister-model">Watch claim lister</label><select id="watch-lister-model"><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></div>
+    <div class="setting-row"><label for="watch-judge-model">Watch judge</label><select id="watch-judge-model"><option value="">One tier above Tutor</option><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></div>
+    <div class="setting-row"><label for="watch-max-claims">Watch claims per scan</label><input id="watch-max-claims" type="number" min="1" max="100" value="12"></div>
+    <div class="setting-row"><label for="watch-max-marks">Watch marks per response</label><input id="watch-max-marks" type="number" min="1" max="20" value="3"></div>
     <div class="prefs-box">
       <label for="preferences-input" class="prefs-label">Tutor preferences (~/DoubtStack/preferences.md)</label>
       <textarea id="preferences-input" rows="4" placeholder="Personal instructions sent at the cached top of every Lesson…"></textarea>

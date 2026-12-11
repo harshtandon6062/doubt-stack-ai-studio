@@ -33,7 +33,7 @@ async function request(msg) {
 // Reuse the same Anchor, highlight, Shadow DOM card and fallback engine as web pages.
 // All identity and snapshot metadata are attached here, outside exported HTML.
 globalThis.DSReaderRuntime = {
-  root,
+  root, watchKind: format,
   sendMessage(msg) {
     return request({ ...msg, source: { url: source, title: document.title }, url: source,
       pageText: sourceText, snapshotId });
@@ -59,6 +59,7 @@ async function renderPdf(asset, target = root) {
   try {
     document.title = (await pdf.getMetadata().catch(() => null))?.info?.Title || (isDoc ? 'Google Doc · Doubt Stack' : new URL(source).pathname.split('/').pop() || 'PDF');
     const texts = [];
+    let pageOffset = 0;
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
       const viewport = page.getViewport({ scale: Math.min(1.25, Math.max(0.3, (innerWidth - 32) / page.getViewport({ scale: 1 }).width)) });
@@ -80,12 +81,22 @@ async function renderPdf(asset, target = root) {
       section.append(canvas, layer);
       target.append(section);
       const textContent = await page.getTextContent();
-      texts.push(textContent.items.map(item => item.str + (item.hasEOL ? '\n' : ' ')).join(''));
+      const pageStart = pageOffset;
+      const pageText = textContent.items.map(item => item.str + (item.hasEOL ? '\n' : ' ')).join('');
+      section.dataset.watchSourceStart = String(pageStart);
+      texts.push(pageText);
+      pageOffset += pageText.length + 2;
       await Promise.all([
         page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: [ratio, 0, 0, ratio, 0, 0] }).promise,
         new TextLayer({ textContentSource: textContent, container: layer, viewport }).render(),
       ]);
       for (const br of layer.querySelectorAll('br')) br.before(document.createTextNode(' '));
+      let cursor = 0;
+      for (const span of layer.querySelectorAll('span')) {
+        const index = pageText.indexOf(span.textContent, cursor);
+        if (index < 0 || !span.textContent) continue;
+        span.dataset.watchSourceStart = String(pageStart + index); cursor = index + span.textContent.length;
+      }
       page.cleanup();
     }
     rendered = true;

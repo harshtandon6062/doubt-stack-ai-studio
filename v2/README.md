@@ -166,6 +166,41 @@ Flags and exclude deleted/Btw subtrees. The hash includes target Turn identity
 and whitespace-normalized quote. Whole audits set `doubt.checkWhole: true` and
 use `whole-source` / `whole-answer` Anchors. No auxiliary model call is made.
 
+
+## Watch
+
+**Watch** is an opt-in Fact-check level on the existing Lesson picker. It checks
+articles once at Lesson start, completed AI Chat responses after a 2.8-second
+settle period (host streaming/Stop controls defer scanning), newly visited sections
+of long PDFs, and finished Tutor answers. It never starts from passive browsing
+without a saved Lesson. PDF boundaries reuse the huge-Source section index;
+saved-text offsets distinguish repeated passages on different pages.
+
+Settings offer the claim-lister model (Haiku), judge model (automatic: Sonnet for
+a Haiku Tutor, Opus otherwise), claims per scan (12), and marks per response (3).
+Both stages use isolated, tools-free `runAuxiliary` calls. The judge receives the
+full saved Source and full target answer, and may flag only extracted candidates
+with checkable evidence and high/medium materiality. Uncertainty and trivial nits
+produce no marks. Fenced JSON is accepted; malformed responses finish quietly
+with an error record and no marks. Citation truth and calculation correctness
+remain reviewable model judgments, as with other Fact-check Flags.
+
+Watch results are helper-owned `lesson.watchScans[]` records:
+`{id, kind, target, snapshotId?, sectionId?, status, factChecks}`. `factChecks` uses
+ticket 13's claim contract above; Source targets are `{}`, Tutor targets identify
+the immutable Doubt/Turn. These scans create no Doubts, Turns or log entries.
+Locked reservations deduplicate scans across helper processes; crashed pending
+jobs can resume. Saves preserve the helper's records and dismissals. Readers can
+use `DSFactCheck.activeFlags(lesson)` to combine normal and Watch Flags while
+excluding deleted/Btw subtrees and dismissals. Duplicate passage warnings are
+suppressed across Source and Tutor targets, including dismissed passages.
+
+`DSFactCheck.paint(root, lesson, {source, onDismiss})` paints canonical logical-text
+highlights and clickable Watch margin marks. A mark opens the shared evidence
+Flag with Dismiss; Tutor-target Flags have no Send to chat action. Fixed overlays
+leave passage nodes and layout intact and use the reading stability helper for
+opening the Flag. Offline coverage: `node --test v2/test/watch.test.mjs`.
+
 ## Manual Chat hand-offs
 
 Doubt cards offer **Copy for a deep dive** on every Source. On supported AI-chat

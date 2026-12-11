@@ -79,11 +79,51 @@
   function reportAiAnswersIfChanged() {
     if (window !== window.top) return;
     const answers = collectAiAnswers();
-    const sig = answers.map((a) => `${a.answerId}:${a.fullText.length}`).join('|');
+    const sig = answers.map((a) => `${a.answerId}:${a.fullText}`).join('|');
     if (sig !== lastAiAnswersSig) {
       lastAiAnswersSig = sig;
       void send({ type: 'cs.aiAnswers', aiAnswers: answers, pageText: extractPageText() });
     }
+  }
+
+  // Watch is opt-in per saved Lesson. Completion is debounced beyond DSText's
+  // streaming window; explicit host streaming/stop controls always defer a scan.
+  let watchTimer;
+  const watchSent = new Set();
+  function scheduleWatch() {
+    clearTimeout(watchTimer);
+    if (window !== window.top || currentPayload?.lesson?.factCheckLevel !== 'Watch') return;
+    watchTimer = setTimeout(scanVisibleWatch, 2800);
+  }
+  function scanVisibleWatch() {
+    const lesson = currentPayload?.lesson;
+    if (lesson?.factCheckLevel !== 'Watch') return;
+    const submit = (key, payload) => {
+      key = `${lesson.id}:${key}`;
+      if (watchSent.has(key)) return;
+      watchSent.add(key);
+      void send({ type: 'cs.watchScan', lessonId: lesson.id, pageText: extractPageText(), ...payload }).then(res => { if (!res?.ok) watchSent.delete(key); });
+    };
+    const reader = globalThis.DSReaderRuntime;
+    if (reader?.watchKind === 'pdf') {
+      const spans = [...reader.root.querySelectorAll('.textLayer span')].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && el.textContent.trim(); });
+      spans.sort((a, b) => Math.abs(a.getBoundingClientRect().top - innerHeight * .35) - Math.abs(b.getBoundingClientRect().top - innerHeight * .35));
+      const quote = spans[0]?.textContent.trim();
+      const sourceOffset = Number(spans[0]?.dataset.watchSourceStart ?? spans[0]?.closest('.pdf-page')?.dataset.watchSourceStart);
+      if (quote) submit(`pdf:${sourceOffset}:${quote}`, { kind: 'pdf', anchor: { quote }, sourceOffset });
+      return;
+    }
+    const answers = S.findAiAnswerElements(document);
+    if (answers.length) {
+      if (document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i]')) { scheduleWatch(); return; }
+      let streaming = false;
+      for (const [i, el] of answers.entries()) {
+        if (el.closest('[data-is-streaming="true"], [data-streaming="true"], [aria-busy="true"]') || el.querySelector('[data-is-streaming="true"], [data-streaming="true"], [aria-busy="true"]') || T.isBlockStreaming(el)) { streaming = true; continue; }
+        const answer = S.describeAiAnswer(el, i);
+        if (answer.fullText) submit(`chat:${answer.answerId}:${answer.fullText}`, { kind: 'chat', responseId: answer.answerId, text: answer.fullText });
+      }
+      if (streaming) scheduleWatch();
+    } else submit('article', { kind: 'article' });
   }
 
   function updateHighlights() {
@@ -542,6 +582,7 @@
   }
 
   function syncMountedCards() {
+    scheduleWatch();
     if (!globalThis.DSReading) return syncMountedCardsBody();
     const oldHosts = new Set([...mountedCards.values()].map((entry) => entry.host));
     const roots = [...new Set([...mountedCards.values()].map((entry) => DSReading.rootOf(entry.host)))];
@@ -566,8 +607,8 @@
 
   function syncMountedCardsBody() {
     requestAnimationFrame(() => {
-      globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true });
-      for (const entry of mountedCards.values()) if (entry.host.shadowRoot) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson);
+      globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true, onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
+      for (const entry of mountedCards.values()) if (entry.host.shadowRoot) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson, { onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
     });
     const payload = currentPayload;
     if (!payload) {
@@ -826,7 +867,8 @@
       let removedCheckNeeded = false;
       let otherMutation = false;
       for (const r of records) {
-        if (r.type !== 'childList') continue;
+        if (r.target?.closest?.('[data-ds-ui], doubt-stack-watch, doubt-stack-slot')) continue;
+        if (r.type !== 'childList') { otherMutation = true; continue; }
         for (const n of r.removedNodes) {
           if (n.nodeType === 1 && (n.tagName === 'DOUBT-STACK-SLOT' || n.querySelector?.('doubt-stack-slot'))) {
             removedCheckNeeded = true;
@@ -839,7 +881,7 @@
       if (removedCheckNeeded) handleDisconnectedCards();
       if (otherMutation && (currentPayload?.lesson?.doubts?.length || window === window.top)) scheduleReanchor();
     });
-    domObs.observe(document.documentElement, { childList: true, subtree: true });
+    domObs.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-streaming', 'data-is-streaming', 'aria-busy'] });
   }
 
   // ---------- Capture helpers (Alt+click, Alt+Shift+click, Selection, Whole-Source/Answer) ----------
@@ -1140,6 +1182,11 @@
   });
   let readingScrollTimer;
   document.addEventListener('scroll', () => {
+    scheduleWatch();
+    requestAnimationFrame(() => {
+      globalThis.DSFactCheck?.paint(document.body, currentPayload?.lesson, { source: true, onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
+      for (const entry of mountedCards.values()) globalThis.DSFactCheck?.paint(entry.host.shadowRoot, currentPayload?.lesson, { onDismiss: quoteHash => void send({ type: 'cs.dismissFlag', lessonId: currentPayload?.lesson?.id, quoteHash }) });
+    });
     clearTimeout(readingScrollTimer);
     readingScrollTimer = setTimeout(() => {
       const closest = [...anchorRanges].filter(([,rec]) => rec.block?.isConnected).sort((a,b) => Math.abs(a[1].block.getBoundingClientRect().top - innerHeight * .35) - Math.abs(b[1].block.getBoundingClientRect().top - innerHeight * .35))[0];
@@ -1255,7 +1302,7 @@
 
   // Register frame with background coordinator on startup
   const initialAiAnswers = collectAiAnswers();
-  lastAiAnswersSig = initialAiAnswers.map((a) => `${a.answerId}:${a.fullText.length}`).join('|');
+  lastAiAnswersSig = initialAiAnswers.map((a) => `${a.answerId}:${a.fullText}`).join('|');
   void send({
     type: 'cs.ready',
     url: location.href,
