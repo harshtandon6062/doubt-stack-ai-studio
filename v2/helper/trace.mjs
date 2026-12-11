@@ -95,12 +95,13 @@ export function createTurnTrace({
         data.thinking += delta;
       }
     },
-    addToolCall({ id, name, input, parentToolUseId = null } = {}) {
+    addToolCall({ id, name, input, parentToolUseId = null, agentId = null } = {}) {
       data.toolCalls.push({
         id: id || null,
         name: name || 'Tool',
         input: input ?? null,
         parentToolUseId: parentToolUseId || null,
+        agentId: agentId || null,
         at: new Date().toISOString(),
         result: null,
         isError: false,
@@ -127,10 +128,10 @@ export function createTurnTrace({
         });
       }
     },
-    addDecision({ requestId = null, tool, target = '', decision, source = 'policy', reason = '' } = {}) {
+    addDecision({ requestId = null, tool, target = '', decision, source = 'policy', reason = '', toolUseId = null, parentToolUseId = null, agentId = null } = {}) {
       data.decisions.push({
         at: new Date().toISOString(),
-        requestId,
+        requestId, toolUseId, parentToolUseId, agentId,
         tool: tool || 'Tool',
         target: String(target || ''),
         decision: decision || 'deny',

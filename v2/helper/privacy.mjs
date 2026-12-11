@@ -95,6 +95,7 @@ export function isLibraryItemPrivate(item) {
 
 export function classifyLessonPrivacy(lesson, { recompute = false } = {}) {
   if (!lesson || typeof lesson !== 'object') return 'private';
+  if (lesson.connectorPrivate || lesson.connectors?.length) return 'private';
   if (isSourcePrivate(lesson.source)) return 'private';
   if (Array.isArray(lesson.library) && lesson.library.some(isLibraryItemPrivate)) return 'private';
   if (!recompute && lesson.privacy === 'private') return 'private';

@@ -31,6 +31,9 @@ const defaultDelayMs = Number(process.env.FAKE_CLAUDE_CHUNK_MS || 15);
 const send = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let mcpReady = false;
+let mcpStatusChecks = 0;
+const mcpStarted = Date.now();
 let turnCount = 0;
 let lifetimeCacheMarkerCount = 0;
 let activeAbort = null;
@@ -154,6 +157,70 @@ async function runTurn(content) {
       usage: { input_tokens: 50, output_tokens: 0 },
       total_cost_usd: 0,
     });
+    activeAbort = null;
+    return;
+  }
+
+  if (/\[BACKGROUND_AGENT(?:_SNAPSHOT)?\]/.test(tailText)) {
+    const input = { subagent_type: 'doubt-verifier', prompt: 'Verify', run_in_background: true };
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'agent-call', name: 'Agent', input }] } });
+    const agentReq = crypto.randomUUID();
+    const agentWait = new Promise(resolve => permWaiters.set(agentReq, resolve));
+    send({ type: 'control_request', request_id: agentReq, request: { subtype: 'can_use_tool', tool_name: 'Agent', tool_use_id: 'agent-call', input } });
+    const agentDecision = await agentWait;
+    if (agentDecision.behavior !== 'allow') {
+      send({ type: 'result', subtype: 'success', result: 'Agent denied.' });
+      activeAbort = null;
+      return;
+    }
+    const snapshotOnly = tailText.includes('[BACKGROUND_AGENT_SNAPSHOT]');
+    send(snapshotOnly ? { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'agent-bg', task_type: 'local_agent' }] } : { type: 'system', subtype: 'task_started', task_id: 'agent-bg', tool_use_id: 'agent-call', task_type: 'local_agent' });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'agent-call', content: 'Agent running in background' }] } });
+    send({ type: 'result', subtype: 'success', result: 'Parent answer.' });
+    await sleep(30);
+    const correlation = { agent_id: 'agent-bg', parent_tool_use_id: 'agent-call' };
+    send({ type: 'stream_event', ...correlation, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'CHILD_TEXT' } } });
+    // A child must go through the same secret-file evaluator as its parent.
+    const readReq = crypto.randomUUID();
+    const readWait = new Promise(resolve => permWaiters.set(readReq, resolve));
+    send({ type: 'control_request', ...correlation, request_id: readReq, request: { subtype: 'can_use_tool', tool_name: 'Read', tool_use_id: 'child-secret', input: { file_path: '.env' } } });
+    await readWait;
+    const tool = 'mcp__claude_ai_Gmail__gmail_read_message';
+    send({ type: 'assistant', ...correlation, message: { content: [{ type: 'tool_use', id: 'child-read', name: tool, input: { message_id: 'msg-private' } }] } });
+    const reqId = crypto.randomUUID();
+    const decision = new Promise(resolve => permWaiters.set(reqId, resolve));
+    send({ type: 'control_request', ...correlation, request_id: reqId, request: { subtype: 'can_use_tool', tool_name: tool, tool_use_id: 'child-read', input: { message_id: 'msg-private' } } });
+    const reply = await decision;
+    send({ type: 'user', ...correlation, message: { content: [{ type: 'tool_result', tool_use_id: 'child-read', content: 'PRIVATE_MAIL_BODY', is_error: reply.behavior !== 'allow' }] } });
+    send(snapshotOnly ? { type: 'system', subtype: 'background_tasks_changed', tasks: [] } : { type: 'system', subtype: 'task_notification', task_id: 'agent-bg', tool_use_id: 'agent-call', status: 'completed' });
+    activeAbort = null;
+    return;
+  }
+
+  const connectorCalls = /\[CONNECTOR_CALLS(?::(drive|calendar|sheets|docs))?\]/.exec(tailText);
+  if (connectorCalls) {
+    const decisions = [];
+    const [server, read, write] = {
+      gmail: ['Gmail', 'gmail_read_message', 'gmail_send_message'],
+      drive: ['Google_Drive', 'fetch', 'write'],
+      calendar: ['Google_Calendar', 'gcal_list_events', 'gcal_create_event'],
+      sheets: ['Google_Sheets', 'gsheets_read_range', 'gsheets_write_range'],
+      docs: ['Claude_Docs', 'fetch', 'edit'],
+    }[connectorCalls[1] || 'gmail'];
+    const names = [read, read, write, 'delete', read + '_evil'];
+    for (const [index, name] of names.entries()) {
+      const tool = 'mcp__claude_ai_' + server + '__' + name;
+      const id = 'connector-' + index;
+      const input = { message_id: 'msg-private', query: 'PRIVATE_MAIL_BODY' };
+      send({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: tool, input }] } });
+      const reqId = crypto.randomUUID();
+      const decision = new Promise(resolve => permWaiters.set(reqId, resolve));
+      send({ type: 'control_request', request_id: reqId, request: { subtype: 'can_use_tool', tool_name: tool, tool_use_id: id, input } });
+      const reply = await decision;
+      decisions.push(reply.behavior);
+      send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'PRIVATE_MAIL_BODY', is_error: reply.behavior !== 'allow' }] } });
+    }
+    send({ type: 'result', subtype: 'success', result: decisions.join(',') });
     activeAbort = null;
     return;
   }
@@ -382,6 +449,7 @@ async function runTurn(content) {
   } else if (/\[ECHO_BLOCKS\]/.test(tailText)) {
     const info = {
       pid: process.pid,
+      mcpReady, mcpStatusChecks,
       turnCount,
       model,
       effort,
@@ -483,6 +551,10 @@ rl.on('line', (line) => {
       permWaiters.delete(id);
       resolve(msg.response?.response);
     }
+  } else if (msg.type === 'control_request' && msg.request?.subtype === 'mcp_status') {
+    mcpStatusChecks++;
+    mcpReady = process.env.FAKE_MCP_NEVER_READY !== '1' && Date.now() - mcpStarted >= Number(process.env.FAKE_MCP_DELAY_MS || 0);
+    send({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: { mcpServers: ['Gmail', 'Google_Drive', 'Google_Calendar', 'Google_Sheets', 'Claude_Docs'].map(name => ({ name: 'claude.ai ' + name.replaceAll('_', ' '), status: mcpReady ? 'connected' : 'pending' })) } } });
   } else if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {
     if (activeAbort) activeAbort.stopped = true;
   }
