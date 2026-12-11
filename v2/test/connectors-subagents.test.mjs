@@ -213,3 +213,13 @@ test('Drive, Calendar, Sheets and Claude Docs each require panel reads and block
     }
   } finally { await f.close(); }
 });
+
+test('Connector status replies slower than a polling interval still start the Turn', async () => {
+  const f = await backendFixture({ env: { ...process.env, FAKE_MCP_RESPONSE_MS: '250', DOUBTSTACK_MCP_TIMEOUT_MS: '1200' } });
+  try {
+    f.ask({ connectors: ['gmail'] });
+    const final = await f.next(e => ['done', 'error'].includes(e.ev));
+    assert.equal(final.ev, 'done', final.message);
+    assert.equal(JSON.parse(final.text).mcpReady, true);
+  } finally { await f.close(); }
+});

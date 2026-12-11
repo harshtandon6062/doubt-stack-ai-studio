@@ -575,7 +575,8 @@ rl.on('line', (line) => {
   } else if (msg.type === 'control_request' && msg.request?.subtype === 'mcp_status') {
     mcpStatusChecks++;
     mcpReady = process.env.FAKE_MCP_NEVER_READY !== '1' && Date.now() - mcpStarted >= Number(process.env.FAKE_MCP_DELAY_MS || 0);
-    send({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: { mcpServers: ['Gmail', 'Google_Drive', 'Google_Calendar', 'Google_Sheets', 'Claude_Docs'].map(name => ({ name: 'claude.ai ' + name.replaceAll('_', ' '), status: mcpReady ? 'connected' : 'pending' })) } } });
+    const respondStatus = () => send({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response: { mcpServers: ['Gmail', 'Google_Drive', 'Google_Calendar', 'Google_Sheets', 'Claude_Docs'].map(name => ({ name: 'claude.ai ' + name.replaceAll('_', ' '), status: mcpReady ? 'connected' : 'pending' })) } } });
+    setTimeout(respondStatus, Number(process.env.FAKE_MCP_RESPONSE_MS || 0));
   } else if (msg.type === 'control_request' && msg.request?.subtype === 'interrupt') {
     if (activeAbort) activeAbort.stopped = true;
   }

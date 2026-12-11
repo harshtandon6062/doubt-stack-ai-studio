@@ -239,7 +239,12 @@ export function createTutorBackend({
     }
     rec.statusRequest = 'mcp-' + crypto.randomUUID();
     rec.child.stdin.write(JSON.stringify({ type: 'control_request', request_id: rec.statusRequest, request: { subtype: 'mcp_status' } }) + '\n');
-    rec.readinessTimer = setTimeout(() => { rec.statusRequest = null; requestMcpStatus(rec); }, 100);
+    // Keep this id until its reply; a slow reply must not be superseded by a poll.
+    const remaining = Number(env.DOUBTSTACK_MCP_TIMEOUT_MS || 10000) - (Date.now() - rec.mcpStartedAt);
+    rec.readinessTimer = setTimeout(() => {
+      onMessage(rec, { type: 'result', subtype: 'error', errors: ['Connectors did not become ready. Check their connection in Claude and try again.'] });
+      kill(rec.key, 'MCP readiness timed out');
+    }, Math.max(1, remaining));
   }
 
   function rebuildWithoutCacheMarkers(oldRec, turn) {
