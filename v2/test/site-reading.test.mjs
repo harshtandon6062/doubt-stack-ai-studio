@@ -23,7 +23,7 @@ test('email paragraphs and table rows place cards immediately below the captured
       const range = document.createRange(); range.selectNodeContents(node);
       const { block } = DSSurface.resolvePlacementBlock(range);
       const host = document.createElement('doubt-stack-slot'); DSSurface.placeHost(block, host);
-      return { parent: host.parentElement.tagName, before: host.previousElementSibling?.textContent, cell: host.closest('td')?.id, row: host.closest('tr')?.previousElementSibling?.id, span: host.closest('td')?.colSpan };
+      return { parent: host.parentElement.tagName, before: host.previousSibling?.textContent, cell: host.closest('td')?.id, row: host.closest('tr')?.previousElementSibling?.id, span: host.closest('td')?.colSpan };
     }
     const email = place('#email');
     const layout = place('#newsletter-p');
@@ -279,4 +279,29 @@ test('Escape in a host input keeps an inline draft, while Escape in that draft c
   await draft.focus();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => requests.some(m => m.type === 'cs.draftCancel'));
+});
+
+test('BR paragraph capture and placement preserve host nodes and other live highlights', async t => {
+  const { page } = await browserFixture(t);
+  const result = await page.evaluate(() => {
+    const email = document.querySelector('#email');
+    const original = [...email.childNodes], html = email.innerHTML;
+    const first = document.createRange(); first.selectNodeContents(original[0]);
+    const third = document.createRange(); third.selectNodeContents(original.at(-1));
+    const second = document.createRange(); second.selectNodeContents(original[3]);
+    const selected = DSSurface.resolvePlacementBlock(second);
+    const afterCapture = email.innerHTML;
+    const host = document.createElement('doubt-stack-slot'); DSSurface.placeHost(selected.block, host);
+    const placed = host.previousSibling === original[3] && host.nextSibling === original[4];
+    const paragraph = DSText.anchorFromSelection({ isCollapsed: false, rangeCount: 1, getRangeAt: () => second }).anchor.paragraph;
+    host.remove();
+    return { html, afterCapture, after: email.innerHTML, same: original.every((n, i) => email.childNodes[i] === n), first: first.toString(), third: third.toString(), paragraph, placed };
+  });
+  assert.equal(result.afterCapture, result.html);
+  assert.equal(result.after, result.html);
+  assert.equal(result.same, true);
+  assert.equal(result.first, 'First email paragraph.');
+  assert.equal(result.third, 'Signature.');
+  assert.equal(result.paragraph, 'Second email paragraph.');
+  assert.equal(result.placed, true);
 });

@@ -17,29 +17,39 @@
       && (table.matches('.diff-table, .js-diff-table, [role="grid"], [data-diff-table]') || !!table.querySelector('thead, th, [data-line-number], .blob-num, .diff-line-num, .line-number'));
   }
 
-  // Preserve the original text nodes (and live Ranges) while giving BR-separated
-  // email prose real placement boundaries. Never split editable host composers.
+  // A BR paragraph is a view over existing nodes, never a wrapper in host DOM.
+  const paragraphs = new WeakMap();
   function paragraphAt(node) {
-    let el = node?.nodeType === 1 ? node : node?.parentElement;
+    const el = node?.nodeType === 1 ? node : node?.parentElement;
     if (el?.closest('[contenteditable="true"], textarea, pre, doubt-stack-slot')) return null;
-    if (el?.closest('[data-ds-paragraph]')) return el.closest('[data-ds-paragraph]');
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       if (!p.querySelector(':scope > br + br')) continue;
-      const children = [...p.childNodes];
-      if (!children.some((n, i) => n.nodeName === 'BR' && children.slice(i + 1).find((x) => x.nodeType !== 3 || x.textContent.trim())?.nodeName === 'BR')) continue;
-      // Direct BRs describe paragraphs only when this container contains inline prose.
-      if ([...p.children].some((x) => /^(P|DIV|TABLE|UL|OL|SECTION|ARTICLE)$/.test(x.tagName))) continue;
-      let group = null, pending = [];
-      for (const child of children) {
+      if ([...p.children].some(x => /^(P|DIV|TABLE|UL|OL|SECTION|ARTICLE)$/.test(x.tagName))) continue;
+      const groups = []; let group = [], pending = [];
+      for (const child of p.childNodes) {
+        if (child.nodeType === 1 && child.matches('doubt-stack-slot,[data-ds-ui]')) continue;
         if (child.nodeName === 'BR' || (pending.length && child.nodeType === 3 && !child.textContent.trim())) { pending.push(child); continue; }
-        const split = pending.filter((n) => n.nodeName === 'BR').length >= 2;
-        if (!group || split) {
-          group = document.createElement('span'); group.dataset.dsParagraph = '1';
-          p.insertBefore(group, child);
-        } else for (const br of pending) group.append(br);
-        group.append(child); pending = [];
+        if (pending.filter(n => n.nodeName === 'BR').length >= 2) { if (group.length) groups.push(group); group = []; }
+        else if (group.length) group.push(...pending);
+        group.push(child); pending = [];
       }
-      return el.closest('[data-ds-paragraph]') || (node.nodeType === 3 ? node.parentElement : null);
+      if (group.length) groups.push(group);
+      const nodes = groups.find(g => g.some(n => n === node || n.contains?.(node)));
+      if (!nodes) continue;
+      const first = nodes[0], last = nodes.at(-1);
+      const cached = paragraphs.get(first);
+      if (cached?.last === last) return cached;
+      const range = () => { const r = document.createRange(); r.setStartBefore(first); r.setEndAfter(last); return r; };
+      const paragraph = {
+        paragraphNodes: nodes, container: p, first, last, tagName: 'SPAN', dataset: {}, parentElement: p,
+        get isConnected() { return first.isConnected && last.isConnected; },
+        getBoundingClientRect: () => range().getBoundingClientRect(),
+        getClientRects: () => range().getClientRects(),
+        getRootNode: () => p.getRootNode(), closest: selector => p.closest(selector),
+        compareDocumentPosition: other => first.compareDocumentPosition(other.first || other),
+      };
+      paragraphs.set(first, paragraph);
+      return paragraph;
     }
     return null;
   }
@@ -153,6 +163,10 @@
   // Inside an <li>, insert immediately before any nested <ul> or <ol>.
   function placeHost(block, host, opts = {}) {
     if (!block || !block.isConnected || !host) return false;
+    if (block.paragraphNodes) {
+      if (host.previousSibling !== block.last) block.last.after(host);
+      return true;
+    }
     if (opts.wholeSource || block === document.body || block === document.documentElement) {
       const container = block === document.documentElement ? document.body : block;
       if (!container) return false;

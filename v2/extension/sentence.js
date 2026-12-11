@@ -94,6 +94,7 @@
   }
 
   function textNodesOf(block, { includeNested = false } = {}) {
+    if (block.paragraphNodes) return block.paragraphNodes.flatMap(node => textNodesOf(node, { includeNested: true }));
     return L.units(block, (n) => {
       if (n.nodeType === 3) return visibleTextNode(n);
       if (SKIP.has(n.tagName) || n.hidden || n.matches('doubt-stack-slot,[data-ds-ui]')) return false;
