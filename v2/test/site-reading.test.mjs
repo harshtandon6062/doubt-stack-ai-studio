@@ -233,7 +233,7 @@ test('Got it returns its chip to 20 percent and highlights the next parent parag
   await installContent(page,{id:'lesson',doubts:[doubt('d1',null,1,'First email paragraph.')]});
   await page.locator('doubt-stack-slot').locator('[data-action="toggle-fold"]').click();
   await page.waitForFunction(() => fixturePayload.openState.d1 === false);
-  assert.equal(await page.locator('[data-ds-paragraph]').nth(1).getAttribute('data-reading-focus'),'1');
+  assert.equal(await page.evaluate(() => [...CSS.highlights.get('doubtstack-reading-focus')][0].toString()), 'Second email paragraph.');
   // This card sits at the top of the Source: the scroll boundary clamps its return.
   assert.ok(await page.locator('doubt-stack-slot').evaluate((el) => el.getBoundingClientRect().top <= innerHeight * .2 + 1));
   await page.evaluate(() => {

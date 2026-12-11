@@ -1166,7 +1166,12 @@
       const range = T.findAnchor(entry.host.shadowRoot, rec.d.anchor);
       if (range) next = T.blockOf(range.startContainer)?.nextElementSibling;
     }
-    while (next?.matches('br,doubt-stack-slot,[data-ds-card-row]')) next = next.nextElementSibling;
+    if (entry?.block?.paragraphNodes && !rec?.d.parent) {
+      let node = entry.host.nextSibling;
+      while (node && (node.nodeName === 'BR' || node.nodeName === 'DOUBT-STACK-SLOT' || (node.nodeType === 3 && !node.textContent.trim()))) node = node.nextSibling;
+      next = S.paragraphAt(node) || (node?.nodeType === 1 ? node : node?.parentElement);
+    }
+    while (next?.matches?.('br,doubt-stack-slot,[data-ds-card-row]')) next = next.nextElementSibling;
     if (manual && !open) returnToDoubt = { id:doubtId, next };
     void send({ type:'cs.toggleOpen', lessonId:lesson.id, doubtId, open });
   }
@@ -1191,7 +1196,7 @@
   function reportReadingOrder() {
     const order = [...anchorRanges].filter(([,r]) => r.block?.isConnected).sort((a,b) => {
       if (a[1].block === b[1].block) return 0;
-      return a[1].block.compareDocumentPosition(b[1].block) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+      return a[1].block.compareDocumentPosition(b[1].block.first || b[1].block) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     }).map(([id]) => id);
     const sig = `${currentPayload?.lesson?.id || ''}:${JSON.stringify(order)}`;
     if (sig !== lastReadingOrder) { lastReadingOrder = sig; void send({ type:'cs.readingPosition', order }); }

@@ -8,6 +8,7 @@
     .ds-depth { display:inline-flex; gap:3px; margin-inline-end:6px }
     .ds-depth i { width:5px; height:5px; border-radius:50%; background:var(--dot); display:inline-block }
     [data-endmark] { height:1px; clear:both }
+    ::highlight(doubtstack-reading-focus) { background-color:#e9c76566 }
     [data-reading-focus] { outline:2px solid var(--level,#a86b0c); outline-offset:2px }
   `;
   const rootOf = (el) => {
@@ -95,6 +96,13 @@
   }
   function pulse(el) {
     if (!el) return;
+    if (el.paragraphNodes) {
+      if (!CSS.highlights) return;
+      const range = document.createRange(); range.setStartBefore(el.first); range.setEndAfter(el.last);
+      const highlight = new Highlight(range); CSS.highlights.set('doubtstack-reading-focus', highlight);
+      setTimeout(() => { if (CSS.highlights.get('doubtstack-reading-focus') === highlight) CSS.highlights.delete('doubtstack-reading-focus'); }, 1200);
+      return;
+    }
     el.dataset.readingFocus = '1';
     setTimeout(() => { if (el.isConnected) delete el.dataset.readingFocus; }, 1200);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate?.([{ backgroundColor:'#e9c76566' }, { backgroundColor:'transparent' }], 1200);

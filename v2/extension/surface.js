@@ -38,7 +38,7 @@
       if (!nodes) continue;
       const first = nodes[0], last = nodes.at(-1);
       const cached = paragraphs.get(first);
-      if (cached?.last === last) return cached;
+      if (cached?.last === last) { cached.paragraphNodes = nodes; return cached; }
       const range = () => { const r = document.createRange(); r.setStartBefore(first); r.setEndAfter(last); return r; };
       const paragraph = {
         paragraphNodes: nodes, container: p, first, last, tagName: 'SPAN', dataset: {}, parentElement: p,
