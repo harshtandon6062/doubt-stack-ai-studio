@@ -5,6 +5,10 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
+const defaultT3Path = async () => {
+  const installed = path.join(os.homedir(), '.t3/bin/t3');
+  return await fs.access(installed).then(() => installed, () => 't3');
+};
 
 export function t3ThreadId(url) {
   try {
@@ -29,11 +33,14 @@ async function readTurnItems(dbFile, threadId) {
   } finally { db.close(); }
 }
 
-export async function extractT3({ url, t3Path = path.join(os.homedir(), '.t3/bin/t3'), dbFile = path.join(os.homedir(), '.t3/userdata/statev2.sqlite'), env = process.env }) {
+export async function extractT3({ url, t3Path, dbFile = path.join(os.homedir(), '.t3/userdata/statev2.sqlite'), env = process.env }) {
   const id = t3ThreadId(url);
   if (!id) throw new Error('Open a T3 thread before loading its conversation.');
-  const { stdout } = await exec(t3Path, ['thread', 'show', id, '--json'], { env, timeout: 30000, maxBuffer: 128 * 1024 * 1024 });
-  const data = JSON.parse(stdout);
+  let data;
+  try {
+    const { stdout } = await exec(t3Path || await defaultT3Path(), ['thread', 'show', id, '--json'], { env, timeout: 30000, maxBuffer: 128 * 1024 * 1024 });
+    data = JSON.parse(stdout);
+  } catch { throw new Error('T3 could not read this thread. Check the configured T3 executable; you can still study the page snapshot.'); }
   if (data.error || !Array.isArray(data.messages)) throw new Error('T3 could not read this thread. You can still study the page snapshot.');
   const messages = data.messages.map(m => `## ${m.role || 'message'}\n${typeof m.text === 'string' ? m.text : JSON.stringify(m)}`);
   let tools = [], warning = null;
@@ -64,5 +71,5 @@ export async function saveChatCapture({ store, lessonId, capture, additional = f
   if (!lesson) throw new Error('This Lesson is no longer available.');
   lesson.chatCitations = [...new Set([...(lesson.chatCitations || []), ...citations])];
   lesson.privacy = 'private';
-  return store.saveWithResult(lesson, capture.text, { url: capture.url, title: capture.title, citations });
+  return store.saveWithResult(lesson, capture.text, { url: capture.url, title: capture.title, citations, captureKind: t3ThreadId(capture.url) ? 't3-full' : 'chat-full' });
 }

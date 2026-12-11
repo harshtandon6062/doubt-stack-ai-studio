@@ -51,6 +51,11 @@ const coordinator = globalThis.DSCoordinator.createCoordinator({
   sendToPanels: (msg) => {
     chrome.runtime.sendMessage(msg).catch(() => {});
   },
+  captureLazySource: async tabId => {
+    await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['chat-sources.js'] });
+    const results = await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: async () => DSChatSources.captureLazy({ extractText: () => globalThis.DSSurface?.extractCleanElementText(document.body) || document.body.innerText }) });
+    return results[0]?.result;
+  },
   captureChat: (tabId, url) => captureChat(tabId, url),
   loadSettings: async () => {
     try {
@@ -95,7 +100,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.scripting.insertCSS({ target: { tabId: tab.id, allFrames: true }, files: ['content.css'] }).catch(() => {});
     chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'content.js'],
+      files: ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'handoff.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'picture-capture.js', 'chat-sources.js', 'content.js'],
     }).catch(() => {});
   }
 });

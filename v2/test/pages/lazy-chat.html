@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Lazy Chat fixture</title>
+<style>#chat { height: 240px; overflow-y: auto } p { padding: 45px 8px } img { width: 30px; height: 30px }</style>
+<div id="chat"><p id="latest">The latest visible answer explains queues.</p><p>Last response.</p></div>
+<script>
+const chat = document.getElementById('chat'); chat.scrollTop = chat.scrollHeight;
+let count = 0, waiting = false;
+chat.addEventListener('scroll', () => {
+  if (chat.scrollTop > 0 || count >= 3 || waiting) return;
+  waiting = true;
+  setTimeout(() => {
+    count++;
+    const p = document.createElement('p'); p.textContent = `Earlier turn ${count}: a saved explanation.`;
+    const img = document.createElement('img'); img.alt = `Diagram ${count}`;
+    img.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=';
+    p.append(img); chat.prepend(p); waiting = false;
+  }, 60);
+});
+</script>

@@ -10,3 +10,4 @@ node --test "$HERE/handoff.test.mjs"
 
 node --test "$HERE/lesson-reader-revision.test.mjs"
 node --test "$HERE/site-reading.test.mjs"
+node --test "$HERE/chat-sources.test.mjs"

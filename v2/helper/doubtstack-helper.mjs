@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { extractT3, saveChatCapture } from './chat-sources.mjs';
+import { extractT3, saveChatCapture, t3ThreadId } from './chat-sources.mjs';
 import { parseFactCheck } from './fact-check.mjs';
 // Doubt Stack v2 helper: a Chrome native messaging host.
 // Chrome starts it when the extension calls chrome.runtime.connectNative('com.doubtstack.helper'),
@@ -221,7 +221,7 @@ async function handle(msg) {
     }
     case 'chat.save': {
       const result = await saveChatCapture({ store, lessonId: msg.lessonId, capture: msg.capture, additional: !!msg.additional });
-      return send({ type: 'chat.captured', req: msg.req, ...result });
+      return send({ type: 'chat.captured', req: msg.req, ...result, warning: msg.capture?.warning || null });
     }
     case 'lesson.forSource': {
       const lessons = (await store.list(Number.MAX_SAFE_INTEGER)).filter(l => normalizeSourceUrl(l.url) === normalizeSourceUrl(msg.url));
@@ -325,6 +325,15 @@ async function handle(msg) {
     case 'lesson.readerAsset':
       return send({ type: 'reader.asset', req: msg.req, asset: await store.readReaderAsset(msg.id, msg.format) });
     case 'lesson.save': {
+      let captureKind = null, warning = null;
+      if (typeof msg.sourceText === 'string' && msg.sourceText && t3ThreadId(msg.lesson?.source?.url)) {
+        try {
+          const capture = await extractT3({ url: msg.lesson.source.url,
+            t3Path: process.env.DOUBTSTACK_T3_BIN || config.t3Path,
+            dbFile: process.env.DOUBTSTACK_T3_DB || config.t3DbPath, env });
+          msg.sourceText = capture.text; warning = capture.warning; captureKind = 't3-full';
+        } catch { warning = 'T3 extraction is unavailable. Saved the page snapshot; configure t3Path or try Load the full chat later.'; }
+      }
       const res = await topics.withRegistryLock(() => store.saveWithResult(msg.lesson, msg.sourceText, {
         sourceAsset: msg.sourceAsset,
         forDoubtUid: msg.forDoubtUid,
@@ -332,14 +341,25 @@ async function handle(msg) {
         url: msg.snapshotUrl,
         title: msg.snapshotTitle,
         citations: msg.citations,
+        captureKind,
+        sourcePictures: msg.sourcePictures,
         prepare: async (disk, incoming, dir) => {
           await topics.prepareLesson(disk, incoming);
           await pictures.persistPendingPictures(incoming, disk, dir);
+          if (Array.isArray(msg.sourcePictures)) {
+            incoming.library = [...(disk?.library || []), ...(incoming.library || []).filter(i => !(disk?.library || []).some(d => d.handle === i.handle))];
+            for (const picture of msg.sourcePictures) {
+              if (!/^data:image\/png;base64,/.test(picture.dataUrl || '') || incoming.library.some(i => i.kind === 'picture' && i.sourceUrl === picture.url)) continue;
+              const entry = await attachLibraryItem({ lesson: incoming, lessonDir: dir, item: { kind: 'picture', title: picture.alt || 'Source picture', dataBase64: picture.dataUrl.split(',')[1], ext: 'png' } });
+              entry.sourceUrl = picture.url;
+            }
+          }
         },
       }));
       return send({
         type: 'saved',
         req: msg.req,
+        warning,
         id: res.lesson.id,
         dir: res.dir,
         lesson: res.lesson,

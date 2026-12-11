@@ -42,9 +42,9 @@ test('T3 Source extraction saves the full CLI conversation and read-only tool hi
     assert.doesNotMatch(r.text, /UNRELATED PRIVATE TEXT/);
     const saved = (await h.call('lesson.load', { id: 't3-study' })).lesson;
     assert.match(await fs.readFile(path.join(root, saved.id, saved.snapshots.at(-1).file), 'utf8'), /rg alpha/);
-    assert.equal(await fs.readFile(path.join(root, saved.id, 'source.txt'), 'utf8'), 'Visible last turn');
+    assert.match(await fs.readFile(path.join(root, saved.id, 'source.txt'), 'utf8'), /Earlier unmounted user turn/);
     assert.equal(saved.privacy, 'private');
-    assert.deepEqual(JSON.parse((await fs.readFile(log, 'utf8')).trim()), ['thread', 'show', ID, '--json']);
+    assert.ok((await fs.readFile(log, 'utf8')).trim().split('\n').every(line => JSON.stringify(JSON.parse(line)) === JSON.stringify(['thread', 'show', ID, '--json'])));
     const drift = new DatabaseSync(dbFile); drift.exec('DROP TABLE orchestration_v2_projection_turn_items'); drift.close();
     const fallback = await h.call('chat.captureT3', { lessonId: 't3-study' });
     assert.match(fallback.text, /Earlier unmounted user turn/); assert.match(fallback.warning, /tool history/i);
@@ -69,10 +69,12 @@ test('Full chat is fetched only on request with session login, keeps branches/to
       assert.equal(req.headers.authorization, 'Bearer fixture-token');
       res.end(JSON.stringify({ title: 'Full GPT chat', mapping: {
         a: { message: { author: { role: 'user' }, content: { parts: ['Unmounted question'] } } },
-        b: { message: { author: { role: 'tool' }, content: { parts: ['Connector result'] }, metadata: { citations: [{ url: 'https://papers.example/gpt' }], attachments: [{ extracted_text: 'Uploaded document text' }] } } },
+        b: { message: { author: { role: 'tool' }, content: { parts: ['Connector result'] }, metadata: { citations: [{ url: 'https://papers.example/gpt' }], attachments: [{ id: 'file-fixture', name: 'notes.txt', mime_type: 'text/plain' }] } } },
         branch: { message: { author: { role: 'assistant' }, content: { parts: ['Alternate branch answer'] } } },
       } }));
-    } else if (req.url === '/api/organizations') res.end('[{"uuid":"org-fixture"}]');
+    } else if (req.url === '/backend-api/files/file-fixture/download') res.end(JSON.stringify({ download_url: `http://${req.headers.host}/download/notes.txt` }));
+    else if (req.url === '/download/notes.txt') { res.setHeader('Content-Type', 'text/plain'); res.end('Uploaded document text'); }
+    else if (req.url === '/api/organizations') res.end('[{"uuid":"org-fixture"}]');
     else if (req.url.startsWith('/api/organizations/org-fixture/chat_conversations/fixture?')) res.end(JSON.stringify({ name: 'Full Claude chat', chat_messages: [{ sender: 'human', text: 'Earlier Claude question', attachments: [{ extracted_content: 'Claude document text' }] }, { sender: 'assistant', content: [{ type: 'tool_result', content: 'Claude connector output' }, { type: 'text', text: 'Claude answer', citations: [{ url: 'https://papers.example/claude' }] }] }] }));
     else { res.writeHead(404); res.end('{}'); }
   });
@@ -106,8 +108,8 @@ test('Full chat is fetched only on request with session login, keeps branches/to
 
 import vm from 'node:vm';
 import fsSync from 'node:fs';
-import { waitUntil } from './lib.mjs';
-async function coordinatorHarness(root) {
+import { waitUntil, startFixtureServer } from './lib.mjs';
+async function coordinatorHarness(root, adapters = {}) {
   const sandbox = { console, setTimeout, clearTimeout, TextEncoder, crypto: globalThis.crypto, URL }; sandbox.globalThis = sandbox;
   for (const file of ['source-url.js', 'coordinator.js']) vm.runInNewContext(fsSync.readFileSync(path.join(EXT_DIR, file), 'utf8'), sandbox, { filename: file });
   const ports = [], listeners = new Set();
@@ -117,6 +119,7 @@ async function coordinatorHarness(root) {
     isPanelSender: s => s.url === sender.url, getActiveTabId: () => 1, getLastError: () => 'Helper exited',
     sendToTab: () => {}, sendToPanels: msg => { for (const listener of listeners) listener(msg); },
     loadSettings: async () => ({ alwaysSidePanel: true }), saveSettings: async () => {},
+    ...adapters,
   });
   await c.init(); await waitUntil(() => c.state.helper?.helperVersion === 2);
   return { c, listeners, send: msg => c.handleMessage(msg, sender), close: async () => { for (const p of ports) { const exit = new Promise(r => p.child.once('exit', r)); p.disconnect(); await exit; } } };
@@ -147,4 +150,105 @@ test('Source switcher preserves earlier Lessons, inherits the Topic in the share
     assert.equal(payload.lesson.id, created.lessonId); assert.equal(payload.sourceLessons.length, 2);
     assert.equal((await h.c.callHelper('lesson.load', { id })).lesson.snapshots.length, 1);
   } finally { await h.close(); await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('Gemini and AI Studio capture load earlier turns and pictures before handing the Source to the helper', async () => {
+  const browser = await (await loadPlaywrightCore()).chromium.launch({ executablePath: findHeadlessChromium(), headless: true, args: ['--no-sandbox'] });
+  try {
+    for (const host of ['gemini.google.com', 'aistudio.google.com']) {
+      const page = await browser.newPage();
+      await page.route(`https://${host}/**`, route => route.fulfill({ contentType: 'text/html', body: fsSync.readFileSync(path.join(EXT_DIR, '../test/pages/lazy-chat.html'), 'utf8') }));
+      await page.goto(`https://${host}/app/fixture`);
+      await page.evaluate(() => {
+        window.capturedMessages = [];
+        window.chrome = { runtime: { onMessage: { addListener() {} }, sendMessage: async msg => { capturedMessages.push(msg); return { ok: true }; } } };
+      });
+      for (const file of ['vendor/marked.min.js', 'vendor/purify.min.js', 'vendor/katex/katex.min.js', 'vendor/katex/styles.js', 'answer-renderer.js', 'fact-check.js', 'logical-text.js', 'source-url.js', 'sentence.js', 'surface.js', 'scroll-stability.js', 'shadow-card.js', 'chat-sources.js', 'content.js']) await page.addScriptTag({ path: path.join(EXT_DIR, file) });
+      await page.locator('#latest').click({ modifiers: ['Alt'] });
+      await page.waitForFunction(() => capturedMessages.some(m => m.type === 'cs.capture'));
+      const captured = await page.evaluate(() => capturedMessages.find(m => m.type === 'cs.capture'));
+      assert.match(captured.pageText, /Earlier turn 3/); assert.match(captured.pageText, /latest visible answer/);
+      assert.ok(captured.sourcePictures.length); assert.equal(captured.sourcePictures[0].alt, 'Diagram 1');
+      assert.match(captured.sourcePictures[0].dataUrl, /^data:image\/png;base64,/);
+      assert.equal(await page.locator('#chat').evaluate(el => el.scrollTop > 0), true, 'Return to the reading position');
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('First T3 Doubt automatically receives full CLI context; missing CLI keeps the page, and captured pictures persist offline', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-auto-t3-'));
+  const h = await helper(root, { DOUBTSTACK_T3_BIN: path.resolve('v2/test/fake-t3.mjs'), DOUBTSTACK_T3_DB: path.join(root, 'missing.sqlite') });
+  try {
+    const input = { ...makeLesson('auto-t3'), doubts: [{ id: 'd1', uid: 'first-doubt', turns: [], anchor: { quote: 'answer' } }] };
+    const result = await h.call('lesson.save', { lesson: input, sourceText: 'Only last mounted answer', forDoubtUid: 'first-doubt' });
+    assert.match(await fs.readFile(path.join(root, 'auto-t3', result.lesson.doubts[0].snapshotFile), 'utf8'), /Earlier unmounted user turn/);
+    const picture = { url: 'https://gemini.google.com/diagram.png', alt: 'Queue diagram', dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=' };
+    const lazy = await h.call('lesson.save', { lesson: makeLesson('lazy-chat', 'https://gemini.google.com/app/chat'), sourceText: 'Earlier turns and diagram', sourcePictures: [picture] });
+    assert.equal(lazy.lesson.library[0].kind, 'picture');
+    assert.equal((await h.call('picture.read', { lessonId: 'lazy-chat', handle: lazy.lesson.library[0].handle })).dataUrl, picture.dataUrl);
+    assert.equal(lazy.lesson.snapshots[0].pictures[0].url, picture.url);
+  } finally { await h.close(); }
+  const fallback = await helper(root, { DOUBTSTACK_T3_BIN: '/fixture/missing-t3' });
+  try {
+    const saved = await fallback.call('lesson.save', { lesson: makeLesson('fallback-t3'), sourceText: 'Still study the visible page' });
+    assert.match(await fs.readFile(path.join(root, 'fallback-t3', saved.snapshot.file), 'utf8'), /Still study the visible page/);
+    assert.match(saved.warning, /T3.*page snapshot/i);
+  } finally { await fallback.close(); await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('Panel buttons are explicit, switch saved Lessons, and new Doubts use the huge full Chat section window', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-chat-panel-'));
+  let captures = 0;
+  const fullText = '# Full Chat\n\n' + 'A complete earlier explanation of queues. '.repeat(6500);
+  const url = 'https://chatgpt.com/c/panel-fixture';
+  const h = await coordinatorHarness(root, { captureChat: async (_tabId, sourceUrl) => {
+    captures++; return { text: fullText, title: 'Complete Chat', url: sourceUrl, citations: ['https://papers.example/full'] };
+  } });
+  const server = await startFixtureServer();
+  const browser = await (await loadPlaywrightCore()).chromium.launch({ executablePath: findHeadlessChromium(), headless: true, args: ['--no-sandbox'] });
+  const panel = await browser.newPage();
+  try {
+    h.c.setTabInfo(1, { url, title: 'Chat study' }); await h.c.loadLessonForTab(1, url);
+    await panel.exposeBinding('__dsPanelSend', (_source, msg) => h.send(msg));
+    await panel.addInitScript(({ url }) => {
+      const listeners = []; window.__dsDeliver = msg => { for (const fn of listeners) fn(msg); };
+      window.chrome = { runtime: { sendMessage: msg => window.__dsPanelSend(msg), onMessage: { addListener: fn => listeners.push(fn) } }, tabs: {
+        query: async () => [{ id: 1, url, title: 'Chat study', windowId: 1 }], onActivated: { addListener() {} }, onUpdated: { addListener() {} },
+      } };
+    }, { url });
+    h.listeners.add(msg => { if (!panel.isClosed()) panel.evaluate(msg => window.__dsDeliver?.(msg), msg).catch(() => {}); });
+    await panel.goto(`${server.baseUrl}/ext/panel.html`);
+    await panel.locator('#load-full-chat').waitFor();
+    assert.equal(captures, 0, 'Opening the panel never fetches a conversation');
+    await panel.click('#ask-whole-source-btn');
+    await panel.locator('#draft-section textarea').fill('An unsent question');
+    await panel.click('#load-full-chat');
+    await waitUntil(() => h.c.buildTabPayload(1).lesson?.snapshots?.some(s => s.captureKind === 'chat-full'));
+    assert.equal(captures, 1);
+    const loaded = h.c.buildTabPayload(1).lesson, snapshot = loaded.snapshots.at(-1);
+    assert.equal(h.c.buildTabPayload(1).draft.snapshotId, snapshot.id, 'A draft open before explicit loading uses the new full copy');
+    assert.equal(await panel.locator('#draft-section textarea').inputValue(), 'An unsent question');
+    await h.send({ type: 'panel.askDraft', tabId: 1, question: '[ECHO_BLOCKS]' });
+    await waitUntil(() => loaded.doubts[0]?.turns[0]?.st === 'done', { timeoutMs: 15000 });
+    const echo = JSON.parse(loaded.doubts[0].turns[0].a);
+    assert.match(echo.blocks[0].text, /<contents>/);
+    assert.match(echo.blocks[0].text, /Active section: s1/);
+    assert.ok(echo.blocks[0].text.length < fullText.length / 2);
+    assert.equal(loaded.doubts[0].snapshotFile, snapshot.file);
+    await panel.click('#new-lesson-on-source');
+    await panel.locator('#source-lessons-row').waitFor();
+    await waitUntil(async () => await panel.locator('#source-lessons option').count() === 2);
+    assert.equal(await panel.locator('#lesson-setup-card').count(), 1);
+    const freshId = h.c.buildTabPayload(1).lesson.id;
+    assert.notEqual(freshId, loaded.id);
+    await panel.locator('#source-lessons').selectOption(loaded.id);
+    await waitUntil(() => h.c.buildTabPayload(1).lesson.id === loaded.id);
+    await panel.click('#add-another-chat');
+    await panel.locator('[aria-label="Another chat URL"]').fill('https://chatgpt.com/c/another-chat');
+    await panel.getByRole('button', { name: 'Snapshot chat', exact: true }).click();
+    await waitUntil(() => h.c.buildTabPayload(1).lesson.library?.some(i => i.kind === 'chat'));
+    assert.equal(captures, 2); assert.equal(h.c.buildTabPayload(1).lesson.snapshots.length, 1);
+    assert.equal((await h.c.callHelper('lesson.forSource', { url })).lessons.length, 2);
+  } finally { await browser.close(); await server.close(); await h.close(); await fs.rm(root, { recursive: true, force: true }); }
 });

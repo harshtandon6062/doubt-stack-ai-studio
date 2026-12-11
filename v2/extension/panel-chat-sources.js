@@ -25,6 +25,7 @@
     form.onsubmit = event => { event.preventDefault(); void capture(true); };
     return { update(payload) {
       const platform = globalThis.DSChatSources?.platformFor(payload?.tab?.url);
+      if (payload?.sourceCaptureWarning && !busy) status.textContent = payload.sourceCaptureWarning;
       load.hidden = !['claude', 'chatgpt', 't3'].includes(platform);
       add.hidden = !payload?.lesson;
       root.hidden = load.hidden && add.hidden;
