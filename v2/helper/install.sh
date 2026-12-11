@@ -22,6 +22,7 @@ NODE="$(readlink -f "$NODE")"
 
 mkdir -p "$DATA/helper" "$ROOT"
 cp "$SRC"/*.mjs "$DATA/helper/"
+cp "$SRC/bwrap.apparmor" "$DATA/helper/"
 rm -rf "$DATA/extension" && cp -r "$SRC/../extension" "$DATA/extension"
 
 CONFIG="$DATA/config.json"

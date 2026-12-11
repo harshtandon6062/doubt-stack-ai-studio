@@ -47,6 +47,7 @@ import {
   isWithinDir,
 } from './privacy.mjs';
 import { runReadOnlyGitHub } from './github.mjs';
+import { inspectSandboxHost } from './bash-sandbox.mjs';
 import { createTurnTrace, saveTurnTrace, readTurnTrace } from './trace.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -211,6 +212,8 @@ const revision = createRevision({ store, topics, writeSummary: data => runAuxili
 
 async function handle(msg) {
   switch (msg.type) {
+    case 'diagnostics.get':
+      return send({ type: 'diagnostics', req: msg.req, ...inspectSandboxHost({ claudePath }) });
     case 'revision.get':
       return send({ type: 'revision', req: msg.req, ...await revision.get(msg) });
     case 'revision.write':
@@ -654,6 +657,7 @@ async function handle(msg) {
         cwd,
         tools: isBtw ? BTW_TOOLS : DEFAULT_TOOLS,
         settings: toolSettings,
+        sandboxPolicy: !isBtw && msg.sandboxedBash === true ? { enabled: true, packages: msg.packageInstalls === true, internet: msg.internetInBash === true, privacy: lessonPrivacy, readableFolders: readableRoots.readableFolders, readableFiles: readableRoots.readableFiles } : null,
         systemPrompt,
         mode,
         evaluateToolRequest,
@@ -661,6 +665,11 @@ async function handle(msg) {
           turnTrace?.setContextSent({ systemPrompt: sp, content, warm });
         },
         onToolResult: ({ toolUseId, content }) => {
+          if (toolUseNameById.get(toolUseId) === 'Bash' && /403|network.*block|domain.*not.*allow|connection.*denied/i.test(String(content))) {
+            const command = turnTrace?.toJSON().toolCalls.find(tc => tc.id === toolUseId)?.input?.command || '';
+            const host = /https?:\/\/([^/\s:]+)/.exec(command)?.[1] || /(?:curl|wget)\s+([a-z0-9.-]+)/i.exec(command)?.[1] || null;
+            turnTrace?.addBlockedNetwork({ tool: 'Bash', host, reason: `Network blocked: ${command} (domain not approved)` });
+          }
           if (toolUseId && toolUseNameById.get(toolUseId) === 'WebSearch') {
             webFetchTracker.recordWebSearchResult(content);
           }
@@ -748,12 +757,14 @@ async function handle(msg) {
             rec.tools.push({ name: ev.name, input: ev.input });
             rec.dirty = true;
           }
+        } else if (ev.ev === 'scratch_write') {
+          turnTrace?.addScratchWrite({ tool: ev.tool, path: ev.path });
         } else if (ev.ev === 'tool_result') {
           turnTrace?.addToolResult({ toolUseId: ev.toolUseId, content: ev.content, isError: false });
         } else if (ev.ev === 'tool_error') {
           turnTrace?.addToolResult({ toolUseId: ev.toolUseId, content: ev.message, isError: true });
         } else if (ev.ev === 'decision') {
-          const target = ev.input?.url || ev.input?.file_path || ev.input?.path || ev.input?.host || ev.input?.query || '';
+          const target = ev.input?.command || ev.input?.url || ev.input?.file_path || ev.input?.path || ev.input?.host || ev.input?.query || '';
           turnTrace?.addDecision({
             requestId: ev.requestId,
             tool: ev.tool,

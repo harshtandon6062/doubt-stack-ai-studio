@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const args = process.argv.slice(2);
+if (args.includes('--help')) { console.log('--restricted --setting-sources'); process.exit(0); }
 if (args.includes('--version')) {
   console.log('2.1.332-fake (Fake Claude)');
   process.exit(0);
@@ -288,6 +289,22 @@ async function runTurn(content) {
     const out = `${body}\n\nTakeaway: ${ok ? 'Wrote to scratch.' : 'Write blocked.'}`;
     send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: out } } });
     send({ type: 'result', subtype: 'success', result: out, usage: { input_tokens: 100, output_tokens: 20 }, total_cost_usd: 0 });
+    activeAbort = null;
+    return;
+  }
+
+  const bashMatch = /\[BASH:([^\]]+)\]/.exec(tailText);
+  if (bashMatch) {
+    const reqId = 'bash-' + crypto.randomUUID();
+    const input = { command: bashMatch[1] };
+    const waitDecision = new Promise(resolve => permWaiters.set(reqId, resolve));
+    send({ type: 'control_request', request_id: reqId, request: { subtype: 'can_use_tool', tool_name: 'Bash', input } });
+    const decision = await waitDecision;
+    const ok = decision?.behavior === 'allow';
+    if (ok) fs.writeFileSync(path.join(process.cwd(), 'fake-bash.txt'), 'fake command output');
+    send({ type: 'assistant', message: { content: [{ type: 'tool_use', id: reqId, name: 'Bash', input }] } });
+    send({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: reqId, content: ok ? 'Bash allowed' : 'Bash denied', is_error: !ok }] } });
+    send({ type: 'result', subtype: 'success', result: ok ? 'Bash allowed' : 'Bash denied' });
     activeAbort = null;
     return;
   }

@@ -20,6 +20,7 @@ import {
   extractSources,
   stripCacheMarkers,
 } from './prompt.mjs';
+import { prepareSandbox, inspectSandboxHost, normalizeDomain, readDomainDecisions, saveDomainDecision, PACKAGE_DOMAINS, scratchState } from './bash-sandbox.mjs';
 import { stripGitHubTokensFromEnv } from './github.mjs';
 
 export const DEFAULT_TOOLS = 'WebSearch,WebFetch,Read,Glob,Grep';
@@ -76,6 +77,7 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL,
   const args = [
     '-p',
     '--restricted',
+    '--setting-sources', '',
     '--strict-mcp-config',
     '--tools', resolvedTools,
     '--system-prompt', systemPrompt,
@@ -95,12 +97,14 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL,
 
 export function createTutorBackend({
   claudePath,
+  sandboxHost = inspectSandboxHost,
   log = () => {},
   env = process.env,
   maxLive = DEFAULT_MAX_LIVE,
   idleMs = DEFAULT_IDLE_MS,
   idleCheckMs = 60_000,
 } = {}) {
+  const networkPending = new Map();
   const live = new Map(); // key -> proc record
   const launchEnv = buildClaudeEnv(env);
 
@@ -110,16 +114,20 @@ export function createTutorBackend({
     rec.emit({ ...base, ...ev });
   }
 
-  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS, settings = DEFAULT_SETTINGS }, emit) {
+  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS, settings = DEFAULT_SETTINGS, sandbox = null, sandboxPolicy = null }, emit) {
+    if (sandbox) {
+      settings = { ...settings, ...sandbox.settings, permissions: { ...settings.permissions, ask: [...new Set([...(settings.permissions?.ask || []), 'Bash'])] } };
+      cwd = sandbox.cwd;
+    }
     const settingsJson = JSON.stringify(settings);
     const args = claudeArgs({ model, effort, systemPrompt, tools, settings });
     const t0 = Date.now();
     const isJsScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
     const bin = isJsScript ? process.execPath : claudePath;
     const spawnArgs = isJsScript ? [claudePath, ...args] : args;
-    const child = spawn(bin, spawnArgs, { cwd, env: launchEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(sandbox ? '/usr/bin/prlimit' : bin, sandbox ? ['--as=17179869184', '--cpu=120', '--', bin, ...spawnArgs] : spawnArgs, { cwd, env: sandbox?.env || launchEnv, detached: !!sandbox, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
-      key, child, cwd, model, effort, systemPrompt, tools, settings, settingsJson,
+      key, child, cwd, sandbox, sandboxPolicy, model, effort, systemPrompt, tools, settings, settingsJson,
       warmMeta: null,
       busy: false, turn: null, pending: new Map(),
       lastUsed: t0, spawnedAt: t0, emit, stderr: '',
@@ -130,6 +138,8 @@ export function createTutorBackend({
     child.stderr.on('data', (d) => { rec.stderr = (rec.stderr + d).slice(-4000); });
     child.on('error', (e) => {
       log(`spawn error ${key}: ${e.message}`);
+      sandbox?.cleanup();
+      cancelNetwork(rec);
       const turn = rec.turn;
       rec.busy = false;
       rec.turn = null;
@@ -143,6 +153,8 @@ export function createTutorBackend({
     });
     child.on('exit', (code, sig) => {
       log(`exit ${key} code=${code} sig=${sig}`);
+      if (sandbox) { try { process.kill(-child.pid, 'SIGTERM'); } catch {} sandbox.cleanup(); }
+      cancelNetwork(rec);
       if (live.get(key) === rec) live.delete(key);
       if (rec.busy) {
         const turn = rec.turn;
@@ -153,7 +165,7 @@ export function createTutorBackend({
           ev: 'error',
           turnId: turn?.turnId,
           attempt: turn?.attempt,
-          message: `claude stopped (exit ${code ?? sig}) before finishing.${hint}`,
+          message: `claude stopped (exit ${code ?? sig}) before finishing.${hint}${sandbox ? ' Bash stayed fail-closed. Open Setup / diagnostics to check bubblewrap/AppArmor.' : ''}`,
           text: turn?.text || '',
           stderr: rec.stderr.slice(-800),
         });
@@ -184,8 +196,11 @@ export function createTutorBackend({
       systemPrompt: oldRec.systemPrompt,
       tools: oldRec.tools,
       settings: oldRec.settings,
+      sandboxPolicy: oldRec.sandboxPolicy,
+      sandbox: oldRec.sandbox ? prepareSandbox({ lessonDir: oldRec.sandbox.lessonDir, policy: oldRec.sandboxPolicy, claudePath, env, inspect: sandboxHost }) : null,
     }, emit);
 
+    fresh.lessonCwd = oldRec.lessonCwd; fresh.policyKey = oldRec.policyKey; fresh.baseSettingsJson = oldRec.baseSettingsJson; fresh.requestTools = oldRec.requestTools;
     let content;
     let nextWarmMeta = null;
     if (typeof req.buildColdContent === 'function') {
@@ -217,10 +232,75 @@ export function createTutorBackend({
       firstTextAt: null,
       retriedWithoutMarkers: true,
       cacheMarkerFallback: true,
+      scratchBefore: fresh.sandbox ? scratchState(fresh.sandbox.cwd) : null,
     };
 
     req.onContentBuilt?.({ systemPrompt: oldRec.systemPrompt, content, warm: false });
     fresh.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
+  }
+
+  function emitTurnFor(turn, rec, ev) {
+    rec.emit({ turnId: turn.turnId, attempt: turn.attempt, ...ev });
+  }
+  function respond(rec, requestId, tool, input, allow, reason, domain = null) {
+    const response = allow ? { behavior: 'allow', updatedInput: input,
+      ...(domain ? { updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: `domain:${domain}` }], behavior: 'allow', destination: 'session' }] } : {}) }
+      : { behavior: 'deny', message: reason };
+    if (!rec.child.stdin.destroyed) rec.child.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } }) + '\n');
+    emitTurn(rec, { ev: 'decision', requestId, tool, input, decision: allow ? 'allow' : 'deny', source: 'sandbox', reason });
+  }
+  function resolveNetwork(key, allow, persist) {
+    const group = networkPending.get(key);
+    if (!group) return;
+    if (persist) {
+      try { saveDomainDecision(group.lessonDir, group.host, allow); }
+      catch { allow = false; } // A failed durable decision never grants access.
+    }
+    networkPending.delete(key);
+    for (const { rec, id, input } of group.waiters) {
+      rec.pending.delete(id);
+      respond(rec, id, 'SandboxNetworkAccess', input, allow, allow ? 'Domain approved for this Lesson' : 'Network blocked: domain not approved', group.host);
+    }
+  }
+  function cancelNetwork(rec) {
+    for (const [key, group] of networkPending) {
+      if (group.waiters.some(w => w.rec === rec)) resolveNetwork(key, false, false);
+    }
+  }
+  function handleSandboxRequest(rec, m) {
+    const tool = m.request.tool_name, input = m.request.input || {}, id = m.request_id;
+    if (tool === 'Bash') {
+      if (!rec.sandbox) { respond(rec, id, tool, input, false, 'Sandboxed Bash is off'); return true; }
+      if (input.dangerouslyDisableSandbox) { respond(rec, id, tool, input, false, 'Unsandboxed commands are disabled'); return true; }
+      input.run_in_background = false;
+      input.timeout = Math.min(120000, Math.max(1, Number(input.timeout) || 120000));
+      // Shell programs can hide an install behind eval or another script. With registry
+      // access enabled, every Bash invocation requires approval, covering all installs.
+      if (rec.sandbox.confined && !rec.sandboxPolicy.packages) {
+        respond(rec, id, tool, input, true, 'Confined Bash; 120-second timeout and inherited memory/CPU limits'); return true;
+      }
+      m.request.description = rec.sandboxPolicy.packages ? 'Package installs enabled: review this command and its scratch/ destination.' : 'Read confinement could not be verified: review this command.';
+      return false;
+    }
+    if (tool !== 'SandboxNetworkAccess') return false;
+    const host = normalizeDomain(input.host);
+    if (!rec.sandbox || !host) { respond(rec, id, tool, input, false, 'Network blocked: Bash off or invalid domain'); return true; }
+    const policy = rec.sandboxPolicy;
+    if (policy.packages && PACKAGE_DOMAINS.includes(host)) { respond(rec, id, tool, input, true, 'Package registry (command approval required)', host); return true; }
+    if (!policy.internet) { respond(rec, id, tool, input, false, 'Network blocked: Internet in Bash is off'); return true; }
+    const cached = readDomainDecisions(rec.sandbox.lessonDir)[host];
+    if (typeof cached === 'boolean') { respond(rec, id, tool, input, cached, cached ? 'Domain approved for this Lesson' : 'Network blocked: domain not approved', host); return true; }
+    const key = rec.sandbox.lessonDir + ':' + host;
+    const existing = networkPending.get(key);
+    rec.pending.set(id, { input, tool, turnId: rec.turn?.turnId, networkKey: key });
+    if (existing) existing.waiters.push({ rec, id, input });
+    else {
+      networkPending.set(key, { lessonDir: rec.sandbox.lessonDir, host, waiters: [{ rec, id, input }] });
+      emitTurn(rec, { ev: 'permission', requestId: id, tool, input,
+        description: 'Internet in Bash: remember Allow or Deny for this domain in this Lesson.',
+        privacyWarning: rec.sandboxPolicy.privacy !== 'public' ? 'Private Lesson: this connection can send private Lesson content to this domain.' : '' });
+    }
+    return true;
   }
 
   function onMessage(rec, m) {
@@ -238,6 +318,7 @@ export function createTutorBackend({
     }
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       const toolName = m.request.tool_name;
+      if (handleSandboxRequest(rec, m)) return;
       // Defense in depth: WebSearch runs automatically without asking.
       if (toolName === 'WebSearch') {
         const response = { behavior: 'allow', updatedInput: m.request.input };
@@ -256,7 +337,7 @@ export function createTutorBackend({
         });
         return;
       }
-      if (typeof turn?.req?.evaluateToolRequest === 'function') {
+      if (toolName !== 'Bash' && typeof turn?.req?.evaluateToolRequest === 'function') {
         const verdict = turn.req.evaluateToolRequest({
           tool: toolName,
           input: m.request.input,
@@ -375,7 +456,11 @@ export function createTutorBackend({
       rec.busy = false;
       rec.lastUsed = now;
       rec.turn = null;
+      cancelNetwork(rec);
       rec.pending.clear();
+      if (rec.sandbox && turn.scratchBefore) {
+        for (const [file, stamp] of scratchState(rec.sandbox.cwd)) if (turn.scratchBefore.get(file) !== stamp) emitTurnFor(turn, rec, { ev: 'scratch_write', path: file, tool: 'Bash' });
+      }
       const u = m.usage || {};
       const timing = {
         warm: turn.warm,
@@ -442,10 +527,18 @@ export function createTutorBackend({
     if (!r) return;
     log(`kill ${key}: ${why}`);
     live.delete(key);
+    cancelNetwork(r);
     r.busy = false;
     r.turn = null;
     try { r.child.stdin.end(); } catch {}
-    setTimeout(() => { try { r.child.kill('SIGTERM'); } catch {} }, 1500).unref();
+    if (r.sandbox) {
+      // Native-host shutdown exits shortly after closeAll: do not leave a detached
+      // sandbox or its writable temp alias alive behind that exit.
+      try { process.kill(-r.child.pid, 'SIGKILL'); } catch {}
+      r.sandbox.cleanup();
+      return;
+    }
+    setTimeout(() => { try { if (r.sandbox) process.kill(-r.child.pid, 'SIGTERM'); else r.child.kill('SIGTERM'); } catch {} }, 1500).unref();
   }
 
   function evictIdle(now = Date.now()) {
@@ -464,6 +557,8 @@ export function createTutorBackend({
       const systemPrompt = req.systemPrompt ?? TUTOR_PROMPT;
       const tools = typeof req.tools === 'string' ? req.tools : TOOLS;
       const settings = req.settings || DEFAULT_SETTINGS;
+      const policy = req.sandboxPolicy?.enabled ? req.sandboxPolicy : null;
+      const policyKey = JSON.stringify(policy);
       const settingsJson = JSON.stringify(settings);
 
       let rec = live.get(req.key);
@@ -480,9 +575,10 @@ export function createTutorBackend({
         const settingsChanged = rec.model !== model
           || rec.effort !== effort
           || rec.systemPrompt !== systemPrompt
-          || rec.tools !== tools
-          || rec.cwd !== req.cwd
-          || rec.settingsJson !== settingsJson;
+          || (rec.requestTools || rec.tools) !== tools
+          || rec.lessonCwd !== req.cwd
+          || rec.policyKey !== policyKey
+          || rec.baseSettingsJson !== settingsJson;
         const prefixInvalidated = typeof req.canReuseWarm === 'function' && !req.canReuseWarm(rec.warmMeta);
         if (settingsChanged || prefixInvalidated) {
           kill(req.key, settingsChanged ? 'settings or preferences changed' : 'prefix changed');
@@ -493,7 +589,12 @@ export function createTutorBackend({
       const warm = !!rec;
       if (!rec) {
         evictIfNeeded();
-        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools, settings }, emit);
+        let sandbox;
+        try { sandbox = policy ? prepareSandbox({ lessonDir: req.cwd, policy, claudePath, env, inspect: sandboxHost }) : null; }
+        catch (e) { return emit({ ev: 'error', turnId: req.turnId, attempt: req.attempt || 1, message: e.message }); }
+        const sandboxTools = policy ? [...new Set((tools + ',Bash').split(','))].join(',') : tools;
+        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools: sandboxTools, settings, sandbox, sandboxPolicy: policy }, emit);
+        rec.lessonCwd = req.cwd; rec.policyKey = policyKey; rec.baseSettingsJson = settingsJson; rec.requestTools = tools;
       }
       rec.emit = emit;
 
@@ -522,6 +623,7 @@ export function createTutorBackend({
         sentAt: Date.now(),
         warm,
         text: '',
+        scratchBefore: rec.sandbox ? scratchState(rec.sandbox.cwd) : null,
         tools: [],
         initAt: null,
         firstDeltaAt: null,
@@ -538,6 +640,10 @@ export function createTutorBackend({
       if (!r || !r.pending.has(requestId)) return false;
       const entry = r.pending.get(requestId);
       if (turnId && entry.turnId && entry.turnId !== turnId) return false;
+      if (entry.networkKey) {
+        resolveNetwork(entry.networkKey, !!allow, true);
+        return true;
+      }
       r.pending.delete(requestId);
       const response = allow
         ? { behavior: 'allow', updatedInput: entry.input }

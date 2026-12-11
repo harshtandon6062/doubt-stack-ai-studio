@@ -254,3 +254,41 @@ Links in downloaded Markdown keep the installed extension's reader URL.
 The focused offline suite is `node --test v2/test/lesson-reader-revision.test.mjs`.
 It exercises the real helper and Chromium with the fake Tutor and Chrome API
 boundary adapters, including download contents and trusted capture gestures.
+
+## Bash sandbox and setup
+
+Settings offers **Sandboxed Bash**, **Package installs (PyPI / npm)** and
+**Internet in Bash**, all off by default. Setup / diagnostics checks the pinned
+CLI, selection shortcut, `/usr/bin/bwrap` user namespaces and direct AppArmor
+attachments. It displays the exact scoped profile, manual root commands and
+rollback; the helper never installs profiles or changes host settings. Inspect
+existing attachments (including included profiles) before installing another.
+Re-run diagnostics after setup or a CLI/host upgrade.
+
+Bash starts fail-closed in the Lesson's `scratch/`, with private temp aliases,
+explicit runtime/read roots, credential-free environment variables and scratch
+caches. Commands have a 120-second wall timeout; the CLI and descendants inherit
+a 16-GiB address-space ceiling and 120 CPU seconds per process. Package access
+opens only PyPI/npm registries and requires panel approval for **every Bash
+command**, including commands that invoke an install indirectly. Runtime cache
+and package files count as scratch writes in What I did. Read/Glob/Grep keep the
+helper's separate read-only policy. Btw does not enable Bash.
+
+Internet decisions, both Allow and Deny, are saved in each Lesson's
+`sandbox-domains.json`, shared across warm processes and helper restarts. Private
+Lessons warn before approving a new domain. Approving a domain permits Bash to
+send content there for the rest of that Lesson. The sandbox blocks other host
+reads and persistent writes; changes made concurrently by other host programs
+are outside the canonical-path startup checks.
+
+Offline checks use injected host diagnostics and the fake Tutor. To opt into
+real pinned-Claude/bwrap verification with disposable canary fixtures, after
+reviewing setup and completing Claude login:
+
+```bash
+DOUBTSTACK_LIVE_SANDBOX=1 DOUBTSTACK_CLAUDE_BIN=/absolute/path/to/pinned/claude \
+  node --test v2/test/bash-sandbox-live.test.mjs
+```
+
+This uses the existing Claude subscription and makes one real test Turn. It
+reads no real secret files, runs no root actions and never modifies AppArmor.

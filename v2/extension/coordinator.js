@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, sandboxedBash: false, packageInstalls: false, internetInBash: false, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -1487,6 +1487,9 @@
         factCheckLevel: turn.factCheckLevel || lesson.factCheckLevel || 'Notice',
         doubtLogTokenBudget: Number(state.settings.doubtLogTokenBudget || 70000),
         crossLessonReading: state.settings.crossLessonReading !== false,
+        sandboxedBash: state.settings.sandboxedBash === true,
+        packageInstalls: state.settings.packageInstalls === true,
+        internetInBash: state.settings.internetInBash === true,
         watchSettings: { ...state.settings },
         question: turn.q,
         source: isBtw ? null : lesson.source,
@@ -1549,6 +1552,7 @@
             tool: m.tool,
             input: m.input,
             description: m.description,
+            privacyWarning: m.privacyWarning || '',
           });
           break;
         case 'done':
@@ -1854,6 +1858,8 @@
             broadcastPanels(tid);
             return { ok: true };
           }
+          case 'panel.getDiagnostics':
+            return call('diagnostics.get').then(r => ({ ...r, ok: true }), e => ({ ok: false, error: e.message }));
           case 'panel.getPreferences':
             return call('preferences.get').then((r) => {
               state.preferences = String(r.content || '');

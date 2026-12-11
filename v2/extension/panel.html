@@ -60,6 +60,16 @@
     <div class="setting-row"><label for="watch-judge-model">Watch judge</label><select id="watch-judge-model"><option value="">One tier above Tutor</option><option value="haiku">Haiku</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></div>
     <div class="setting-row"><label for="watch-max-claims">Watch claims per scan</label><input id="watch-max-claims" type="number" min="1" max="100" value="12"></div>
     <div class="setting-row"><label for="watch-max-marks">Watch marks per response</label><input id="watch-max-marks" type="number" min="1" max="20" value="3"></div>
+    <label class="setting-check"><input id="sandboxed-bash" type="checkbox"><span>Sandboxed Bash (fail-closed; writes only to scratch/)</span></label>
+    <label class="setting-check"><input id="package-installs" type="checkbox"><span>Package installs (PyPI / npm) · approve each command</span></label>
+    <label class="setting-check"><input id="internet-in-bash" type="checkbox"><span>Internet in Bash · approve each domain per Lesson</span></label>
+    <details id="sandbox-setup"><summary>Setup / diagnostics</summary>
+      <button id="sandbox-diagnose" type="button" class="btn-chip">Run read-only diagnostics</button>
+      <div id="sandbox-diagnostics" role="status" style="white-space: pre-wrap; overflow-wrap: anywhere"></div>
+      <p>The helper never runs root commands. Inspect existing attachments before installing a profile. Save the profile below as <code>bwrap.apparmor</code> in your terminal's current folder.</p>
+      <pre id="sandbox-profile" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre>
+      <pre id="sandbox-commands" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre>
+    </details>
     <div class="prefs-box">
       <label for="preferences-input" class="prefs-label">Tutor preferences (~/DoubtStack/preferences.md)</label>
       <textarea id="preferences-input" rows="4" placeholder="Personal instructions sent at the cached top of every Lesson…"></textarea>

@@ -761,6 +761,8 @@
         : `The Tutor wants to run ${a.tool}:`;
 
       card.append(title, detail);
+      if (a.description) { const description = document.createElement('p'); description.textContent = a.description; card.append(description); }
+      if (a.privacyWarning) { const warning = document.createElement('p'); warning.className = 'privacy-warning'; warning.textContent = a.privacyWarning; card.append(warning); }
 
       const urlOrInput = a.input?.url || (a.input ? JSON.stringify(a.input) : '');
       if (urlOrInput) {
@@ -795,7 +797,7 @@
       allowBtn.type = 'button';
       allowBtn.className = 'btn-primary';
       allowBtn.dataset.action = 'allow-approval';
-      allowBtn.textContent = 'Allow once';
+      allowBtn.textContent = a.tool === 'SandboxNetworkAccess' ? 'Allow domain for Lesson' : 'Allow once';
       allowBtn.addEventListener('click', () => {
         denyBtn.disabled = true;
         allowBtn.disabled = true;
@@ -1339,6 +1341,9 @@
       $('watch-lister-model').value = payload.settings.watchListerModel || 'haiku';
       $('watch-judge-model').value = payload.settings.watchJudgeModel || '';
       for (const [id, value] of [['watch-max-claims', payload.settings.watchMaxClaims ?? 12], ['watch-max-marks', payload.settings.watchMaxMarks ?? 3]]) if (document.activeElement !== $(id)) $(id).value = value;
+      $('sandboxed-bash').checked = payload.settings.sandboxedBash === true;
+      $('package-installs').checked = payload.settings.packageInstalls === true;
+      $('internet-in-bash').checked = payload.settings.internetInBash === true;
       modelSelect.value = payload.settings.model || 'claude-sonnet-5-5';
       effortSelect.value = payload.settings.effort || '';
       if (panelLayoutSelect) panelLayoutSelect.value = payload.settings.panelLayout === 'copy' ? 'copy' : 'references';
@@ -1651,6 +1656,9 @@
     void send({
       type: 'panel.updateSettings',
       settings: {
+        sandboxedBash: $('sandboxed-bash').checked,
+        packageInstalls: $('package-installs').checked,
+        internetInBash: $('internet-in-bash').checked,
         factCheckLevel: $('fact-check-default').value,
         askFactCheckLevel: $('ask-fact-check-level').checked,
         watchListerModel: $('watch-lister-model').value,
@@ -1666,6 +1674,17 @@
       },
     });
   }
+  for (const id of ['sandboxed-bash', 'package-installs', 'internet-in-bash']) $(id).addEventListener('change', pushSettings);
+  $('sandbox-diagnose').addEventListener('click', async () => {
+    const output = $('sandbox-diagnostics');
+    output.textContent = 'Checking pinned claude and bubblewrap…';
+    const [res, commands] = await Promise.all([send({ type: 'panel.getDiagnostics' }), chrome.commands?.getAll?.().catch(() => []) || []]);
+    if (!res?.ok) { output.textContent = res?.error || 'Helper unavailable. Run bash v2/helper/install.sh, then retry.'; return; }
+    const shortcut = commands.find(c => c.name === 'ask-selection')?.shortcut;
+    output.textContent = `Pinned claude: ${res.claude?.ok ? 'OK' : 'Unavailable / unsupported'} ${res.claude?.version || ''}\n${res.claude?.path || ''}\n/usr/bin/bwrap user namespaces: ${res.bwrap?.ok ? 'OK' : 'Unavailable'}\n${res.bwrap?.detail || ''}\nSelection shortcut: ${shortcut || 'Unbound. Set it at chrome://extensions/shortcuts'}\nAppArmor attachments: ${(res.attachments || []).join(', ') || 'None found'}\n${res.apparmorError || ''}\n${res.guidance || ''}\n${res.reason || 'Ready. Re-run after CLI or host upgrades.'}`;
+    $('sandbox-profile').textContent = res.profile || '';
+    $('sandbox-commands').textContent = res.commands || '';
+  });
   for (const id of ['watch-lister-model', 'watch-judge-model', 'watch-max-claims', 'watch-max-marks']) $(id).addEventListener('change', pushSettings);
   $('fact-check-default').addEventListener('change', pushSettings);
   $('ask-fact-check-level').addEventListener('change', pushSettings);
