@@ -91,7 +91,7 @@ export function prepareSandbox({ lessonDir, policy = {}, claudePath, env = proce
   launchEnv.TMPDIR = launchEnv.CLAUDE_CODE_TMPDIR = path.join(alias, 't');
   for (const [key, name] of Object.entries({ XDG_CACHE_HOME: 'xdg', GOCACHE: 'go', npm_config_cache: 'npm', PIP_CACHE_DIR: 'pip' })) launchEnv[key] = path.join(scratch, 'cache', name);
   Object.assign(launchEnv, { DISABLE_AUTOUPDATER: '1', DISABLE_COMPACT: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', BASH_DEFAULT_TIMEOUT_MS: '120000', BASH_MAX_TIMEOUT_MS: '120000', GOTOOLCHAIN: 'local', GOPROXY: 'off' });
-  return { cwd: scratch, lessonDir: lesson, alias, env: launchEnv, confined: host.confined === true,
+  return { host, cwd: scratch, lessonDir: lesson, alias, env: launchEnv, confined: host.confined === true,
     cleanup: () => fs.rmSync(alias, { recursive: true, force: true }),
     settings: { sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, excludedCommands: [], autoAllowBashIfSandboxed: false,
       filesystem: { denyRead: ['/', ...SECRET_FILE_GLOBS.map(g => `**/${g}`), '**/pip.conf', '**/pip.ini'],

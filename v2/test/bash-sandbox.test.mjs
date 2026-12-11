@@ -198,3 +198,27 @@ test('every allowed Bash command receives hard inherited memory/CPU bounds and a
   assert.equal(input.timeout, 120000);
   assert.equal(input.run_in_background, false);
 });
+
+test('cache-marker rebuild reports unsafe scratch as a Turn error without terminating the host', async t => {
+  const dir = fixture(t);
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available });
+  t.after(() => backend.closeAll());
+  const ev = await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true },
+    contentBlocks: [{ type: 'text', text: '[CACHE_400]', cache_control: { type: 'ephemeral' } }],
+    onContentBuilt: () => fs.symlinkSync(os.tmpdir(), path.join(dir, 'scratch', 'escape')) });
+  assert.equal(ev.ev, 'error');
+  assert.equal(ev.turnId, 't1');
+  assert.match(ev.message, /outward symlink/);
+  assert.equal(backend.liveCount(), 0);
+});
+
+test('cache-marker rebuild reuses host capability inspection but revalidates the workspace', async t => {
+  const dir = fixture(t);
+  let probes = 0;
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: () => { probes++; return available(); } });
+  t.after(() => backend.closeAll());
+  const ev = await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true },
+    contentBlocks: [{ type: 'text', text: '[CACHE_400]', cache_control: { type: 'ephemeral' } }] });
+  assert.equal(ev.ev, 'done', ev.message);
+  assert.equal(probes, 1, 'recovery must not block on repeated host subprocess probes');
+});

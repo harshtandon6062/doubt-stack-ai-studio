@@ -258,7 +258,7 @@ export function createTutorBackend({
       tools: oldRec.tools,
       settings: oldRec.settings,
       sandboxPolicy: oldRec.sandboxPolicy,
-      sandbox: oldRec.sandbox ? prepareSandbox({ lessonDir: oldRec.sandbox.lessonDir, policy: oldRec.sandboxPolicy, claudePath, env, inspect: sandboxHost }) : null,
+      sandbox: oldRec.sandbox ? prepareSandbox({ lessonDir: oldRec.sandbox.lessonDir, policy: oldRec.sandboxPolicy, claudePath, env, inspect: () => oldRec.sandbox.host }) : null,
       connectors: oldRec.connectors, subagents: oldRec.subagents,
     }, emit);
 
@@ -591,7 +591,11 @@ export function createTutorBackend({
       if (!turn.stopped && rec.children.size) { turn.parentResult = m; return; }
       // Automatic cache-marker HTTP 400 recovery: restart & rebuild cleanly without caller markers.
       if (!turn.stopped && !turn.retriedWithoutMarkers && isCacheMarker400Error(m)) {
-        rebuildWithoutCacheMarkers(rec, turn);
+        try { rebuildWithoutCacheMarkers(rec, turn); }
+        catch (e) {
+          kill(rec.key, 'cache-marker rebuild failed');
+          emitTurnFor(turn, rec, { ev: 'error', message: `Couldn't restart the Tutor. ${e.message}`, text: turn.text });
+        }
         return;
       }
 
