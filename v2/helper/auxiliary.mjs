@@ -31,7 +31,7 @@ export function runAuxiliary({ claudePath, env = process.env, cwd, systemPrompt,
     child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
     child.on('error', (e) => finish(e));
     child.stdin.on('error', (e) => finish(e));
-    child.on('exit', () => finish(new Error(`Auxiliary model job exited before a result. ${stderr}`)));
+    child.on('close', () => finish(new Error(`Auxiliary model job exited before a result. ${stderr}`)));
     lines.on('line', (line) => {
       let msg;
       try { msg = JSON.parse(line); } catch { return; }

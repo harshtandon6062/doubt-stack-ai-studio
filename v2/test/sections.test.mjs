@@ -320,3 +320,9 @@ test('Source preparation failure ends the pending Turn with a correlated error a
     assert.equal(port.child.exitCode, null);
   } finally { port.disconnect(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('auxiliary jobs accept a final result drained after the CLI exits', async () => {
+  const { runAuxiliary } = await import('../helper/auxiliary.mjs');
+  const result = await runAuxiliary({ claudePath: path.resolve('v2/test/fixtures/auxiliary-exit.mjs'), prompt: 'Summarize', timeoutMs: 2000 });
+  assert.equal(result, 'final auxiliary result');
+});
