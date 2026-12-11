@@ -126,7 +126,7 @@
       const end = document.createElement('div'); end.dataset.endmark = '1'; end.setAttribute('aria-hidden', 'true'); card.append(end);
     }
   }
-  function install({ records, getPayload, fold, cancel, onReading, jump }) {
+  function install({ records, getPayload, fold, cancel, onReading, jump, getDraftHost }) {
     const seen = new Set(); let timer, ticking = false, current = null;
     function subtree(r) {
       const doubts = getPayload()?.lesson?.doubts || [], children = new Map();
@@ -173,7 +173,9 @@
       if (!e.isTrusted || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
       const target = e.composedPath()[0];
       if (e.key === 'Escape') {
-        if (getPayload()?.draft) { e.preventDefault(); e.stopImmediatePropagation(); cancel?.(); return; }
+        const draft = getPayload()?.draft;
+        const path = e.composedPath();
+        if (draft && (path.includes(getDraftHost?.()) || path.some(el => el?.dataset?.draftId === draft.id))) { e.preventDefault(); e.stopImmediatePropagation(); cancel?.(); return; }
         if (target?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
         const candidate = records().filter((r) => r.open && r.d.kind !== 'btw').sort((a,b) => depth(getPayload().lesson,b.d) - depth(getPayload().lesson,a.d))[0];
         if (candidate) { e.preventDefault(); e.stopImmediatePropagation(); fold(candidate.d.id, false, true); }

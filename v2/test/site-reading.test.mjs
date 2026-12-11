@@ -263,3 +263,20 @@ test('host scroll anchoring is disabled only while an inline card or draft is mo
   await page.waitForFunction(() => !document.querySelector('doubt-stack-slot'));
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowAnchor), 'auto');
 });
+
+test('Escape in a host input keeps an inline draft, while Escape in that draft cancels it', async t => {
+  const { page } = await browserFixture(t);
+  await installContent(page, { id: 'lesson', doubts: [doubt('d1', null, 1, 'First email paragraph.')] });
+  await page.evaluate(() => {
+    const input = document.createElement('input'); input.id = 'host-search'; document.body.prepend(input);
+    fixturePayload.draft = { id: 'escape-draft', surface: 'inline', frameId: 0, anchor: { quote: 'Second email paragraph.' }, text: '', lessonId: 'lesson' };
+    deliver({ type: 'ds.tabState', payload: fixturePayload });
+  });
+  await page.locator('#host-search').focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => requests.filter(m => m.type === 'cs.draftCancel').length), 0);
+  const draft = page.locator('doubt-stack-slot').locator('textarea').last();
+  await draft.focus();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => requests.some(m => m.type === 'cs.draftCancel'));
+});

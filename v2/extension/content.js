@@ -709,6 +709,7 @@
           if (cur && cur.id === activeDoubt.id) subtreeDraft = draft;
         }
 
+        entry.draftId = groupDraft?.id || subtreeDraft?.id || null;
         entry.card.renderGroupCard(lesson, grp.doubts, {
           dark: S.pageIsDark(grp.block),
           groupKey: grp.groupKey,
@@ -1187,6 +1188,7 @@
   }
   const readingControls = globalThis.DSReading?.install({
     records:readingRecords, getPayload:() => currentPayload, fold:foldReadingDoubt,
+    getDraftHost:() => [...mountedCards.values()].find(entry => entry.draftId === currentPayload?.draft?.id)?.host,
     cancel:() => void send({ type:'cs.draftCancel', draftId:currentPayload?.draft?.id }),
     jump:jumpToDoubt,
     onReading:(doubtId) => void send({ type:'cs.readingPosition', doubtId }),
