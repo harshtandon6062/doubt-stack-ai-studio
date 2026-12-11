@@ -500,6 +500,10 @@ async function handle(msg) {
           store, lesson, doubt, anchor: msg.anchor || doubt?.anchor, sourceText, snapshotFile,
           summarize: (job) => runAuxiliary({ claudePath, env, cwd, ...job }),
         });
+      } catch (e) {
+        const message = `Couldn't prepare the Source. ${e.message}`;
+        await store.patchTurn(msg.lessonId, msg.doubtId, msg.turnId, { st: 'error', err: message }, msg.attempt || 1);
+        return send({ type: 'ev', ev: 'error', lessonId: msg.lessonId, doubtId: msg.doubtId, turnId: msg.turnId, attempt: msg.attempt || 1, message });
       } finally {
         preparingSources.delete(preparation);
       }

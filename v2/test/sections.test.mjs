@@ -300,3 +300,23 @@ test('Stop during first contents generation prevents a delayed Tutor answer whil
     assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 1);
   } finally { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Source preparation failure ends the pending Turn with a correlated error and keeps helper alive', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-sections-error-'));
+  const port = spawnHelperPort({ dataDir: dir });
+  const events = [];
+  port.onMessage.addListener(m => events.push(m));
+  try {
+    const { store, lesson } = await fixture(dir);
+    await store.updateLesson(lesson.id, saved => saved.doubts[0].turns.push({ id: 'bad-window', attempt: 1, q: 'Explain', a: '', st: 'pending' }));
+    port.postMessage({ type: 'ask', lessonId: lesson.id, doubtId: 'd1', turnId: 'bad-window', attempt: 1, question: 'Explain', snapshotFile: 'snapshots/missing.txt' });
+    await waitUntil(() => events.some(m => m.ev === 'error' && m.turnId === 'bad-window'), { timeoutMs: 2000 });
+    const error = events.find(m => m.ev === 'error');
+    assert.equal(error.lessonId, lesson.id);
+    assert.equal(error.doubtId, 'd1');
+    assert.equal(error.attempt, 1);
+    assert.match(error.message, /saved snapshot/);
+    assert.equal((await store.load(lesson.id)).doubts[0].turns[0].st, 'error');
+    assert.equal(port.child.exitCode, null);
+  } finally { port.disconnect(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
