@@ -529,7 +529,7 @@
           lesson,
           sourceText: typeof opts.sourceText === 'string' ? opts.sourceText : null,
           sourceAsset: opts.sourceAsset || null,
-          sourcePictures: opts.sourceText ? (pagePicturesByTab.get(tabsForLesson(lesson.id)[0]) || []) : [],
+          sourcePictures: opts.sourceText ? (opts.sourcePictures || []) : [],
           forDoubtUid: opts.forDoubtUid || null,
           forDoubtId: opts.forDoubtId || null,
           snapshotUrl: opts.snapshotUrl || lesson.source?.url || null,
@@ -936,6 +936,7 @@
         source: { ...opts.source, url: canonicalPageUrl, title: canonicalTitle },
         sourceKey: sk,
         sourceText: typeof opts.pageText === 'string' ? opts.pageText : (pageTextByTab.get(tabId) || ''),
+        sourcePictures: opts.sourcePictures || pagePicturesByTab.get(tabId) || [],
         snapshotId: opts.snapshotId || (!opts.parentId ? [...(cacheBySource.get(sk)?.snapshots || [])].reverse().find(s => ['chat-full', 't3-full'].includes(s.captureKind))?.id : null) || null,
         text: typeof opts.text === 'string' ? opts.text : '',
         caret: null,
@@ -958,11 +959,12 @@
 
     async function finishWholeCapture(msg, opts) {
       const tab = tabs.get(msg.tabId);
-      if (!opts.parentId && /^https:\/\/(gemini|aistudio)\.google\.com\//.test(tab?.url || '') && env.captureLazySource) {
+      if (!opts.parentId && !Array.isArray(msg.sourcePictures) && /^https:\/\/(gemini|aistudio)\.google\.com\//.test(tab?.url || '') && env.captureLazySource) {
         const capture = await env.captureLazySource(msg.tabId);
         if (capture?.text) {
           opts.pageText = capture.text + '\n\n' + (capture.pictures || []).map(p => `[Picture: ${p.alt || 'Source picture'}] ${p.url}`).join('\n');
-          pageTextByTab.set(msg.tabId, opts.pageText); pagePicturesByTab.set(msg.tabId, capture.pictures || []);
+          opts.sourcePictures = capture.pictures || [];
+          pageTextByTab.set(msg.tabId, opts.pageText); pagePicturesByTab.set(msg.tabId, opts.sourcePictures);
         }
       }
       if (!opts.parentId) await prepareHandoffOrigin(msg.tabId, opts.source?.url);
@@ -1051,6 +1053,7 @@
       await askTurn(lesson, d, qText, {
         mode,
         sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
+        sourcePictures: draft.sourcePictures,
         snapshotUrl: draft.source?.url || lesson.source?.url,
         snapshotTitle: draft.source?.title || lesson.source?.title,
       });
@@ -1123,6 +1126,7 @@
       try {
         await save(lesson, {
           sourceText: (!parent && !isBtw && !draft.snapshotId) ? draft.sourceText : null,
+          sourcePictures: draft.sourcePictures,
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: draft.source?.url || lesson.source?.url,
@@ -1213,6 +1217,7 @@
       return askTurn(lesson, d, qText, {
         mode,
         sourceText: fallbackSourceText,
+        sourcePictures: pagePicturesByTab.get(tabId) || [],
         snapshotUrl: lesson.source?.url,
         snapshotTitle: lesson.source?.title,
       });
@@ -1392,6 +1397,7 @@
       const needSourceCapture = !latestSnap && tabId != null && pageTextByTab.get(tabId);
       await save(lesson, {
         sourceText: needSourceCapture ? pageTextByTab.get(tabId) : null,
+        sourcePictures: pagePicturesByTab.get(tabId) || [],
         forDoubtUid: target.uid,
         forDoubtId: target.id,
         snapshotUrl: lesson.source?.url,
@@ -1479,6 +1485,7 @@
       try {
         const saved = await save(lesson, {
           sourceText: isBtw ? null : opts.sourceText,
+          sourcePictures: opts.sourcePictures || [],
           forDoubtUid: d.uid,
           forDoubtId: d.id,
           snapshotUrl: opts.snapshotUrl,
@@ -2250,7 +2257,7 @@
           const text = typeof msg.pageText === 'string' ? msg.pageText : pageTextByTab.get(senderTabId);
           let snapshotId = sender.reader ? msg.snapshotId : null;
           if (!snapshotId && text) {
-            const saved = await save(lesson, { sourceText: text });
+            const saved = await save(lesson, { sourceText: text, sourcePictures: pagePicturesByTab.get(senderTabId) || [] });
             snapshotId = saved.res?.snapshot?.id;
           }
           if (!snapshotId) return { ok: false };
@@ -2347,6 +2354,7 @@
             source: { url: canonicalPageUrl, title: canonicalTitle },
             sourceKey: sk,
             pageText: msg.pageText || '',
+            sourcePictures: msg.sourcePictures,
             mode: msg.mode,
             kind: msg.kind,
             surface: msg.surface,

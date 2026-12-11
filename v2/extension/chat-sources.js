@@ -120,7 +120,7 @@
               const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
               canvas.getContext('2d').drawImage(img, 0, 0); picture.dataUrl = canvas.toDataURL('image/png');
             }
-          } catch {} // The background can fetch an image blocked by canvas origin rules.
+          } catch {} // Origin-restricted pictures keep their URL and alt text.
         }
         images.set(url, picture);
       }

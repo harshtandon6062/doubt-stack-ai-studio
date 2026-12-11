@@ -252,3 +252,24 @@ test('Panel buttons are explicit, switch saved Lessons, and new Doubts use the h
     assert.equal((await h.c.callHelper('lesson.forSource', { url })).lessons.length, 2);
   } finally { await browser.close(); await server.close(); await h.close(); await fs.rm(root, { recursive: true, force: true }); }
 });
+
+test('A preloaded lazy capture scrolls once and each tab saves its own pictures with its draft', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ds-lazy-tabs-'));
+  let additionalScrolls = 0;
+  const h = await coordinatorHarness(root, { captureLazySource: async () => { additionalScrolls++; return { text: 'A second capture would lose earlier turns', pictures: [] }; } });
+  const url = 'https://gemini.google.com/app/multiple-tabs';
+  const picture = n => ({ url: `https://gemini.google.com/picture-${n}.png`, alt: `Tab ${n}`, dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=' });
+  try {
+    for (const tabId of [1, 2]) {
+      h.c.setTabInfo(tabId, { url, title: 'Lazy Chat' }); await h.c.loadLessonForTab(tabId, url);
+      await h.c.handleMessage({ type: 'cs.capture', source: { url, title: 'Lazy Chat' }, anchor: { quote: `Tab ${tabId} explanation` },
+        pageText: `Tab ${tabId} explanation`, sourcePictures: [picture(tabId)] }, { tab: { id: tabId, url, title: 'Lazy Chat' }, frameId: 0 });
+    }
+    assert.equal(additionalScrolls, 0, 'Content already collected this Source before sending its capture');
+    await h.send({ type: 'panel.holdDraft', tabId: 2, question: 'Save the second tab context' });
+    const saved = h.c.buildTabPayload(2).lesson;
+    assert.equal(saved.snapshots[0].pictures[0].url, picture(2).url);
+    assert.equal(saved.library[0].sourceUrl, picture(2).url);
+    assert.equal(await fs.readFile(path.join(root, saved.id, saved.snapshots[0].file), 'utf8'), 'Tab 2 explanation');
+  } finally { await h.close(); await fs.rm(root, { recursive: true, force: true }); }
+});
