@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { waitUntil } from './lib.mjs';
 import { createTutorBackend } from '../helper/tutor-backend.mjs';
 import { inspectSandboxHost, prepareSandbox } from '../helper/bash-sandbox.mjs';
 
@@ -67,6 +68,7 @@ for (const allow of [true, false]) test(`Internet in Bash coalesces concurrent p
   const receive = ev => { if (ev.ev === 'permission') prompts.push(ev); if (ev.ev === 'decision') decisions.push(ev); };
   const first = ask(backend, { ...req, key: 'a' }, receive);
   const second = ask(backend, { ...req, key: 'b', doubtId: 'd2', turnId: 't2' }, receive);
+  await waitUntil(() => prompts.length > 0, { label: 'domain permission' });
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(prompts.length, 1);
   assert.match(prompts[0].privacyWarning, /Private Lesson.*private Lesson content/);
@@ -79,6 +81,8 @@ for (const allow of [true, false]) test(`Internet in Bash coalesces concurrent p
   const third = await ask(backend, { ...req, key: 'c' }, receive);
   assert.match(third.text, allow ? /Network allowed/ : /Network blocked/);
   assert.equal(prompts.length, 1);
+  const seeded = JSON.parse((await ask(backend, { ...req, key: 'seed', question: '[ECHO_BLOCKS]' })).text).settings.sandbox.network;
+  assert.ok((allow ? seeded.allowedDomains : seeded.deniedDomains).includes('api.example.com'));
   const restarted = createTutorBackend({ claudePath: fake, sandboxHost: available });
   t.after(() => restarted.closeAll());
   const fourth = await ask(restarted, req, receive);
@@ -114,6 +118,11 @@ test('each package-capable Bash command requires panel approval and registry acc
   assert.equal(events.filter(ev => ev.ev === 'permission').length, 1);
   assert.match(done.text, /Bash allowed/);
   assert.ok(events.some(ev => ev.ev === 'scratch_write' && ev.path.endsWith('fake-bash.txt')));
+  const repeated = await ask(backend, { ...req, turnId: 't2' }, ev => {
+    if (ev.ev === 'permission') { events.push(ev); backend.permissionReply('one', ev.requestId, false, 't2'); }
+  });
+  assert.match(repeated.text, /Bash denied/);
+  assert.equal(events.filter(ev => ev.ev === 'permission').length, 2);
   const echo = await ask(backend, { ...req, question: '[ECHO_BLOCKS]' });
   assert.deepEqual(JSON.parse(echo.text).settings.sandbox.network.allowedDomains, ['pypi.org', 'files.pythonhosted.org', 'registry.npmjs.org']);
   const denied = await ask(backend, { ...req, question: '[BLOCKED_NET:api.example.com]' });
@@ -132,4 +141,60 @@ test('Bash is automatic only with verified confinement, and remains off by defau
   const off = await ask(backend, { cwd: dir, question: '[BASH:echo hello]' }, onEvent);
   assert.match(off.text, /Bash denied/);
   assert.equal(count, 1);
+});
+
+test('Bash policy composes with opted-in connectors and preserves read-only children and warm reuse', async t => {
+  const dir = fixture(t);
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available });
+  t.after(() => backend.closeAll());
+  const req = { cwd: dir, sandboxPolicy: { enabled: true }, connectors: ['gmail'], subagents: true };
+  const first = JSON.parse((await ask(backend, req)).text);
+  assert.ok(first.args.includes('--setting-sources'));
+  assert.ok(!first.args.includes('--strict-mcp-config'));
+  assert.equal(first.settings.sandbox.failIfUnavailable, true);
+  const children = JSON.parse(first.args[first.args.indexOf('--agents') + 1]);
+  assert.ok(children['doubt-verifier'].disallowedTools.includes('Bash'));
+  assert.ok(first.settings.permissions.ask.includes('Bash'));
+  const second = JSON.parse((await ask(backend, { ...req, turnId: 't2' })).text);
+  assert.equal(second.pid, first.pid);
+  const decisions = [];
+  const child = await ask(backend, { ...req, question: '[BASH_CHILD:echo hello]' }, ev => { if (ev.ev === 'decision') decisions.push(ev); });
+  assert.match(child.text, /Bash denied/);
+  assert.equal(decisions[0].agentId, 'child-one');
+  assert.match(decisions[0].reason, /read-only/);
+});
+
+test('confined Bash commands emit command and scratch-write trace events without approval', async t => {
+  const dir = fixture(t);
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available });
+  t.after(() => backend.closeAll());
+  const events = [];
+  const result = await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true }, question: '[BASH:echo calculation]' }, ev => events.push(ev));
+  assert.match(result.text, /Bash allowed/);
+  assert.equal(events.filter(ev => ev.ev === 'permission').length, 0);
+  assert.ok(events.some(ev => ev.ev === 'tool' && ev.name === 'Bash' && ev.input.command === 'echo calculation'));
+  assert.ok(events.some(ev => ev.ev === 'scratch_write' && ev.path.endsWith('fake-bash.txt') && ev.turnId === 't1'));
+});
+
+test('strict-allowlist Bash network failures produce a blocked-network trace event without a domain prompt', async t => {
+  const dir = fixture(t);
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available });
+  t.after(() => backend.closeAll());
+  const events = [];
+  await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true }, question: '[BASH:curl https://api.example.com]' }, ev => events.push(ev));
+  const blocked = events.find(ev => ev.ev === 'blocked_network');
+  assert.equal(blocked?.host, 'api.example.com');
+  assert.match(blocked.reason, /Network blocked: curl https:\/\/api.example.com \(domain not approved\)/);
+  assert.equal(events.filter(ev => ev.ev === 'permission').length, 0);
+});
+
+test('every allowed Bash command receives hard inherited memory/CPU bounds and a clamped wall timeout', async t => {
+  const dir = fixture(t);
+  const backend = createTutorBackend({ claudePath: fake, sandboxHost: available });
+  t.after(() => backend.closeAll());
+  const done = await ask(backend, { cwd: dir, sandboxPolicy: { enabled: true }, question: "[BASH:printf 'calculation'][BASH_LIMITS]" });
+  const input = JSON.parse(done.text);
+  assert.equal(input.command, "/usr/bin/prlimit --as=17179869184 --cpu=120 -- /bin/bash -c 'printf '\\''calculation'\\'''" );
+  assert.equal(input.timeout, 120000);
+  assert.equal(input.run_in_background, false);
 });

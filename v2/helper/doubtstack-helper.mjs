@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore, reconcileInterruptedTurns } from './store.mjs';
-import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS } from './tutor-backend.mjs';
+import { createTutorBackend, DEFAULT_MODEL, DEFAULT_TOOLS, BTW_TOOLS, normalizeConnectors } from './tutor-backend.mjs';
 import { encodeMessages, frameJson, createChunkReassembler } from './native-framing.mjs';
 import {
   DEFAULT_TOKEN_BUDGET,
@@ -349,6 +349,14 @@ async function handle(msg) {
     }
     case 'lesson.list':
       return send({ type: 'lessons', req: msg.req, lessons: await store.list(msg.limit) });
+    case 'connectors.set': {
+      const connectors = normalizeConnectors(msg.connectors);
+      const { lesson } = await store.updateLesson(msg.lessonId, l => {
+        l.connectors = connectors;
+        if (connectors.length) { l.connectorPrivate = true; l.privacy = 'private'; }
+      });
+      return send({ type: 'lesson', req: msg.req, lesson });
+    }
     case 'library.attach': {
       const { lesson, result: item } = await store.updateLesson(msg.lessonId, (l, dir) =>
         attachLibraryItem({
@@ -427,13 +435,14 @@ async function handle(msg) {
       const activeKey = `${msg.lessonId}/${msg.doubtId}/${msg.turnId || ''}`;
 
       const preferences = await store.readPreferences().catch(() => '');
-      const systemPrompt = buildSystemPrompt({ preferences });
+      let systemPrompt = buildSystemPrompt({ preferences });
       const lesson = await store.load(msg.lessonId).catch(() => null);
       const doubt = lesson?.doubts?.find((d) => d.id === msg.doubtId) || null;
       const isBtw = msg.mode === 'btw' || msg.kind === 'btw' || doubt?.kind === 'btw';
       const mode = isBtw ? 'btw' : (msg.mode === 'thread' ? 'thread' : 'full');
 
       const cwd = isBtw ? path.join(dataDir, 'btw-empty') : store.dirOf(msg.lessonId);
+      if (!isBtw && msg.sandboxedBash === true) systemPrompt += `\n\nBash workspace: ${path.join(cwd, 'scratch')}. Saved Lesson root: ${cwd}. Use absolute paths for Read/Glob/Grep of saved Lesson files. Bash writes and packages must stay inside scratch/. Commands have a 120-second timeout and inherited memory/CPU limits. ${msg.packageInstalls === true ? 'Package access is limited to PyPI/npm; each Bash command needs student approval. Use pip --target and npm --prefix under scratch/; never a global install.' : 'Package installs are off.'} ${msg.internetInBash === true ? 'New Internet domains require a Lesson-scoped student decision.' : 'Internet in Bash is off except explicitly enabled package registries.'}`;
       fs.mkdirSync(cwd, { recursive: true });
 
       const snapshotFile = isBtw
@@ -471,6 +480,7 @@ async function handle(msg) {
 
       // Snapshot Lesson privacy, cross-Lesson reading setting, @ refs, and readable roots at Turn start
       // so policy never shifts mid-Turn.
+      const connectors = isBtw ? [] : normalizeConnectors(lesson?.connectors);
       const lessonPrivacy = classifyLessonPrivacy(lesson || { source: msg.source });
       const crossLessonReading = msg.crossLessonReading !== undefined ? !!msg.crossLessonReading : true;
       const atReferences = parseAtReferences(msg.question || '');
@@ -656,6 +666,8 @@ async function handle(msg) {
         key,
         cwd,
         tools: isBtw ? BTW_TOOLS : DEFAULT_TOOLS,
+        connectors,
+        subagents: !isBtw && msg.subagents === true,
         settings: toolSettings,
         sandboxPolicy: !isBtw && msg.sandboxedBash === true ? { enabled: true, packages: msg.packageInstalls === true, internet: msg.internetInBash === true, privacy: lessonPrivacy, readableFolders: readableRoots.readableFolders, readableFiles: readableRoots.readableFiles } : null,
         systemPrompt,
@@ -665,11 +677,6 @@ async function handle(msg) {
           turnTrace?.setContextSent({ systemPrompt: sp, content, warm });
         },
         onToolResult: ({ toolUseId, content }) => {
-          if (toolUseNameById.get(toolUseId) === 'Bash' && /403|network.*block|domain.*not.*allow|connection.*denied/i.test(String(content))) {
-            const command = turnTrace?.toJSON().toolCalls.find(tc => tc.id === toolUseId)?.input?.command || '';
-            const host = /https?:\/\/([^/\s:]+)/.exec(command)?.[1] || /(?:curl|wget)\s+([a-z0-9.-]+)/i.exec(command)?.[1] || null;
-            turnTrace?.addBlockedNetwork({ tool: 'Bash', host, reason: `Network blocked: ${command} (domain not approved)` });
-          }
           if (toolUseId && toolUseNameById.get(toolUseId) === 'WebSearch') {
             webFetchTracker.recordWebSearchResult(content);
           }
@@ -751,12 +758,15 @@ async function handle(msg) {
             name: ev.name,
             input: ev.input,
             parentToolUseId: ev.parentToolUseId || null,
+            agentId: ev.agentId || null,
           });
           const rec = activeState.get(activeKey);
           if (rec) {
             rec.tools.push({ name: ev.name, input: ev.input });
             rec.dirty = true;
           }
+        } else if (ev.ev === 'blocked_network') {
+          turnTrace?.addBlockedNetwork({ tool: ev.tool, host: ev.host, reason: ev.reason });
         } else if (ev.ev === 'scratch_write') {
           turnTrace?.addScratchWrite({ tool: ev.tool, path: ev.path });
         } else if (ev.ev === 'tool_result') {
@@ -767,6 +777,7 @@ async function handle(msg) {
           const target = ev.input?.command || ev.input?.url || ev.input?.file_path || ev.input?.path || ev.input?.host || ev.input?.query || '';
           turnTrace?.addDecision({
             requestId: ev.requestId,
+            toolUseId: ev.toolUseId, parentToolUseId: ev.parentToolUseId, agentId: ev.agentId,
             tool: ev.tool,
             target,
             decision: ev.decision,

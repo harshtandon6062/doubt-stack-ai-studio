@@ -13,6 +13,7 @@
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import {
   TUTOR_PROMPT,
   buildFirstMessage,
@@ -37,6 +38,32 @@ const DEFAULT_SETTINGS = {
     ],
   },
 };
+
+// Closed provider/name pairs. Unknown names fail closed, including tools whose
+// descriptions claim they are read-only. Add aliases only after verifying their API.
+const CONNECTOR_TOOLS = {
+  gmail: { server: 'claude_ai_Gmail', tools: ['gmail_search_messages', 'gmail_read_message', 'gmail_read_thread', 'gmail_list_labels'] },
+  drive: { server: 'claude_ai_Google_Drive', tools: ['search', 'fetch', 'google_drive_search', 'google_drive_fetch'] },
+  calendar: { server: 'claude_ai_Google_Calendar', tools: ['gcal_list_calendars', 'gcal_list_events', 'gcal_get_event', 'gcal_find_my_free_time', 'gcal_find_meeting_times'] },
+  sheets: { server: 'claude_ai_Google_Sheets', tools: ['gsheets_get_spreadsheet', 'gsheets_read_range', 'gsheets_list_spreadsheets'] },
+  docs: { server: 'claude_ai_Claude_Docs', tools: ['search', 'fetch'] },
+};
+export function normalizeConnectors(value) {
+  return [...new Set((Array.isArray(value) ? value : []).filter(id => Object.hasOwn(CONNECTOR_TOOLS, id)))].sort();
+}
+function connectorToolNames(connectors) {
+  return connectors.flatMap(id => CONNECTOR_TOOLS[id].tools.map(name => `mcp__${CONNECTOR_TOOLS[id].server}__${name}`));
+}
+const quoteArg = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
+function optInSettings(settings, connectors, subagents) {
+  if (!connectors.length && !subagents) return settings;
+  const command = `${quoteArg(process.execPath)} ${quoteArg(fileURLToPath(new URL('./approval-hook.mjs', import.meta.url)))}`;
+  return { ...settings, permissions: { ...settings.permissions,
+    ask: [...(settings.permissions?.ask || []), ...connectorToolNames(connectors), ...(subagents ? ['Agent'] : [])],
+  }, hooks: { ...settings.hooks, PreToolUse: [...(settings.hooks?.PreToolUse || []), {
+    matcher: 'mcp__.*|Agent', hooks: [{ type: 'command', command }],
+  }] } };
+}
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const MODEL_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
@@ -70,7 +97,7 @@ export function buildClaudeEnv(baseEnv = process.env) {
   };
 }
 
-export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS, tools = TOOLS } = {}) {
+export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL, effort = '', settings = DEFAULT_SETTINGS, tools = TOOLS, connectors = [], subagents = false } = {}) {
   const resolvedModel = normalizeModel(model);
   const resolvedEffort = normalizeEffort(effort);
   const resolvedTools = typeof tools === 'string' ? tools : TOOLS;
@@ -78,7 +105,7 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL,
     '-p',
     '--restricted',
     '--setting-sources', '',
-    '--strict-mcp-config',
+    ...(connectors.length ? [] : ['--strict-mcp-config']),
     '--tools', resolvedTools,
     '--system-prompt', systemPrompt,
     '--input-format', 'stream-json',
@@ -91,6 +118,15 @@ export function claudeArgs({ systemPrompt = TUTOR_PROMPT, model = DEFAULT_MODEL,
     '--disable-slash-commands',
     '--model', resolvedModel,
   ];
+  if (connectors.length || subagents) args.push('--permission-mode', 'manual');
+  if (subagents) args.push('--forward-subagent-text', '--agents', JSON.stringify({
+    'doubt-verifier': { description: 'Read-only verification within the current Lesson and its approved attachments.',
+      prompt: 'Verify the assigned question. Inherit the parent directory and secret-file boundaries. Connector reads always require side-panel approval. Return a concise finding; never write or send anything.',
+      tools: [...resolvedTools.split(',').filter(t => t !== 'Agent'), ...connectorToolNames(connectors)],
+      model: 'inherit', omitClaudeMd: true,
+      disallowedTools: ['Bash', 'Write', 'Edit', 'NotebookEdit', 'Agent'], permissionMode: 'default',
+    },
+  }));
   if (resolvedEffort) args.push('--effort', resolvedEffort);
   return args;
 }
@@ -111,25 +147,28 @@ export function createTutorBackend({
   function emitTurn(rec, ev) {
     const turn = rec.turn;
     const base = turn ? { turnId: turn.turnId, attempt: turn.attempt } : {};
-    rec.emit({ ...base, ...ev });
+    const tool = ev.tool || ev.name;
+    const redacted = String(tool || '').startsWith('mcp__') && ev.ev !== 'permission';
+    rec.emit({ ...base, ...ev, ...(redacted && ev.input ? { input: { redacted: true } } : {}) });
   }
 
-  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS, settings = DEFAULT_SETTINGS, sandbox = null, sandboxPolicy = null }, emit) {
+  function spawnFor(key, { cwd, model, effort, systemPrompt, tools = TOOLS, settings = DEFAULT_SETTINGS, sandbox = null, sandboxPolicy = null, connectors = [], subagents = false }, emit) {
     if (sandbox) {
       settings = { ...settings, ...sandbox.settings, permissions: { ...settings.permissions, ask: [...new Set([...(settings.permissions?.ask || []), 'Bash'])] } };
       cwd = sandbox.cwd;
     }
     const settingsJson = JSON.stringify(settings);
-    const args = claudeArgs({ model, effort, systemPrompt, tools, settings });
+    const args = claudeArgs({ model, effort, systemPrompt, tools, settings, connectors, subagents });
     const t0 = Date.now();
     const isJsScript = /\.(?:m?js|cjs)$/i.test(String(claudePath || ''));
     const bin = isJsScript ? process.execPath : claudePath;
     const spawnArgs = isJsScript ? [claudePath, ...args] : args;
-    const child = spawn(sandbox ? '/usr/bin/prlimit' : bin, sandbox ? ['--as=17179869184', '--cpu=120', '--', bin, ...spawnArgs] : spawnArgs, { cwd, env: sandbox?.env || launchEnv, detached: !!sandbox, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(bin, spawnArgs, { cwd, env: sandbox?.env || launchEnv, detached: !!sandbox, stdio: ['pipe', 'pipe', 'pipe'] });
     const rec = {
-      key, child, cwd, sandbox, sandboxPolicy, model, effort, systemPrompt, tools, settings, settingsJson,
+      key, child, cwd, sandbox, sandboxPolicy, model, effort, systemPrompt, tools, settings, settingsJson, connectors, subagents,
+      mcpReady: !connectors.length, mcpStartedAt: t0, statusRequest: null, readinessTimer: null,
       warmMeta: null,
-      busy: false, turn: null, pending: new Map(),
+      busy: false, turn: null, pending: new Map(), children: new Map(), agentParents: new Map(),
       lastUsed: t0, spawnedAt: t0, emit, stderr: '',
     };
     live.set(key, rec);
@@ -181,6 +220,28 @@ export function createTutorBackend({
     return rec;
   }
 
+  function sendContent(rec, content) {
+    rec.queuedContent = content;
+    if (rec.mcpReady) {
+      rec.queuedContent = null;
+      rec.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
+    } else {
+      requestMcpStatus(rec);
+    }
+  }
+
+  function requestMcpStatus(rec) {
+    if (!rec.busy || rec.statusRequest) return;
+    if (Date.now() - rec.mcpStartedAt > Number(env.DOUBTSTACK_MCP_TIMEOUT_MS || 10000)) {
+      onMessage(rec, { type: 'result', subtype: 'error', errors: ['Connectors did not become ready. Check their connection in Claude and try again.'] });
+      kill(rec.key, 'MCP readiness failed');
+      return;
+    }
+    rec.statusRequest = 'mcp-' + crypto.randomUUID();
+    rec.child.stdin.write(JSON.stringify({ type: 'control_request', request_id: rec.statusRequest, request: { subtype: 'mcp_status' } }) + '\n');
+    rec.readinessTimer = setTimeout(() => { rec.statusRequest = null; requestMcpStatus(rec); }, 100);
+  }
+
   function rebuildWithoutCacheMarkers(oldRec, turn) {
     const req = turn.req;
     const emit = oldRec.emit;
@@ -198,6 +259,7 @@ export function createTutorBackend({
       settings: oldRec.settings,
       sandboxPolicy: oldRec.sandboxPolicy,
       sandbox: oldRec.sandbox ? prepareSandbox({ lessonDir: oldRec.sandbox.lessonDir, policy: oldRec.sandboxPolicy, claudePath, env, inspect: sandboxHost }) : null,
+      connectors: oldRec.connectors, subagents: oldRec.subagents,
     }, emit);
 
     fresh.lessonCwd = oldRec.lessonCwd; fresh.policyKey = oldRec.policyKey; fresh.baseSettingsJson = oldRec.baseSettingsJson; fresh.requestTools = oldRec.requestTools;
@@ -236,18 +298,22 @@ export function createTutorBackend({
     };
 
     req.onContentBuilt?.({ systemPrompt: oldRec.systemPrompt, content, warm: false });
-    fresh.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
+    sendContent(fresh, content);
   }
 
   function emitTurnFor(turn, rec, ev) {
     rec.emit({ turnId: turn.turnId, attempt: turn.attempt, ...ev });
   }
-  function respond(rec, requestId, tool, input, allow, reason, domain = null) {
-    const response = allow ? { behavior: 'allow', updatedInput: input,
+  function boundedBashInput(input) {
+    return { ...input, run_in_background: false, timeout: Math.min(120000, Math.max(1, Number(input.timeout) || 120000)),
+      command: `/usr/bin/prlimit --as=17179869184 --cpu=120 -- /bin/bash -c ${quoteArg(input.command || '')}` };
+  }
+  function respond(rec, requestId, tool, input, allow, reason, domain = null, correlation = {}) {
+    const response = allow ? { behavior: 'allow', updatedInput: tool === 'Bash' ? boundedBashInput(input) : input,
       ...(domain ? { updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: `domain:${domain}` }], behavior: 'allow', destination: 'session' }] } : {}) }
       : { behavior: 'deny', message: reason };
     if (!rec.child.stdin.destroyed) rec.child.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } }) + '\n');
-    emitTurn(rec, { ev: 'decision', requestId, tool, input, decision: allow ? 'allow' : 'deny', source: 'sandbox', reason });
+    emitTurn(rec, { ...correlation, ev: 'decision', requestId, tool, input, decision: allow ? 'allow' : 'deny', source: 'sandbox', reason });
   }
   function resolveNetwork(key, allow, persist) {
     const group = networkPending.get(key);
@@ -269,6 +335,9 @@ export function createTutorBackend({
   }
   function handleSandboxRequest(rec, m) {
     const tool = m.request.tool_name, input = m.request.input || {}, id = m.request_id;
+    if ((tool === 'Bash' || tool === 'SandboxNetworkAccess') && (m.request.parent_tool_use_id || m.parent_tool_use_id || m.request.agent_id || m.agent_id)) {
+      respond(rec, id, tool, input, false, 'Verification children are read-only; Bash and direct network are disabled', null, { toolUseId: m.request.tool_use_id || null, parentToolUseId: m.request.parent_tool_use_id || m.parent_tool_use_id || null, agentId: m.request.agent_id || m.agent_id || null }); return true;
+    }
     if (tool === 'Bash') {
       if (!rec.sandbox) { respond(rec, id, tool, input, false, 'Sandboxed Bash is off'); return true; }
       if (input.dangerouslyDisableSandbox) { respond(rec, id, tool, input, false, 'Unsandboxed commands are disabled'); return true; }
@@ -306,11 +375,42 @@ export function createTutorBackend({
   function onMessage(rec, m) {
     const turn = rec.turn;
     const now = Date.now();
+    if (m.type === 'control_response' && m.response?.request_id === rec.statusRequest) {
+      clearTimeout(rec.readinessTimer);
+      rec.statusRequest = null;
+      const servers = m.response?.response?.mcpServers;
+      const ready = m.response?.subtype === 'success' && Array.isArray(servers)
+        && rec.connectors.every(id => servers.some(s => String(s.name || '').replace(/[^a-zA-Z0-9_-]/g, '_') === CONNECTOR_TOOLS[id].server && s.status === 'connected'));
+      if (ready) { rec.mcpReady = true; sendContent(rec, rec.queuedContent); }
+      else rec.readinessTimer = setTimeout(() => requestMcpStatus(rec), 50);
+      return;
+    }
     if (m.type === 'system' && m.subtype === 'init') {
       if (turn && !turn.initAt) turn.initAt = now;
       rec.sessionModel = m.model;
       return;
     }
+    if (m.type === 'system' && m.subtype === 'task_started' && turn && ['local_agent', 'remote_agent'].includes(m.task_type)) {
+      rec.children.delete(m.tool_use_id);
+      rec.children.set(m.task_id, m.tool_use_id);
+      rec.agentParents.set(m.task_id, m.tool_use_id);
+      emitTurn(rec, { ev: 'agent_status', agentId: m.task_id, toolUseId: m.tool_use_id, status: 'running' });
+      return;
+    }
+    if (m.type === 'system' && m.subtype === 'task_notification' && rec.children.has(m.task_id)) {
+      rec.children.delete(m.task_id);
+      emitTurn(rec, { ev: 'agent_status', agentId: m.task_id, toolUseId: m.tool_use_id || rec.agentParents.get(m.task_id), status: m.status });
+      if (!rec.children.size && turn?.parentResult) onMessage(rec, turn.parentResult);
+      return;
+    }
+    if (m.type === 'system' && m.subtype === 'background_tasks_changed' && turn && Array.isArray(m.tasks)) {
+      // This is the authoritative live set, including recovery after missed task events.
+      rec.children = new Map(m.tasks.filter(t => !t.ambient && ['local_agent', 'remote_agent'].includes(t.task_type))
+        .map(t => [t.task_id, rec.agentParents.get(t.task_id) || null]));
+      if (!rec.children.size && turn.parentResult) onMessage(rec, turn.parentResult);
+      return;
+    }
+    if (m.agent_id && !m.parent_tool_use_id) m = { ...m, parent_tool_use_id: rec.agentParents.get(m.agent_id) || null };
     if (m.type === 'rate_limit_event') {
       const i = m.rate_limit_info || {};
       rec.emit({ ev: 'limits', status: i.status, window: i.rateLimitType, utilization: i.utilization, resetsAt: i.resetsAt });
@@ -318,6 +418,30 @@ export function createTutorBackend({
     }
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       const toolName = m.request.tool_name;
+      if (!turn) {
+        rec.child.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { behavior: 'deny', message: 'No active Doubt Turn.' } } }) + '\n');
+        return;
+      }
+      const correlation = { toolUseId: m.request.tool_use_id || null, parentToolUseId: m.request.parent_tool_use_id || m.parent_tool_use_id || null, agentId: m.request.agent_id || m.agent_id || null };
+      let backendVerdict;
+      if (String(toolName).startsWith('mcp__')) {
+        backendVerdict = connectorToolNames(rec.connectors).includes(toolName)
+          ? { action: 'prompt', reason: 'Connector reads require approval for every call' }
+          : { action: 'deny', reason: 'Connector is disabled or tool is not on the read-only allowlist' };
+      } else if (toolName === 'Agent') {
+        backendVerdict = rec.subagents && m.request.input?.subagent_type === 'doubt-verifier' && !correlation.parentToolUseId && !correlation.agentId
+          ? { action: 'allow', reason: 'Enabled read-only verification agent' }
+          : { action: 'deny', reason: 'Subagents are disabled or this child policy is not allowed' };
+      }
+      if (backendVerdict?.action === 'deny' || backendVerdict?.action === 'allow') {
+        const allow = backendVerdict.action === 'allow';
+        if (!allow && toolName === 'Agent') rec.children.delete(m.request.tool_use_id);
+        rec.child.stdin.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id,
+          response: allow ? { behavior: 'allow', updatedInput: m.request.input } : { behavior: 'deny', message: backendVerdict.reason } } }) + '\n');
+        emitTurn(rec, { ev: 'decision', requestId: m.request_id, tool: toolName, input: m.request.input,
+          decision: allow ? 'allow' : 'deny', source: 'policy', reason: backendVerdict.reason, ...correlation });
+        return;
+      }
       if (handleSandboxRequest(rec, m)) return;
       // Defense in depth: WebSearch runs automatically without asking.
       if (toolName === 'WebSearch') {
@@ -327,7 +451,7 @@ export function createTutorBackend({
           response: { subtype: 'success', request_id: m.request_id, response },
         }) + '\n');
         emitTurn(rec, {
-          ev: 'decision',
+          ...correlation, ev: 'decision',
           requestId: m.request_id,
           tool: toolName,
           input: m.request.input,
@@ -337,7 +461,7 @@ export function createTutorBackend({
         });
         return;
       }
-      if (toolName !== 'Bash' && typeof turn?.req?.evaluateToolRequest === 'function') {
+      if (toolName !== 'Bash' && !backendVerdict && typeof turn?.req?.evaluateToolRequest === 'function') {
         const verdict = turn.req.evaluateToolRequest({
           tool: toolName,
           input: m.request.input,
@@ -351,7 +475,7 @@ export function createTutorBackend({
             response: { subtype: 'success', request_id: m.request_id, response },
           }) + '\n');
           emitTurn(rec, {
-            ev: 'decision',
+            ...correlation, ev: 'decision',
             requestId: m.request_id,
             tool: toolName,
             input: m.request.input,
@@ -369,7 +493,7 @@ export function createTutorBackend({
             response: { subtype: 'success', request_id: m.request_id, response },
           }) + '\n');
           emitTurn(rec, {
-            ev: 'decision',
+            ...correlation, ev: 'decision',
             requestId: m.request_id,
             tool: toolName,
             input: m.request.input,
@@ -382,12 +506,14 @@ export function createTutorBackend({
       }
       // WebFetch and other gated tools prompt in extension-owned side panel UI.
       rec.pending.set(m.request_id, {
+        ...correlation,
         input: m.request.input,
         tool: toolName,
         turnId: turn?.turnId,
         attempt: turn?.attempt,
       });
       emitTurn(rec, {
+        ...correlation,
         ev: 'permission',
         requestId: m.request_id,
         tool: toolName,
@@ -398,6 +524,8 @@ export function createTutorBackend({
     }
     if (!turn) return;
     if (m.type === 'stream_event') {
+      // Forwarded child prose must never become the parent's answer or thinking.
+      if (m.parent_tool_use_id || m.agent_id) return;
       const e = m.event;
       if (e.type === 'content_block_start' && e.content_block?.type === 'text' && turn.text) {
         turn.text += '\n\n';
@@ -420,12 +548,15 @@ export function createTutorBackend({
     if (m.type === 'assistant') {
       for (const c of m.message?.content || []) {
         if (c.type === 'tool_use') {
-          turn.tools.push({ id: c.id, name: c.name, input: c.input });
+          if (c.name === 'Agent' && c.input?.run_in_background && rec.subagents) rec.children.set(c.id, c.id);
+          const input = String(c.name).startsWith('mcp__') ? { redacted: true } : c.input;
+          turn.tools.push({ id: c.id, name: c.name, input, parentToolUseId: m.parent_tool_use_id || null, agentId: m.agent_id || null });
           emitTurn(rec, {
             ev: 'tool',
             id: c.id,
             name: c.name,
-            input: c.input,
+            input,
+            agentId: m.agent_id || null,
             parentToolUseId: m.parent_tool_use_id || null,
           });
         }
@@ -435,18 +566,29 @@ export function createTutorBackend({
     if (m.type === 'user') {
       for (const c of m.message?.content || []) {
         if (c.type === 'tool_result') {
-          turn.req?.onToolResult?.({ toolUseId: c.tool_use_id, content: c.content, isError: !!c.is_error });
-          const text = String(typeof c.content === 'string' ? c.content : JSON.stringify(c.content));
+          const tool = turn.tools.find(t => t.id === c.tool_use_id);
+          const content = (String(tool?.name || '').startsWith('mcp__') || (tool?.name === 'Agent' && rec.connectors.length)) ? '[Connector result omitted; fetched on demand only]' : c.content;
+          turn.req?.onToolResult?.({ toolUseId: c.tool_use_id, content, isError: !!c.is_error });
+          const text = String(typeof content === 'string' ? content : JSON.stringify(content));
+          if (tool?.name === 'Bash' && /403|network.*block|domain.*not.*allow|connection.*denied|could not resolve|name or service not known|network is unreachable|CONNECT tunnel failed/i.test(text)) {
+            const command = String(tool.input?.command || '');
+            const host = /https?:\/\/([^/\s:]+)/.exec(command)?.[1] || /(?:curl|wget)\s+([a-z0-9.-]+)/i.exec(command)?.[1] || null;
+            emitTurn(rec, { ev: 'blocked_network', tool: 'Bash', host, reason: `Network blocked: ${command} (domain not approved)` });
+          }
+          const correlation = { parentToolUseId: m.parent_tool_use_id || tool?.parentToolUseId || null, agentId: m.agent_id || tool?.agentId || null };
+          if (tool?.name === 'Agent' && c.is_error) rec.children.delete(c.tool_use_id);
           if (c.is_error) {
-            emitTurn(rec, { ev: 'tool_error', toolUseId: c.tool_use_id, message: text.slice(0, 300) });
+            emitTurn(rec, { ...correlation, ev: 'tool_error', toolUseId: c.tool_use_id, message: text.slice(0, 300) });
           } else {
-            emitTurn(rec, { ev: 'tool_result', toolUseId: c.tool_use_id, content: text.slice(0, 500) });
+            emitTurn(rec, { ...correlation, ev: 'tool_result', toolUseId: c.tool_use_id, content: text.slice(0, 500) });
           }
         }
       }
       return;
     }
     if (m.type === 'result') {
+      if (m.parent_tool_use_id || m.agent_id) return;
+      if (!turn.stopped && rec.children.size) { turn.parentResult = m; return; }
       // Automatic cache-marker HTTP 400 recovery: restart & rebuild cleanly without caller markers.
       if (!turn.stopped && !turn.retriedWithoutMarkers && isCacheMarker400Error(m)) {
         rebuildWithoutCacheMarkers(rec, turn);
@@ -461,6 +603,8 @@ export function createTutorBackend({
       if (rec.sandbox && turn.scratchBefore) {
         for (const [file, stamp] of scratchState(rec.sandbox.cwd)) if (turn.scratchBefore.get(file) !== stamp) emitTurnFor(turn, rec, { ev: 'scratch_write', path: file, tool: 'Bash' });
       }
+      rec.children.clear();
+      rec.agentParents.clear();
       const u = m.usage || {};
       const timing = {
         warm: turn.warm,
@@ -528,6 +672,7 @@ export function createTutorBackend({
     log(`kill ${key}: ${why}`);
     live.delete(key);
     cancelNetwork(r);
+    clearTimeout(r.readinessTimer);
     r.busy = false;
     r.turn = null;
     try { r.child.stdin.end(); } catch {}
@@ -555,9 +700,12 @@ export function createTutorBackend({
       const model = normalizeModel(req.model);
       const effort = normalizeEffort(req.effort);
       const systemPrompt = req.systemPrompt ?? TUTOR_PROMPT;
-      const tools = typeof req.tools === 'string' ? req.tools : TOOLS;
-      const settings = req.settings || DEFAULT_SETTINGS;
-      const policy = req.sandboxPolicy?.enabled ? req.sandboxPolicy : null;
+      let tools = typeof req.tools === 'string' ? req.tools : TOOLS;
+      if (req.mode !== 'btw' && req.subagents === true) tools += ',Agent';
+      const connectors = req.mode === 'btw' ? [] : normalizeConnectors(req.connectors);
+      const subagents = req.mode !== 'btw' && req.subagents === true;
+      const settings = optInSettings(req.settings || DEFAULT_SETTINGS, connectors, subagents);
+      const policy = req.mode !== 'btw' && req.sandboxPolicy?.enabled ? req.sandboxPolicy : null;
       const policyKey = JSON.stringify(policy);
       const settingsJson = JSON.stringify(settings);
 
@@ -578,7 +726,8 @@ export function createTutorBackend({
           || (rec.requestTools || rec.tools) !== tools
           || rec.lessonCwd !== req.cwd
           || rec.policyKey !== policyKey
-          || rec.baseSettingsJson !== settingsJson;
+          || rec.baseSettingsJson !== settingsJson
+          || JSON.stringify(rec.connectors) !== JSON.stringify(connectors) || rec.subagents !== subagents;
         const prefixInvalidated = typeof req.canReuseWarm === 'function' && !req.canReuseWarm(rec.warmMeta);
         if (settingsChanged || prefixInvalidated) {
           kill(req.key, settingsChanged ? 'settings or preferences changed' : 'prefix changed');
@@ -589,14 +738,16 @@ export function createTutorBackend({
       const warm = !!rec;
       if (!rec) {
         evictIfNeeded();
+        if (live.size >= maxLive) return emit({ ev: 'error', turnId: req.turnId, attempt: req.attempt || 1, busy: true, message: 'All Tutor processes are busy. Wait for an answer or background verification to finish.' });
         let sandbox;
         try { sandbox = policy ? prepareSandbox({ lessonDir: req.cwd, policy, claudePath, env, inspect: sandboxHost }) : null; }
         catch (e) { return emit({ ev: 'error', turnId: req.turnId, attempt: req.attempt || 1, message: e.message }); }
         const sandboxTools = policy ? [...new Set((tools + ',Bash').split(','))].join(',') : tools;
-        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools: sandboxTools, settings, sandbox, sandboxPolicy: policy }, emit);
+        rec = spawnFor(req.key, { cwd: req.cwd, model, effort, systemPrompt, tools: sandboxTools, settings, sandbox, sandboxPolicy: policy, connectors, subagents }, emit);
         rec.lessonCwd = req.cwd; rec.policyKey = policyKey; rec.baseSettingsJson = settingsJson; rec.requestTools = tools;
       }
       rec.emit = emit;
+      if (connectors.length) { rec.mcpReady = false; rec.mcpStartedAt = Date.now(); }
 
       let content;
       let nextWarmMeta = rec.warmMeta;
@@ -633,7 +784,7 @@ export function createTutorBackend({
       };
       req.onContentBuilt?.({ systemPrompt, content, warm });
       emitTurn(rec, { ev: 'start', warm, pid: rec.child.pid });
-      rec.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n');
+      sendContent(rec, content);
     },
     permissionReply(key, requestId, allow, turnId = null) {
       const r = live.get(key);
@@ -646,13 +797,14 @@ export function createTutorBackend({
       }
       r.pending.delete(requestId);
       const response = allow
-        ? { behavior: 'allow', updatedInput: entry.input }
+        ? { behavior: 'allow', updatedInput: entry.tool === 'Bash' ? boundedBashInput(entry.input) : entry.input }
         : { behavior: 'deny', message: 'The student denied this.' };
       r.child.stdin.write(JSON.stringify({
         type: 'control_response',
         response: { subtype: 'success', request_id: requestId, response },
       }) + '\n');
       emitTurn(r, {
+        toolUseId: entry.toolUseId, parentToolUseId: entry.parentToolUseId, agentId: entry.agentId,
         ev: 'decision',
         requestId,
         tool: entry.tool,
@@ -668,6 +820,11 @@ export function createTutorBackend({
       if (!r?.busy) return false;
       if (turnId && r.turn?.turnId && r.turn.turnId !== turnId) return false;
       r.turn.stopped = true;
+      if (r.turn.parentResult || !r.mcpReady) {
+        onMessage(r, { type: 'result', subtype: 'interrupted', result: r.turn.text || r.turn.parentResult?.result || '' });
+        kill(key, 'stopped background work or connector startup');
+        return true;
+      }
       r.child.stdin.write(JSON.stringify({
         type: 'control_request',
         request_id: 'int-' + crypto.randomUUID(),

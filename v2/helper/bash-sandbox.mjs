@@ -7,7 +7,9 @@ import { SECRET_FILE_GLOBS, isWithinDir } from './privacy.mjs';
 
 export const APPARMOR_PROFILE = fs.readFileSync(new URL('./bwrap.apparmor', import.meta.url), 'utf8');
 export const SETUP_COMMANDS = `# First inspect existing /usr/bin/bwrap attachments; do not install a duplicate.
-# Save the exact profile below as ./bwrap.apparmor, then review and run:
+# Save the exact profile below as ./bwrap.apparmor, then validate without loading:
+apparmor_parser --skip-kernel-load --skip-read-cache ./bwrap.apparmor
+# Review and run the two root actions:
 sudo install -o root -g root -m 0644 ./bwrap.apparmor /etc/apparmor.d/bwrap
 sudo apparmor_parser -r /etc/apparmor.d/bwrap
 # Re-run diagnostics. Rollback (only the profile you installed):
@@ -23,7 +25,7 @@ export function inspectSandboxHost({ claudePath, run = spawnSync, readDir = fs.r
   const help = pinned ? exec(claudePath, ['--help']) : { status: -1 };
   const parsedVersion = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version.stdout || '').trim());
   const supportedVersion = parsedVersion && (Number(parsedVersion[1]) > 2 || (Number(parsedVersion[1]) === 2 && (Number(parsedVersion[2]) > 1 || (Number(parsedVersion[2]) === 1 && Number(parsedVersion[3]) >= 332))));
-  const cliOK = supportedVersion && version.status === 0 && help.status === 0 && /--restricted/.test(help.stdout || '') && /--setting-sources/.test(help.stdout || '');
+  const cliOK = !!supportedVersion && version.status === 0 && help.status === 0 && /--restricted/.test(help.stdout || '') && /--setting-sources/.test(help.stdout || '');
   const bwrap = exec('/usr/bin/bwrap', ['--ro-bind', '/', '/', '--unshare-user', '--unshare-net', '/bin/true']);
   const attachments = [];
   let apparmorError = '';

@@ -10,6 +10,7 @@ node --test "$HERE/handoff.test.mjs"
 
 node --test "$HERE/lesson-reader-revision.test.mjs"
 node --test "$HERE/site-reading.test.mjs"
+node --test "$HERE/connectors-subagents.test.mjs"
 node --test "$HERE/watch.test.mjs"
 
 node --test "$HERE/bash-sandbox.test.mjs" "$HERE/bash-sandbox-ui.test.mjs"

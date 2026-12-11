@@ -267,8 +267,9 @@ Re-run diagnostics after setup or a CLI/host upgrade.
 
 Bash starts fail-closed in the Lesson's `scratch/`, with private temp aliases,
 explicit runtime/read roots, credential-free environment variables and scratch
-caches. Commands have a 120-second wall timeout; the CLI and descendants inherit
-a 16-GiB address-space ceiling and 120 CPU seconds per process. Package access
+caches. Commands have a 120-second wall timeout; each approved Bash command runs
+through `prlimit` with a 16-GiB address-space ceiling and 120 CPU seconds,
+inherited by its descendants. Package access
 opens only PyPI/npm registries and requires panel approval for **every Bash
 command**, including commands that invoke an install indirectly. Runtime cache
 and package files count as scratch writes in What I did. Read/Glob/Grep keep the
@@ -292,3 +293,33 @@ DOUBTSTACK_LIVE_SANDBOX=1 DOUBTSTACK_CLAUDE_BIN=/absolute/path/to/pinned/claude 
 
 This uses the existing Claude subscription and makes one real test Turn. It
 reads no real secret files, runs no root actions and never modifies AppArmor.
+
+## Read-only connectors and verification subagents
+
+Open the side panel's **Library** drawer to enable Gmail, Google Drive, Google
+Calendar, Google Sheets or Claude Docs for the current Lesson. All start off.
+Enabling any connector immediately marks the Lesson private; disabling it does
+not remove that privacy protection. Each connector read needs a separate **Allow
+once** or **Deny** in the extension-owned panel. Turning a connector off affects
+the next Turn; a running Turn keeps its original policy.
+
+The helper keeps `--restricted`, loads connectors only after opt-in, and checks
+`mcp_status` before each Turn. The backend's closed provider/tool-name allowlist
+blocks unknown and mutating MCP tools. Unknown connector names fail closed;
+there is no broad read-by-name heuristic. Raw MCP inputs and outputs are omitted
+from saved tool traces and Lesson tool records. The Tutor's answer is still saved.
+
+**Settings → Allow read-only verification subagents** also starts off. The only
+permitted child is `doubt-verifier`, with explicit read-only tools, inherited
+Lesson/attachment roots and secret-file denies, and the same stdio permission
+handler. Child calls, results and panel decisions appear beneath their Agent
+call in **What I did**. The Turn stays active until background children complete,
+and Stop cancels their process. Full process pools refuse new work until a slot
+is available instead of evicting active verification.
+
+Offline coverage uses the fake CLI only:
+`node --test v2/test/connectors-subagents.test.mjs` plus the panel checks in
+`library-privacy-trace.test.mjs`. A real-connector check remains pending: in a
+dedicated test Lesson, confirm the installed CLI's connected server/tool names,
+readiness, one approval per read (including a child read), write denial, and no
+raw connector payloads in saved traces. No real accounts are used by the tests.

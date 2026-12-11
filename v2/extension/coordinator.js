@@ -127,7 +127,7 @@
       limits: null,
       preferences: '',
       preferencesPath: '',
-      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, sandboxedBash: false, packageInstalls: false, internetInBash: false, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
+      settings: { model: 'claude-sonnet-5-5', effort: '', alwaysSidePanel: false, panelLayout: 'references', doubtLogTokenBudget: 70000, crossLessonReading: true, subagents: false, sandboxedBash: false, packageInstalls: false, internetInBash: false, autoFold: true, newestFirst: false, clearSelectionOnType: true, factCheckLevel: 'Notice', askFactCheckLevel: true, watchListerModel: 'haiku', watchJudgeModel: '', watchMaxClaims: 12, watchMaxMarks: 3 },
     };
 
     const cache = new Map();                // lessonId -> Lesson
@@ -407,6 +407,8 @@
       for (const key of ['factCheckLevel', 'factCheckUpdatedAt', 'factCheckSetupPending', 'dismissedFlags', 'watchScans']) {
         if (merged[key] !== undefined) target[key] = merged[key];
       }
+      if (Array.isArray(merged.connectors)) target.connectors = merged.connectors;
+      if (merged.connectorPrivate) target.connectorPrivate = true;
       target.updated = merged.updated || target.updated;
       if (Array.isArray(merged.snapshots)) target.snapshots = merged.snapshots;
       if (Array.isArray(merged.library)) target.library = merged.library;
@@ -1490,6 +1492,7 @@
         sandboxedBash: state.settings.sandboxedBash === true,
         packageInstalls: state.settings.packageInstalls === true,
         internetInBash: state.settings.internetInBash === true,
+        subagents: !isBtw && state.settings.subagents === true,
         watchSettings: { ...state.settings },
         question: turn.q,
         source: isBtw ? null : lesson.source,
@@ -1553,6 +1556,7 @@
             input: m.input,
             description: m.description,
             privacyWarning: m.privacyWarning || '',
+            toolUseId: m.toolUseId, parentToolUseId: m.parentToolUseId, agentId: m.agentId,
           });
           break;
         case 'done':
@@ -2075,6 +2079,15 @@
             if (!lesson || !d || !active) return { ok: false };
             post('stop', { lessonId: lesson.id, doubtId: d.id, turnId: active.id });
             return { ok: true };
+          }
+          case 'panel.setConnectors': {
+            try {
+              const r = await call('connectors.set', { lessonId: msg.lessonId, connectors: msg.connectors });
+              const lesson = cache.get(msg.lessonId);
+              if (lesson) applyMergedLesson(lesson, r.lesson);
+              broadcastForLesson(msg.lessonId);
+              return { ok: true, lesson: r.lesson };
+            } catch (e) { return { ok: false, error: e.message }; }
           }
           case 'panel.attachLibraryItem': {
             try {
